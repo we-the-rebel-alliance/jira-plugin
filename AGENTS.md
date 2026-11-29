@@ -49,7 +49,8 @@ src/watch.ts            the mcp.status.changed watcher that emits account
 src/owners.ts           the in-memory per-alias owner cache
 skills/                 jira and jira-write
 test/unit test/conformance test/host test/pack
-docs/                   capabilities, configuration, accounts, automations, architecture, security
+docs/                   the site: index, getting-started, guides, reference, development, and the four generated pages (capabilities, configuration, accounts, automations)
+mkdocs.yml              the site's navigation, theme and Markdown extensions; docs/requirements.txt pins the build
 fixtures/conformance.json
 scripts/build.mjs       the one bundle script
 ```

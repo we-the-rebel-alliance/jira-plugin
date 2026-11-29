@@ -3,8 +3,8 @@
 ## What leaves the machine
 
 - Every Jira call goes to Atlassian's MCP server at `https://mcp.atlassian.com/v2/mcp?tools=all`, through OpenCode's
-  own MCP transport. The plugin sends the vendor tool's own input — a JQL query, an issue key, a comment or an
-  attachment the model asked for — and nothing else.
+  own MCP transport. The plugin sends the vendor tool's own input, a JQL query, an issue key, a comment or an
+  attachment the model asked for, and nothing else.
 - The plugin itself makes no HTTP request, reads no local file for a call, and uploads nothing. `events_list` and
   `probe` read through the same MCP tools as any other call.
 - An attachment download is the vendor's tool: it mints a short-lived signed link and returns a local download command.
