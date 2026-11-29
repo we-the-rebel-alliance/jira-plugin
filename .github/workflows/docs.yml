@@ -24,6 +24,8 @@ jobs:
     name: build
     runs-on: boxd-public
     timeout-minutes: 15
+    # The pages scope is the one `actions/configure-pages` reads the site with, and the references' shape grants it as
+    # write; the build's own steps need nothing beyond contents: read.
     permissions:
       contents: read
       pages: write
