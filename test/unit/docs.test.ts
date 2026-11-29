@@ -3,6 +3,7 @@
 // and model-facing text names no other product and no undeclared tool.
 import { readFileSync } from "node:fs"
 import { ACCESS_LEVELS, effectFor, rulesFor, toolAction } from "@we-the-rebel-alliance/plugin-contract/access"
+import { ERROR_CODES } from "@we-the-rebel-alliance/plugin-contract/events"
 import { METHOD_CLASSES } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { describe, expect, test } from "vitest"
 import { manifest } from "../../src/manifest.ts"
@@ -67,6 +68,28 @@ describe("the permission recipes", () => {
     expect(effectFor(sprint, "read-only")).toBe("deny")
     expect(effectFor(issue, "read-only")).toBe("deny")
     expect(text).toContain('"effect": "deny"')
+  })
+})
+
+describe("the documented error codes", () => {
+  /** The error table as a Markdown file writes it: code to meaning. */
+  function errorTable(path: string): Map<string, string> {
+    const rows = new Map<string, string>()
+    for (const match of read(path).matchAll(/^\| `([A-Z][A-Z_]+)` \| ([^|]+) \|$/gm)) {
+      const [, code, meaning] = match
+      if (code !== undefined && meaning !== undefined) rows.set(code, meaning.trim())
+    }
+    return rows
+  }
+
+  test("the errors reference lists every contract code, with the meaning the README generates", () => {
+    const generated = errorTable("README.md")
+    const reference = errorTable("docs/reference/errors.md")
+    expect([...reference.keys()].sort()).toEqual([...ERROR_CODES].sort())
+    for (const code of ERROR_CODES) {
+      expect(generated.get(code), `README.md has no ${code} row`).toBeDefined()
+      expect(reference.get(code), `docs/reference/errors.md disagrees with the README on ${code}`).toBe(generated.get(code))
+    }
   })
 })
 

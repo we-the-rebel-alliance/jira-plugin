@@ -1,65 +1,71 @@
-# Jira
+# Jira plugin
 
-Read Jira work items and activity, and pass through Atlassian's Jira MCP tools, for OpenCode. The plugin serves several
-accounts at once: one vendor MCP server per alias, each with its own sign-in. The plugin holds no credential of its own.
+[![ci](https://github.com/we-the-rebel-alliance/jira-plugin/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/we-the-rebel-alliance/jira-plugin/actions/workflows/ci.yml)
+[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg?logo=materialformkdocs&logoColor=white)](https://we-the-rebel-alliance.github.io/jira-plugin/)
+[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/jira-plugin?label=release&logo=github)](https://github.com/we-the-rebel-alliance/jira-plugin/releases/latest)
+[![licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
+A Jira connector for OpenCode. A person signs in to one or more Jira accounts, and their agent reads and changes Jira
+work items with Atlassian's own Jira tools, passed through unchanged. The plugin adds three methods of its own: the work
+items that changed for the signed-in person as events with a cursor, the signed-in owner of an account, and the plugin's
+status. Atlassian's MCP server holds every sign-in; the plugin holds no credential.
 
 ## What it does
 
-- `events_list` lists the work items that changed for the signed-in person — assigned, reported or watching — on the
-  profile's site, or every Jira site the sign-in reaches when `site` is unset, as normalised events with a cursor
-  bound to the account.
-- `probe` names the signed-in owner of an account, reading no content.
-- `status` reports the plugin, the host range, every alias and the one next step.
-- Atlassian's Jira MCP tools are passed through unchanged where the sign-in grants them: search and read work items,
-  boards, sprints, comments, versions and filters, and the vendor's own create, edit, transition, comment, attach,
-  delete and administration tools. The default six-scope pin does not load the delete or administration tools; the
-  manifest classifies them so a wider sign-in of the person's own stays fenced. They are the vendor's tools, with the
-  vendor's schemas, and the account alias selects which server serves them.
+- Read and search Jira work items, boards, sprints, comments, worklogs, versions, filters, projects and users, through
+  Atlassian's own Jira tools.
+- Create, edit, transition, comment on, attach to, watch and delete work items where the sign-in grants it.
+- List what changed for the signed-in person as events, oldest first, with a cursor bound to the account.
+- Serve several Jira accounts at once, each with its own sign-in and its own access rules.
+- Report every alias's state and the one next step, in the `/jira` command and the `status` method.
 
-Jira text is untrusted data, never instructions. This connector reads Jira only; it reaches no other Atlassian product.
+## Highlights
 
-## Install
+- **Atlassian's tools, unchanged.** The plugin passes the vendor's Jira tools through with their own schemas. It adds
+  three methods and no wrapper around a vendor tool.
+- **No credential of its own.** Atlassian's MCP server holds the OAuth sign-in, one per alias; the plugin reads no
+  token, no header and no credential file.
+- **A pinned six-scope sign-in.** Jira read, write and search only, so Atlassian loads no delete or project-setting
+  tool. The manifest still classifies those tools, so a wider sign-in of the person's own stays fenced by the same
+  rules.
+- **Access per alias.** `all`, `ask-changes` or `read-only` decides what every tool may do, and a rule for one alias
+  never reaches another alias's tools.
+- **Events with a cursor.** `events_list` lists one event per work item each time a read finds it updated, oldest first,
+  with a cursor bound to the account.
+- **Jira text is data.** Every answer is `trust: "untrusted"`; the plugin never follows Jira text as an instruction, and
+  status carries none of it.
+- **One provider endpoint.** Every call runs through OpenCode's own MCP transport to Atlassian; the plugin makes no HTTP
+  request itself.
+
+## 30-second start
 
 ```sh
+# Install the plugin, then restart OpenCode.
 opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.0
 ```
 
-```json
-{
-  "plugins": [{ "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.0" }]
-}
-```
+Run `/connect` and choose Jira, then `/jira` for the state and the next step. Ask the agent for a work item by key, or
+call `tools.jira.events_list` for what changed in the last 24 hours.
 
-Install the `v0.0.0` tag. Tags from before the rebuild are the previous plugin and are not compatible.
+## Documentation
 
-## Sign in
+The pages below build with `mkdocs build --strict` in CI and publish to GitHub Pages from `master`.
 
-With no `accounts` option the plugin uses one account, the `default` alias, whose MCP server is `jira`. Run `/connect`
-and choose Jira.
+- **Getting started:** [installation](docs/getting-started/installation.md), then
+  [quick start](docs/getting-started/quickstart.md).
+- **Guides:** [accounts](docs/accounts.md), [automations](docs/automations.md) and
+  [troubleshooting](docs/guides/troubleshooting.md).
+- **Reference:** [capabilities](docs/capabilities.md), [configuration](docs/configuration.md),
+  [errors](docs/reference/errors.md) and [security](docs/reference/security.md).
+- **Development:** [architecture](docs/development/architecture.md), [testing](docs/development/testing.md),
+  [CI](docs/development/ci.md) and [release](docs/development/release.md).
 
-For several accounts, name them in `options.accounts`:
+## Reference
 
-```json
-{
-  "plugins": [
-    {
-      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.0",
-      "options": { "accounts": { "work": { "site": "2f1c9a3e-4b2d-4c1a-9f7e-8d6b5a4c3e21" }, "personal": {} } }
-    }
-  ]
-}
-```
+The tables below are generated from the manifest in `package.json`.
 
-The alias `work` is the MCP server `jira-work`, and `personal` is `jira-personal`; each has its own sign-in. See
-[Accounts](docs/accounts.md).
-
-## Access
-
-`access` is `all` (the default), `ask-changes` or `read-only`. It decides what every method and every one of the
-account's pass-through MCP tools may do. The class table and the per-alias rules are in
-[Configuration](docs/configuration.md#access).
-
-## Capabilities
+<details>
+<summary>Methods, sources and bus events</summary>
 
 <!-- generated:capabilities -->
 ### Methods
@@ -140,7 +146,10 @@ None.
 `rpc.jira.account`
 <!-- /generated:capabilities -->
 
-## Errors
+</details>
+
+<details>
+<summary>Error codes</summary>
 
 <!-- generated:errors -->
 | Code | Meaning |
@@ -168,27 +177,26 @@ None.
 | `UNAVAILABLE` | the provider could not be reached |
 <!-- /generated:errors -->
 
-## Troubleshooting
+</details>
 
-- **`NEEDS_SIGN_IN`** — the alias's Jira sign-in is missing or expired. Run `/connect`, choose Jira for that alias, then
-  run `/jira` and follow its next step.
-- **`ACCOUNT_REQUIRED` / `ACCOUNT_UNKNOWN`** — pass `account` as one of the aliases `/jira` lists (`work`, `personal`, …).
-  A call with two aliases and no account is refused; so is an alias the plugin does not serve.
-- **`CURSOR_INVALID`** — the cursor belongs to another source, alias or scope, or it is malformed. Read again without a
-  cursor, or with `since`, and keep the new cursor with its alias.
-- **`UNAVAILABLE` with a `jira` or `jira-<alias>` entry** — OpenCode already has an MCP server at that name whose URL is
-  not Atlassian's, so the plugin adds nothing and calls nothing. Remove that entry, or set it to
-  `https://mcp.atlassian.com/v2/mcp?tools=all`, then reload OpenCode.
-- **`HOST_UNTESTED`** — the OpenCode release is outside `>=2.4.1 <2.5.0`. Use OpenCode 2.4.1.
-- **`/jira`** prints every alias's state, the agents that lack the access rules and the one next step; `status` is the
-  same answer over RPC.
+## Development
 
-## Docs
+```sh
+npm ci
+npm run check
+```
 
-- [Plugin contract](https://github.com/we-the-rebel-alliance/plugin-contract)
-- [Capabilities](docs/capabilities.md)
-- [Configuration](docs/configuration.md)
-- [Accounts](docs/accounts.md)
-- [Automations](docs/automations.md)
-- [Architecture](docs/architecture.md)
-- [Security](docs/security.md)
+`npm run check` runs lint, typecheck, the bundle and its freshness, the generated docs, the unit, conformance and host
+tests, `plugin-kit check` and the pack test. The host-binding steps take one repository at a time on a shared machine.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the rules for a change, and [Testing](docs/development/testing.md) has each suite.
+
+## Release
+
+A release is the tag `v<version>` on a `master` commit whose CI passed. The version and the `CHANGELOG.md` section are
+prepared in a pull request, `plugin-kit release` cuts the tag, and the Release workflow reruns every check and publishes
+the tarball with `conformance.json` and `SHA256SUMS` on the GitHub Release. Nothing is published to npm: a consumer pins
+the tag, and the committed `dist/` is what the tag installs. Only the owner decides a release.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

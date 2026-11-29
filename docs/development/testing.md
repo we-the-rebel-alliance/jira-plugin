@@ -1,0 +1,70 @@
+# Testing
+
+## Set up
+
+```sh
+npm ci
+```
+
+There are no runtime dependencies: everything the plugin uses is bundled into `dist/index.js`, except `@opencode/plugin`
+and Node's built-ins, which the host provides. `npm ci` installs the development tooling only.
+
+## The one command
+
+```sh
+npm run check
+```
+
+It runs, in this order:
+
+| Step | What it holds |
+|---|---|
+| `npm run lint` | Biome over the repository |
+| `npm run typecheck` | TypeScript, strict, no emit |
+| `npm run bundle` | esbuild to `dist/index.js`, and that it imports only the host module and Node's built-ins |
+| `git diff --exit-code dist/` | the committed bundle is the one the sources build |
+| `npx plugin-kit docs --check` | the generated doc sections match the manifest |
+| `npm test` | unit, conformance and host tests |
+| `npx plugin-kit check` | conformance T0 and T1 on the real 2.4.1 host, the doc file set, the forbidden patterns, no bundled kit |
+| `npm run test:pack` | the tarball's file set, an install with an isolated `HOME`, and a load |
+
+`dist/` is committed: after a source change, run `npm run bundle` and commit the regenerated file, never an edit by
+hand.
+
+## The suites
+
+### Unit
+
+`test/unit` covers the handlers, the provider's parsing, the status answer, the skills, the NOTICE and the docs. The
+docs test compares the access table in `docs/configuration.md` with the contract's own `effectFor` for every class and
+level, so a change to the contract fails against the page rather than the other way round. `repository-style.test.ts`
+holds the README's sections, the site and its `docs` job, and the rule that no legacy word reaches the prose.
+
+### Conformance
+
+`test/conformance` runs every declared method over a fake Atlassian boundary for two synthetic aliases and compares the
+answers with `fixtures/conformance.json`. The fixture holds no real account and no secret. To rewrite it:
+
+```sh
+RECORD=1 npm test
+```
+
+Every other run compares the file and fails on a difference, so nothing rewrites it by accident. Review the diff before
+committing: a changed page shape or status answer is a behaviour change.
+
+### Host
+
+`test/host` builds the plugin and loads it on OpenCode 2.4.1: registration, the `/jira` command, the skills, and the
+adoption of a server entry the person already has. `npx plugin-kit check` runs the contract's own T0 and T1 suite on the
+same host. Both bind a host, so on a shared machine run them for one repository at a time.
+
+### Pack
+
+`npm run test:pack` packs the tarball, asserts its file set, installs it with an isolated `HOME` and loads it. It is the
+closest a test comes to what a consumer installs from a tag.
+
+## A new method
+
+Add the row to `capabilities.methods` in `package.json` first, then the handler and its unit test, then record the
+conformance fixture again, then run `npx plugin-kit docs` and `npm run check`. [AGENTS.md](https://github.com/we-the-rebel-alliance/jira-plugin/blob/master/AGENTS.md)
+holds the rule and the reason.

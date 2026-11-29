@@ -4,5 +4,8 @@ node_modules/
 .env.*
 *.log
 .DS_Store
+# The docs site's build output and its virtual environment.
+site/
+.venv/
 # The conformance report a release attaches; never committed.
 reports/

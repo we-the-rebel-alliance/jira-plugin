@@ -26,9 +26,24 @@ There are no runtime dependencies: everything the plugin uses is bundled into `d
 | `npm test` | unit, conformance (compares `fixtures/conformance.json`) and host tests on the built plugin |
 | `npx plugin-kit check` | conformance T0 and T1 on the real 2.4.1 host, the doc file set, forbidden patterns, no bundled kit |
 | `npm run test:pack` | packs the tarball, asserts its file set, installs it with an isolated HOME and loads it |
+| `.venv/bin/mkdocs build --strict` | the docs site, with the pinned `docs/requirements.txt`; CI's `docs` job runs the same command |
 
 `npm run check` runs all of them in that order. The host-binding checks run one repository at a time on a shared
 machine.
+
+## The docs site
+
+`mkdocs.yml` and `docs/` are the documentation site; `.github/workflows/docs.yml` publishes it to GitHub Pages on a push
+to `master`. To build it as CI does:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt
+.venv/bin/mkdocs build --strict
+```
+
+The generated sections in `docs/capabilities.md`, `docs/configuration.md`, `docs/accounts.md`, `docs/automations.md` and
+the README are the kit's, not yours: change the manifest and run `npx plugin-kit docs`. A new page needs its entry in
+`mkdocs.yml` `nav`, or the site leaves it out.
 
 ## Changing the manifest
 
