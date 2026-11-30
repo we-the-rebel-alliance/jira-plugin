@@ -19,6 +19,23 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
 - Serve several Jira accounts at once, each with its own sign-in and its own access rules.
 - Report every alias's state and the one next step, in the `/jira` command and the `status` method.
 
+## Contract
+
+- **For:** people who work in Jira and want their OpenCode agent to read and change Jira work items under the
+  plugin's access rules.
+- **Not for:** Jira itself, Atlassian's Jira MCP server or the sign-in: Atlassian runs the server and OpenCode holds
+  the connection. It is not for the plugin contract, conformance or `plugin-kit`, which
+  `we-the-rebel-alliance/plugin-contract` holds, and it reaches no other Atlassian product.
+- **Publishes:** the GitHub Release at tag `v0.0.0`: the plugin tarball
+  `we-the-rebel-alliance-jira-plugin-0.0.0.tgz` at version 0.0.0 with capabilities manifest schema v1,
+  `conformance.json` from plugin-contract v0.0.0, and `SHA256SUMS` over both. Nothing is published to npm.
+- **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.4.1, tested in `>=2.4.1 <2.5.0`);
+  `@we-the-rebel-alliance/plugin-contract` v0.0.0, locked to commit
+  `6611e646e4fa7972b955cb3ffe309c8585a2772c`; and Atlassian's Jira MCP server at
+  `https://mcp.atlassian.com/v2/mcp?tools=all` through OpenCode's MCP transport. It calls no Jira REST API directly.
+- **Run by:** the OpenCode hosts that install it: the host that serves a team and a person's own OpenCode. `deploy`
+  does not run it.
+
 ## Highlights
 
 - **Atlassian's tools, unchanged.** The plugin passes the vendor's Jira tools through with their own schemas. It adds
@@ -56,7 +73,8 @@ The pages below build with `mkdocs build --strict` in CI and publish to GitHub P
 - **Guides:** [accounts](docs/accounts.md), [automations](docs/automations.md) and
   [troubleshooting](docs/guides/troubleshooting.md).
 - **Reference:** [capabilities](docs/capabilities.md), [configuration](docs/configuration.md),
-  [errors](docs/reference/errors.md) and [security](docs/reference/security.md).
+  [contract](docs/reference/contract.md), [errors](docs/reference/errors.md) and
+  [security](docs/reference/security.md).
 - **Development:** [architecture](docs/development/architecture.md), [testing](docs/development/testing.md),
   [CI](docs/development/ci.md) and [release](docs/development/release.md).
 

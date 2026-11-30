@@ -15,7 +15,10 @@ const root = fileURLToPath(new URL("../../", import.meta.url))
 const read = (path: string) => readFileSync(join(root, path), "utf8")
 
 /** The README's sections, in the standard's order. */
-const SECTIONS = ["What it does", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"] as const
+const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"] as const
+
+/** The five labels every contract carries, in order. */
+const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"] as const
 
 /** The standard's legacy words, and what each one is. */
 const LEGACY: readonly (readonly [RegExp, string])[] = [
@@ -45,6 +48,17 @@ function prose(text: string): string {
     .replace(/(```|~~~).*?\1/gsu, "")
     .replace(/<!--.*?-->/gsu, "")
     .replace(/`[^`\n]*`/gu, "")
+}
+
+/** The README's `## Contract` body, with fences and comments removed but identifiers in code kept. */
+function contractBody(): string {
+  const text = read("README.md")
+    .replace(/(```|~~~).*?\1/gsu, "")
+    .replace(/<!--.*?-->/gsu, "")
+  const at = text.search(/^##\s+Contract\s*$/mu)
+  if (at < 0) return ""
+  const after = text.slice(at).replace(/^##[^\n]*\n?/u, "")
+  return after.split(/^##\s/mu)[0] ?? ""
 }
 
 /** Every Markdown file under a folder, at any depth. */
@@ -97,6 +111,34 @@ describe("the README", () => {
       .filter((target) => target !== "")
     expect(targets.length).toBeGreaterThan(0)
     for (const target of targets) expect(existsSync(join(root, target)), `README.md links to ${target}, which is not here`).toBe(true)
+  })
+})
+
+describe("the contract", () => {
+  test("comes right after What it does", () => {
+    const heads = [...prose(read("README.md")).matchAll(/^##\s+(.+)$/gmu)].map((match) => match[1]?.trim().toLowerCase() ?? "")
+    const what = heads.indexOf("what it does")
+    expect(what, "the README has no `## What it does` section").toBeGreaterThanOrEqual(0)
+    expect(heads[what + 1], "the README's contract does not come right after What it does").toBe("contract")
+  })
+
+  test("has its five labelled lines, each saying something", () => {
+    const body = contractBody()
+    expect(body, "the README has no `## Contract` section").not.toBe("")
+    for (const label of CONTRACT) {
+      const line = new RegExp(`^\\s*[-*]\\s+\\*\\*${label}:\\*\\*(.*)$`, "mu").exec(body)
+      expect(line, `the contract has no **${label}:** line`).not.toBeNull()
+      expect(line?.[1]?.trim(), `the contract's **${label}:** line says nothing`).not.toBe("")
+    }
+  })
+
+  test("says the same in full on the docs site, under Reference", () => {
+    const page = read("docs/reference/contract.md")
+    for (const label of CONTRACT) expect(page, `docs/reference/contract.md has no ${label} section`).toContain(`## ${label}`)
+    const config = parseYaml(read("mkdocs.yml"), { logLevel: "silent" }) as { nav?: Record<string, string | Record<string, string>[]>[] }
+    const nav = config.nav ?? []
+    const reference = nav.find((entry) => "Reference" in entry)?.Reference
+    expect(reference, "mkdocs.yml's Reference section does not list the contract page").toContainEqual({ Contract: "reference/contract.md" })
   })
 })
 
