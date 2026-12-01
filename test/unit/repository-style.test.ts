@@ -99,7 +99,19 @@ describe("the README", () => {
   })
 
   test("names the released tag a consumer pins", () => {
-    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0")
+    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.1")
+  })
+
+  test("every install line in the README and the docs names the package's version", () => {
+    const pkg = JSON.parse(read("package.json")) as { version: string }
+    const pins: string[] = []
+    for (const path of ["README.md", ...markdownFiles("docs")]) {
+      for (const match of read(path).matchAll(/github:we-the-rebel-alliance\/jira-plugin#v(\d+\.\d+\.\d+)/gu)) {
+        pins.push(`${path}: v${match[1]}`)
+      }
+    }
+    expect(pins.length, "no install line pins the plugin").toBeGreaterThan(0)
+    expect(pins.filter((pin) => !pin.endsWith(`v${pkg.version}`))).toEqual([])
   })
 
   test("every relative link it makes resolves", () => {

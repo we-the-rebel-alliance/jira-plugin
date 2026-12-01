@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.1 (2026-12-01)
+
+- `NOTICE` names every package bundled into `dist/index.js`, including the ones the contract inlines, so the release
+  tarball carries each licence.
+
 ## 0.0.0 (2026-11-25)
 
 The plugin is ready for `v0.0.0`: the greenfield rebuild onto plugin-contract v0.
