@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.2 (2026-12-01)
+
+- Adopted plugin-contract v0.1.1: an account that changes state writes its `account.signed_in`,
+  `account.signed_out` or `account.needs_sign_in` event, and an unchanged status writes none.
+- The release's `SHA256SUMS` names each file by its bare name, so `sha256sum -c SHA256SUMS` passes in the folder a
+  person downloads.
+- Resolved `cross-spawn` to 7.1.2, past GHSA-ghv9-86vm-4v8m, a command injection when a batch file is spawned on
+  Windows.
+
 ## 0.0.1 (2026-12-01)
 
 - `NOTICE` names every package bundled into `dist/index.js`, including the ones the contract inlines, so the release
