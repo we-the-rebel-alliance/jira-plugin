@@ -1,0 +1,37 @@
+// The lockfile stays out of the advisories we know: every copy of cross-spawn it resolves is 7.1.2 or later, past
+// GHSA-ghv9-86vm-4v8m (CVE-2026-137199), where spawning a batch file on Windows is a command injection. `@opencode/util`
+// 2.4.1 pins 7.0.6 and no 2.4.x release of it moves, so `package.json` overrides cross-spawn; this test is what notices
+// when an install undoes that.
+import { readFileSync } from "node:fs"
+import { describe, expect, test } from "vitest"
+
+const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8")
+
+type Lockfile = { packages?: Record<string, { version?: string }> }
+
+/** Every copy of a package the lockfile resolves, at the root of the tree or nested under another. */
+function resolved(lock: Lockfile, name: string): { path: string; version: string }[] {
+  const suffix = `node_modules/${name}`
+  return Object.entries(lock.packages ?? {})
+    .filter(([path, entry]) => (path === suffix || path.endsWith(`/${suffix}`)) && typeof entry.version === "string")
+    .map(([path, entry]) => ({ path, version: entry.version ?? "" }))
+}
+
+/** Whether a version is at least a floor, compared number by number rather than as text. */
+function atLeast(version: string, floor: string): boolean {
+  const parts = (value: string) => value.split(".").map((part) => Number.parseInt(part, 10))
+  const [major = 0, minor = 0, patch = 0] = parts(version)
+  const [floorMajor = 0, floorMinor = 0, floorPatch = 0] = parts(floor)
+  if (major !== floorMajor) return major > floorMajor
+  if (minor !== floorMinor) return minor > floorMinor
+  return patch >= floorPatch
+}
+
+describe("the lockfile", () => {
+  test("resolves cross-spawn at 7.1.2 or later, past GHSA-ghv9-86vm-4v8m", () => {
+    const copies = resolved(JSON.parse(read("package-lock.json")) as Lockfile, "cross-spawn")
+    expect(copies.length, "the lockfile resolves no cross-spawn").toBeGreaterThan(0)
+    const below = copies.filter((copy) => !atLeast(copy.version, "7.1.2")).map((copy) => `${copy.path}: ${copy.version}`)
+    expect(below, "the lockfile resolves cross-spawn below 7.1.2").toEqual([])
+  })
+})
