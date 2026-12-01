@@ -230,6 +230,20 @@ function findLine(path: string, pattern: RegExp): { readonly at: number; readonl
   return undefined
 }
 
+/** Every curl line of every workflow, with the file it is in. */
+function curlLines(): { readonly path: string; readonly line: string }[] {
+  return readdirSync(join(root, ".github/workflows"))
+    .filter((name) => name.endsWith(".yml") || name.endsWith(".yaml"))
+    .flatMap((name) => {
+      const path = `.github/workflows/${name}`
+      return stepScripts(path)
+        .flatMap((script) => script.split("\n"))
+        .map((line) => line.trim())
+        .filter((line) => /\bcurl\b/u.test(line))
+        .map((line) => ({ path, line }))
+    })
+}
+
 describe("CI", () => {
   test("builds the site with --strict on the boxd fleet", () => {
     const docs = workflow(".github/workflows/ci.yml").jobs?.docs
@@ -259,6 +273,16 @@ describe("CI", () => {
     const build = workflow(".github/workflows/docs.yml").jobs?.build
     expect(build?.["runs-on"]).toBe("boxd-public")
     expect(build?.steps?.some((step) => step.run?.includes("mkdocs build --strict"))).toBe(true)
+  })
+
+  test("retries every actionlint download, so one failed request does not fail the check", () => {
+    const flags = ["--retry 5", "--retry-delay 5", "--retry-all-errors", "--connect-timeout 20"]
+    const downloads = curlLines().filter(({ line }) => /actionlint/u.test(line))
+    expect(downloads.length, "no workflow downloads actionlint with curl").toBeGreaterThan(0)
+    const missing = downloads
+      .filter(({ line }) => !flags.every((flag) => line.includes(flag)))
+      .map(({ path, line }) => `${path}: ${line}`)
+    expect(missing, "an actionlint download does not retry a transient error").toEqual([])
   })
 })
 
