@@ -8,7 +8,7 @@ A release is the tag `v<version>` on a `master` commit whose CI passed. The vers
 Releases are not published to npm. A consumer pins the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.1
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.2
 ```
 
 The committed `dist/` is what the tag installs, so an install needs no build.
@@ -27,11 +27,11 @@ Only the owner decides a release. The maintainers cut it on a clean `master` tha
 the contract kit:
 
 ```sh
-npx plugin-kit release 0.0.1 --dry-run
-npx plugin-kit release 0.0.1
+npx plugin-kit release 0.0.2 --dry-run
+npx plugin-kit release 0.0.2
 ```
 
-`release` runs every check, then cuts the annotated tag `v0.0.1` locally. Push the tag; never push one on an agent's own
+`release` runs every check, then cuts the annotated tag `v0.0.2` locally. Push the tag; never push one on an agent's own
 initiative, and never publish from another branch.
 
 ## What the workflow does
