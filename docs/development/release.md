@@ -40,7 +40,9 @@ initiative, and never publish from another branch.
 
 1. Checks out the tagged commit, installs Node 24 and `npm ci`, and runs `npm run check` again.
 2. Checks that the tag names the version in `package.json`.
-3. Writes `conformance.json` from `npx plugin-kit check --json`, packs the tarball, and writes `SHA256SUMS` over both.
+3. Writes `conformance.json` from `npx plugin-kit check --json`, packs the tarball, writes `SHA256SUMS` over both, and
+   checks the files against it. Each sum names its file by bare name, so `sha256sum -c SHA256SUMS` passes in the folder
+   a person downloads.
 4. Creates the GitHub Release at the tag with the tarball, `conformance.json` and `SHA256SUMS`, and generated notes.
 
 The release notes list the features and fixes the release ships.
