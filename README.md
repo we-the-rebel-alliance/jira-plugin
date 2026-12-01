@@ -26,8 +26,8 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
 - **Not for:** Jira itself, Atlassian's Jira MCP server or the sign-in: Atlassian runs the server and OpenCode holds
   the connection. It is not for the plugin contract, conformance or `plugin-kit`, which
   `we-the-rebel-alliance/plugin-contract` holds, and it reaches no other Atlassian product.
-- **Publishes:** the GitHub Release at tag `v0.0.0`: the plugin tarball
-  `we-the-rebel-alliance-jira-plugin-0.0.0.tgz` at version 0.0.0 with capabilities manifest schema v1,
+- **Publishes:** the GitHub Release at tag `v0.0.1`: the plugin tarball
+  `we-the-rebel-alliance-jira-plugin-0.0.1.tgz` at version 0.0.1 with capabilities manifest schema v1,
   `conformance.json` from plugin-contract v0.0.0, and `SHA256SUMS` over both. Nothing is published to npm.
 - **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.4.1, tested in `>=2.4.1 <2.5.0`);
   `@we-the-rebel-alliance/plugin-contract` v0.0.0, locked to commit
@@ -58,7 +58,7 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
 
 ```sh
 # Install the plugin, then restart OpenCode.
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.0
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.1
 ```
 
 Run `/connect` and choose Jira, then `/jira` for the state and the next step. Ask the agent for a work item by key, or
