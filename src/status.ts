@@ -8,15 +8,20 @@ import { safeReason } from "./redact.ts"
  * The one assembly of the `status` answer: each alias's server signal, the owner a probe last read, the account problems
  * and what `call.unguardedAgents()` answered. The handler passes that answer straight through; `statusAnswer` appends a
  * failed agent list to `problems` and writes an empty list. Nothing here calls the provider for content.
+ *
+ * Every list goes to the one recorder in `deps`, so an account that changes state writes its one `account.*` event and a
+ * status that changes nothing writes none.
  */
 export async function buildStatus(deps: HandlerDeps, unguardedAgents: UnguardedAgentsResult): Promise<StatusAnswer> {
   const { signals, problem } = await accountSignals(deps.mcp, deps.aliases, deps.names, deps.servers, deps.owners)
   const problems = [...deps.problems(), ...(problem === undefined ? [] : [problem])].map((entry) => safeReason(entry, 200))
+  const accounts = accountStatuses(deps.profiles, signals)
+  deps.accountEvents.record(accounts)
   return statusAnswer({
     manifest: deps.manifest,
     version: deps.version,
     hostVersion: deps.hostVersion,
-    accounts: accountStatuses(deps.profiles, signals),
+    accounts,
     problems,
     unguardedAgents,
   })

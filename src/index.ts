@@ -1,5 +1,6 @@
 import { Plugin } from "@opencode/plugin"
 import { accessLevel, rulesFor } from "@we-the-rebel-alliance/plugin-contract/access"
+import { createAccountTelemetry } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { assertHost, register } from "@we-the-rebel-alliance/plugin-contract/register"
 import { accountPlan, classifyServers, registerJiraAccounts, serverNames } from "./accounts.ts"
 import { agentsFromHost, registerJiraCommand } from "./command.ts"
@@ -55,6 +56,7 @@ export default Plugin.define({
       options,
       provider: createProvider(ctx, { aliases, servers }),
       owners: new OwnerCache(),
+      accountEvents: createAccountTelemetry(manifest, { version }),
       mcp: ctx.mcp,
       problems: () => [...accountProblems, ...conflictProblems(names, servers)],
       now: () => Date.now(),

@@ -1,8 +1,13 @@
 import type { Plugin } from "@opencode/plugin"
 import { describe, expect, test, vi } from "vitest"
-import type { StatusAnswer } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { createAccountTelemetry, type StatusAnswer } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { createEventLog } from "@we-the-rebel-alliance/plugin-contract/telemetry"
 import { agentsFromHost, formatStatus } from "../../src/command.ts"
 import { createHandlers } from "../../src/handlers/index.ts"
+import { manifest, version } from "../../src/manifest.ts"
 import { watchAccountStatus } from "../../src/watch.ts"
 import { FakeJira } from "../support/fake-jira.ts"
 import { handlerDeps, methodCall } from "../support/deps.ts"
@@ -27,6 +32,27 @@ describe("the status answer", () => {
       nextStep: null,
     })
     expect(fake.calls).toEqual([])
+  })
+
+  test("a status that changes an account writes its one event, and an unchanged status writes none", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "jira-status-events-")), "events.jsonl")
+    const accountEvents = createAccountTelemetry(manifest, { version, path })
+    const fake = new FakeJira()
+    const { deps } = handlerDeps(fake, undefined, {}, [], accountEvents)
+    let personal: "connected" | "needs_auth" = "needs_auth"
+    const handlers = createHandlers({ ...deps, mcp: { list: async () => fake.mcpList({ personal }) } as unknown as Pick<Plugin.Context["mcp"], "list"> })
+
+    await handlers.status.run({}, methodCall("work"))
+    await handlers.status.run({}, methodCall("work"))
+    personal = "connected"
+    await handlers.status.run({}, methodCall("work"))
+
+    const events = createEventLog({ path }).read()
+    expect(events.map((event) => [event.data.account?.value, event.type])).toEqual([
+      ["work", "account.signed_in.v1"],
+      ["personal", "account.needs_sign_in.v1"],
+      ["personal", "account.signed_in.v1"],
+    ])
   })
 
   test("an alias that needs a sign-in makes the plugin needs_sign_in", async () => {
