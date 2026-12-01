@@ -1,5 +1,6 @@
 import type { Plugin } from "@opencode/plugin"
 import type { Bus } from "@we-the-rebel-alliance/plugin-contract/bus"
+import type { AccountTelemetry } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
 import { accountPlan, serverNames } from "../../src/accounts.ts"
 import { createHandlers } from "../../src/handlers/index.ts"
@@ -18,7 +19,13 @@ export const TEST_OPTIONS: Readonly<Record<string, unknown>> = {
 export type Statuses = Readonly<Record<string, "connected" | "needs_auth" | "pending" | "disabled" | "failed">>
 
 /** The real handler table over the fake boundary, with the real manifest and a fixed clock. */
-export function handlerDeps(fake: FakeJira = new FakeJira(), options: Readonly<Record<string, unknown>> = TEST_OPTIONS, statuses: Statuses = {}, problems: readonly string[] = []) {
+export function handlerDeps(
+  fake: FakeJira = new FakeJira(),
+  options: Readonly<Record<string, unknown>> = TEST_OPTIONS,
+  statuses: Statuses = {},
+  problems: readonly string[] = [],
+  accountEvents: AccountTelemetry = { record: () => {} },
+) {
   const plan = accountPlan(manifest, options)
   if (!plan.ok) throw new Error(plan.problems.join("; "))
   const profiles = plan.value.accounts
@@ -37,6 +44,7 @@ export function handlerDeps(fake: FakeJira = new FakeJira(), options: Readonly<R
     options,
     provider: fake.provider(statuses),
     owners,
+    accountEvents,
     mcp: { list: async () => fake.mcpList(statuses) } as unknown as Pick<Plugin.Context["mcp"], "list">,
     problems: () => problems,
     now: () => NOW,

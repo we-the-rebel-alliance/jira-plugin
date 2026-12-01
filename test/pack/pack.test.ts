@@ -48,7 +48,7 @@ describe("the packed tarball", () => {
     expect(paths.some((path) => path.startsWith("fixtures/") || path.startsWith("node_modules/") || path.endsWith(".ts"))).toBe(false)
     const notice = execFileSync("tar", ["-xOzf", join(work, packed.filename), "package/NOTICE"], { cwd: work, encoding: "utf8" })
     expect(notice).toContain("yaml 2.9.1 (ISC)")
-    expect(notice).toContain("@we-the-rebel-alliance/plugin-contract 0.0.0 (MIT)")
+    expect(notice).toContain("@we-the-rebel-alliance/plugin-contract 0.1.1 (MIT)")
     expect(notice).toContain("zod 4.6.7 (MIT)")
     expect(notice).toContain("Public Suffix List (MPL-2.0)")
     expect(packed.size).toBeLessThan(200 * 1024)
