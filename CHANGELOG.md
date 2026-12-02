@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.4 (2026-12-02)
+
+- Adopted the organisation's reusable CI, release and docs workflows. The required `ci` check aggregates the reusable
+  plugin CI and the pack test, which the reusable does not run.
+- `package-lock.json` resolves plugin-contract over HTTPS, so a checkout needs no SSH key, and the workflows no longer
+  configure a URL rewrite.
+- Removed the copied organisation defaults (the issue forms, the pull request template and `SECURITY.md`); the
+  organisation repository holds them once.
+- Shortened the package description to 120 characters, marked the package private, and pointed the `AGENTS.md` links at
+  the standard and the contract under `docs/reference/`.
+- This release moves past the existing `v0.0.3` tag.
+
 ## 0.0.2 (2026-12-01)
 
 - Adopted plugin-contract v0.1.1: an account that changes state writes its `account.signed_in`,

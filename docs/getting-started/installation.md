@@ -8,14 +8,14 @@
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.2
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.4
 ```
 
 Or name it in the OpenCode configuration:
 
 ```json
 {
-  "plugins": [{ "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.2" }]
+  "plugins": [{ "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.4" }]
 }
 ```
 
@@ -43,7 +43,7 @@ Name each account alias in `options.accounts`:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.2",
+      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.4",
       "options": {
         "access": "ask-changes",
         "accounts": {
