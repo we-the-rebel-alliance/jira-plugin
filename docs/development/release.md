@@ -8,7 +8,7 @@ A release is the tag `v<version>` on a `master` commit whose CI passed. The vers
 Releases are not published to npm. A consumer pins the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.2
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.4
 ```
 
 The committed `dist/` is what the tag installs, so an install needs no build.
@@ -27,22 +27,21 @@ Only the owner decides a release. The maintainers cut it on a clean `master` tha
 the contract kit:
 
 ```sh
-npx plugin-kit release 0.0.2 --dry-run
-npx plugin-kit release 0.0.2
+npx plugin-kit release 0.0.4 --dry-run
+npx plugin-kit release 0.0.4
 ```
 
-`release` runs every check, then cuts the annotated tag `v0.0.2` locally. Push the tag; never push one on an agent's own
+`release` runs every check, then cuts the annotated tag `v0.0.4` locally. Push the tag; never push one on an agent's own
 initiative, and never publish from another branch.
 
 ## What the workflow does
 
-`.github/workflows/release.yml` runs on the tag:
+`.github/workflows/release.yml` calls the organisation's reusable release workflow at the reviewed commit, on the tag:
 
-1. Checks out the tagged commit, installs Node 24 and `npm ci`, and runs `npm run check` again.
-2. Checks that the tag names the version in `package.json`.
-3. Writes `conformance.json` from `npx plugin-kit check --json`, packs the tarball, writes `SHA256SUMS` over both, and
-   checks the files against it. Each sum names its file by bare name, so `sha256sum -c SHA256SUMS` passes in the folder
-   a person downloads.
+1. Checks that the tag is on `master` and names the version in `package.json`.
+2. Installs Node 24 and runs `npm ci`, then writes `conformance.json` from `npx plugin-kit check --json`.
+3. Packs the tarball from the committed `dist/` and writes `SHA256SUMS` over both. Each sum names its file by bare
+   name, so `sha256sum -c SHA256SUMS` passes in the folder a person downloads.
 4. Creates the GitHub Release at the tag with the tarball, `conformance.json` and `SHA256SUMS`, and generated notes.
 
 The release notes list the features and fixes the release ships.
