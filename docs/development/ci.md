@@ -14,13 +14,19 @@ docs build with `mkdocs build --strict`, actionlint over the workflows and the O
 
 The pack test is not one of the reusable workflow's steps, so it stays as the `pack` job.
 
-The required check is named `ci`. It needs `plugin` and `pack`, and reads their results, so a failed job turns the `ci`
-check red rather than leaving it absent.
+The `docs` job builds the site here as well and proves the built site carries its OpenMono and Inter faces and asks no
+font host, so the organisation's repository check sees the font proof even though the reusable plugin CI also builds the
+site. The `brand` job runs `node scripts/brand-guard.mjs` over the source, docs, skills, tests, scripts and changelog, then runs its `--self-test` to prove it refuses planted names in text, in a path and in an extensionless file.
+
+The required check is named `ci`. It needs `plugin`, `pack`, `brand` and `docs`, and reads their results, so a failed job
+turns the `ci` check red rather than leaving it absent.
 
 | Job | Runs |
 |---|---|
 | `plugin` | the reusable plugin CI: `check`, `docs`, `actionlint` and `install` |
 | `pack` | `npm ci --ignore-scripts`, then `npm run test:pack` |
+| `brand` | `node scripts/brand-guard.mjs`, then `node scripts/brand-guard.mjs --self-test` |
+| `docs` | `mkdocs build --strict`, then the built-site font check |
 | `ci` | the other jobs' results |
 
 ## The site

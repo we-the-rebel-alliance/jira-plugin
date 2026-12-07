@@ -39,6 +39,8 @@ hand.
 docs test compares the access table in `docs/configuration.md` with the contract's own `effectFor` for every class and
 level, so a change to the contract fails against the page rather than the other way round. `repository-style.test.ts`
 holds the README's sections, the site and its `docs` job, and the rule that no legacy word reaches the prose.
+`fonts.test.ts` pins the self-hosted OpenMono and Inter faces, their licences, and the theme's font loader off.
+`brand.test.ts` runs `scripts/brand-guard.mjs` on the tree and proves it fails on a temporary brand word.
 `dependencies.test.ts` holds every copy of `cross-spawn` in `package-lock.json` at 7.1.2 or later, past
 GHSA-ghv9-86vm-4v8m: `@opencode/util` 2.4.1 pins 7.0.6 and no 2.4.x release of it moves, so `package.json` overrides it.
 

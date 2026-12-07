@@ -1,7 +1,8 @@
 name: Release
 
 # A tag v<package.json version> on a master commit whose CI passed creates the GitHub Release. The organisation's
-# reusable release workflow packs the committed dist/, writes bare-filename SHA256SUMS and creates a non-draft Release.
+# reusable release workflow packs the committed dist/, writes bare-filename SHA256SUMS, checks it with
+# `sha256sum -c SHA256SUMS` in the download folder, and creates a non-draft Release.
 # Releases are not published to npm: a consumer pins the tag, github:we-the-rebel-alliance/<name>-plugin#v<version>,
 # and the committed dist/ is what that tag installs, with no build. Only the owner decides a release; an agent never
 # pushes a tag on its own.

@@ -24,15 +24,15 @@ items that changed for the signed-in person, `probe` for the signed-in owner, an
 
 ## Publishes
 
-A release is the GitHub Release at tag `v<version>` on a `master` commit whose CI passed. The release at `v0.0.4`
+A release is the GitHub Release at tag `v<version>` on a `master` commit whose CI passed. The release at `v0.0.0`
 carries:
 
-- `we-the-rebel-alliance-jira-plugin-0.0.4.tgz`, the `npm pack` of the plugin at version 0.0.4, with capabilities
+- `we-the-rebel-alliance-jira-plugin-0.0.0.tgz`, the `npm pack` of the plugin at version 0.0.0, with capabilities
   manifest schema v1. It holds the committed `dist/index.js`, the skills, the assets and the licence files.
-- `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.0.0.
+- `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.1.1.
 - `SHA256SUMS`, the SHA-256 hashes of the tarball and `conformance.json`.
 
-Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.4`; the committed
+Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.0`; the committed
 `dist/` is what the tag installs, so an install builds nothing.
 
 ## Consumes
