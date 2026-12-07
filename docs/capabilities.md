@@ -7,7 +7,7 @@ Every method, source, action and bus event the manifest declares.
 
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
-| `status` | read | none | — |
+| `status` | read | none | none |
 | `probe` | read | optional | `atlassianUserInfo` |
 | `events_list` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` |
 | `mcp:atlassianUserInfo` | read | none | `atlassianUserInfo` |
