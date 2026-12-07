@@ -34,4 +34,17 @@ describe("the lockfile", () => {
     const below = copies.filter((copy) => !atLeast(copy.version, "7.1.2")).map((copy) => `${copy.path}: ${copy.version}`)
     expect(below, "the lockfile resolves cross-spawn below 7.1.2").toEqual([])
   })
+
+  test("resolves plugin-contract over git+https at the tag package.json pins", () => {
+    const pkg = JSON.parse(read("package.json")) as { devDependencies?: Record<string, string> }
+    const tag = /#v(\d+\.\d+\.\d+)$/u.exec(pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"] ?? "")?.[1]
+    expect(tag).toBeDefined()
+    const lock = JSON.parse(read("package-lock.json")) as {
+      packages?: Record<string, { version?: string; resolved?: string }>
+    }
+    const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
+    expect(entry?.version).toBe(tag)
+    expect(entry?.resolved).toMatch(/^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#[0-9a-f]{40}$/u)
+    expect(entry?.resolved).not.toContain("git+ssh://")
+  })
 })

@@ -28,10 +28,10 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
   `we-the-rebel-alliance/plugin-contract` holds, and it reaches no other Atlassian product.
 - **Publishes:** the GitHub Release at tag `v0.0.0`: the plugin tarball
   `we-the-rebel-alliance-jira-plugin-0.0.0.tgz` at version 0.0.0 with capabilities manifest schema v1,
-  `conformance.json` from plugin-contract v0.4.0, and `SHA256SUMS` over both. Nothing is published to npm.
+  `conformance.json` from plugin-contract v0.4.1, and `SHA256SUMS` over both. Nothing is published to npm.
 - **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.4.1, tested in `>=2.4.1 <2.5.0`);
-  `@we-the-rebel-alliance/plugin-contract` v0.4.0, locked to commit
-  `842ab9885458dc39c6264066802e19542062bbd2`; and Atlassian's Jira MCP server at
+  `@we-the-rebel-alliance/plugin-contract` v0.4.1, locked to commit
+  `ae5b758c92cc6652d8738ce130b766026cfbbabd`; and Atlassian's Jira MCP server at
   `https://mcp.atlassian.com/v2/mcp?tools=all` through OpenCode's MCP transport. It calls no Jira REST API directly.
 - **Run by:** the OpenCode hosts that install it: the host that serves a team and a person's own OpenCode. `deploy`
   does not run it.
@@ -90,7 +90,7 @@ The tables below are generated from the manifest in `package.json`.
 
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
-| `status` | read | none | — |
+| `status` | read | none | none |
 | `probe` | read | optional | `atlassianUserInfo` |
 | `events_list` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` |
 | `mcp:atlassianUserInfo` | read | none | `atlassianUserInfo` |

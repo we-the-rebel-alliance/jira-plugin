@@ -6,7 +6,7 @@ automation, not a schedule the plugin sets.
 <!-- generated:automations -->
 | Source | Method | Provider floor | Suggested | Signals |
 |---|---|---|---|---|
-| `jira.activity` | `tools.jira.events_list` | — | 5 min | — |
+| `jira.activity` | `tools.jira.events_list` | none | 5 min | none |
 <!-- /generated:automations -->
 
 ## A timer recipe
