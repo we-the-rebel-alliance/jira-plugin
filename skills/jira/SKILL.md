@@ -37,5 +37,5 @@ tools on the vendor's MCP server; the plugin adds `tools.jira.events_list`, `too
 
 `all` runs every read and change, `ask-changes` asks before a change, and `read-only` denies a change. The level applies
 per alias to the vendor's tools too. `NEEDS_SIGN_IN` means that alias needs `/connect`; `UNAVAILABLE` means the server
-or the tool is absent — read `tools.jira.status` and follow its next step. Report a rate limit with the wait it names,
+or the tool is absent: read `tools.jira.status` and follow its next step. Report a rate limit with the wait it names,
 and retry once on a timeout, narrower.

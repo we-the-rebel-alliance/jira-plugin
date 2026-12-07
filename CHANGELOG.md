@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.0 (2026-12-06)
+
+The plugins wave release: the version resets to 0.0.0, and the releases before it are kept below.
+
+- **Docs typefaces:** every code block, inline code span, key, JSON or log snippet and API example is set in
+  self-hosted OpenMono 1.001, and normal text in self-hosted Inter 4.1. The MkDocs theme's font loader is off, so the
+  site asks no other host for a font. Each face is pinned by SHA-256 beside its OFL licence.
+- **Brand-neutral text:** the repository-style test reads the contract's deny list instead of copying app names, and
+  the forbidden allowlist holds no exception. A brand guard runs in CI over the source, docs, skills, tests, scripts
+  and changelog, in file names as well as text, and its self-test proves it refuses planted names.
+- **CI:** a `docs` job builds the site strictly and proves its faces, and a `brand` job runs the brand guard; the
+  required `ci` check needs both. `.github/actionlint.yaml` names every runner label.
+- **Release:** the reusable release workflow writes bare-filename `SHA256SUMS`, and nothing publishes to npm.
+
 ## 0.0.4 (2026-12-02)
 
 - Adopted the organisation's reusable CI, release and docs workflows. The required `ci` check aggregates the reusable

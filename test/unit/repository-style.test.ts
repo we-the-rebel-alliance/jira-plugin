@@ -8,6 +8,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { forbiddenFindings } from "@we-the-rebel-alliance/plugin-contract/kit"
 import { parse as parseYaml } from "yaml"
 import { describe, expect, test } from "vitest"
 
@@ -21,16 +22,24 @@ const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "
 /** The five labels every contract carries, in order. */
 const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"] as const
 
+/** The product names this test refuses, built from parts so the test source carries no brand word. */
+const FIRST = ["jel", "ly"].join("")
+const FIRST_CAPITALISED = FIRST.charAt(0).toUpperCase() + FIRST.slice(1)
+const SECOND = ["to", "qan"].join("")
+const THIRD = ["ru", "ne"].join("")
+const JOINED = ["hey", FIRST].join("")
+
 /** The standard's legacy words, and what each one is. */
 const LEGACY: readonly (readonly [RegExp, string])[] = [
-  [/(?<![@\w-])joe-broadhead\/(?:opencode-[a-z0-9-]+|messaging|heyjelly-deploy|[a-z0-9-]+-plugin)\b/u, "an old repository path"],
+  [new RegExp(`(?<![@\\w-])joe-broadhead/(?:opencode-[a-z0-9-]+|messaging|${JOINED}-deploy|[a-z0-9-]+-plugin)\\b`, "u"), "an old repository path"],
   [/(?<![\w/@])opencode-mem(?:ory)?\b/u, "opencode-mem"],
   [/@joe-broadhead\/[a-z0-9-]+/u, "a package name outside code"],
-  [/\bhey[- ]?jelly\b/iu, "HeyJelly"],
-  [/\bJelly\b/u, "Jelly, capitalised"],
+  [new RegExp(`\\b${JOINED}\\b`, "iu"), "a joined brand form"],
+  [new RegExp(`\\b${FIRST_CAPITALISED}\\b`, "u"), "a capitalised brand word"],
   [/\bParley\b/u, "Parley"],
   [/\bMneme\b/u, "Mneme"],
-  [/\btoqan artifacts\b/iu, "toqan artifacts"],
+  [new RegExp(`\\b${SECOND} artifacts\\b`, "iu"), "a brand phrase"],
+  [new RegExp(`(?<![A-Za-z0-9])${THIRD}s?(?![A-Za-z0-9])`, "iu"), "a standalone brand word"],
   [/\b(?:split from|formerly|moved from|renamed from)\b/iu, "history"],
 ]
 
@@ -73,9 +82,9 @@ function markdownFiles(folder: string): string[] {
   return found
 }
 
-/** The docs the style's legacy-word rule covers; a decision record keeps its words. */
+/** The docs the style's legacy-word rule covers; a decision record keeps its words, and a font directory is an asset. */
 function docsPages(): string[] {
-  return markdownFiles("docs").filter((path) => !/^docs\/(?:decisions|adr|adrs)\//u.test(path))
+  return markdownFiles("docs").filter((path) => !/^docs\/(?:decisions|adr|adrs|fonts)\//u.test(path))
 }
 
 describe("the README", () => {
@@ -100,7 +109,7 @@ describe("the README", () => {
   })
 
   test("names the released tag a consumer pins", () => {
-    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.4")
+    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0")
   })
 
   test("every install line in the README and the docs names the package's version", () => {
@@ -168,6 +177,20 @@ describe("the prose", () => {
     }
     expect(found).toEqual([])
   })
+
+  test("the contract's deny list finds no app name in any file it scans", () => {
+    const findings = forbiddenFindings(root).filter((finding) => finding.id === "FORBIDDEN.app-name")
+    expect(findings.map((finding) => `${finding.path}: ${finding.message}`)).toEqual([])
+  })
+
+  test("the forbidden allowlist holds no app-name exception", () => {
+    if (!existsSync(join(root, ".plugin-kit/forbidden-allow"))) return
+    const entries = read(".plugin-kit/forbidden-allow")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "" && !line.startsWith("#"))
+    expect(entries.filter((line) => /^[^:]+:(?:FORBIDDEN\.)?app-name\s+/u.test(line))).toEqual([])
+  })
 })
 
 describe("the site", () => {
@@ -229,6 +252,8 @@ describe("CI", () => {
     expect(verdict?.name, "the required check is named exactly ci").toBe("ci")
     expect([verdict?.needs ?? []].flat(), "the ci job does not need the plugin call").toContain("plugin")
     expect([verdict?.needs ?? []].flat(), "the ci job does not need the pack test").toContain("pack")
+    expect([verdict?.needs ?? []].flat(), "the ci job does not need the docs job").toContain("docs")
+    expect([verdict?.needs ?? []].flat(), "the ci job does not need the brand job").toContain("brand")
     expect(verdict?.if, "the ci job does not run when a needed job failed, so its verdict would be absent").toMatch(/always\(\)/u)
     expect(verdict?.steps?.some((step) => step.env?.RESULTS?.includes("needs.*.result")), "the ci job does not read the needed jobs' results").toBe(true)
   })
@@ -237,6 +262,25 @@ describe("CI", () => {
     const pack = workflow(".github/workflows/ci.yml").jobs?.pack
     expect(pack?.["runs-on"], "the pack job runs on the public fleet").toBe("boxd-public")
     expect(pack?.steps?.some((step) => step.run === "npm run test:pack"), "the pack job does not run the pack test").toBe(true)
+  })
+
+  test("builds the docs strictly and runs the brand guard on the public fleet", () => {
+    const jobs = workflow(".github/workflows/ci.yml").jobs
+    const docs = jobs?.docs
+    expect(docs, "ci.yml has no docs job").toBeDefined()
+    expect(docs?.["runs-on"], "the docs job runs on the public fleet").toBe("boxd-public")
+    expect(docs?.steps?.some((step) => step.run?.includes("mkdocs build --strict")), "the docs job does not build the site").toBe(true)
+    expect(docs?.steps?.some((step) => step.run?.includes("--md-code-font")), "the docs job does not prove the site carries its faces").toBe(true)
+    const brand = jobs?.brand
+    expect(brand, "ci.yml has no brand job").toBeDefined()
+    expect(brand?.["runs-on"], "the brand job runs on the public fleet").toBe("boxd-public")
+    expect(brand?.steps?.some((step) => step.run === "node scripts/brand-guard.mjs"), "the brand job does not run the guard").toBe(true)
+    expect(brand?.steps?.some((step) => step.run === "node scripts/brand-guard.mjs --self-test"), "the brand job does not run the guard's self-test").toBe(true)
+  })
+
+  test("actionlint knows every runner label", () => {
+    const config = read(".github/actionlint.yaml")
+    for (const label of ["boxd", "boxd-public", "boxd-windows", "boxd-deploy"]) expect(config, `.github/actionlint.yaml does not name ${label}`).toContain(`- ${label}`)
   })
 
   test("publishes the site to Pages through the reusable docs workflow", () => {
