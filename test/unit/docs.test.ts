@@ -127,7 +127,7 @@ describe("the contract pin", () => {
 describe("the install line", () => {
   test("names the released tag and claims no absence of releases", () => {
     const text = read("README.md")
-    expect(text).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0")
+    expect(text).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.4")
     expect(text).not.toMatch(/no release/i)
     expect(text).not.toMatch(/there is no release/i)
   })

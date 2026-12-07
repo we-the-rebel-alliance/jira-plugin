@@ -109,7 +109,7 @@ describe("the README", () => {
   })
 
   test("names the released tag a consumer pins", () => {
-    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0")
+    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.4")
   })
 
   test("every install line in the README and the docs names the package's version", () => {
