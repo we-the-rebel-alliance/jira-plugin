@@ -13,6 +13,8 @@ The plugins wave release: the version resets to 0.0.0, and the releases before i
 - **CI:** a `docs` job builds the site strictly and proves its faces, and a `brand` job runs the brand guard; the
   required `ci` check needs both. `.github/actionlint.yaml` names every runner label.
 - **Release:** the reusable release workflow writes bare-filename `SHA256SUMS`, and nothing publishes to npm.
+- **Contract pin:** `plugin-contract` moves to `v0.4.0`, commit `842ab9885458dc39c6264066802e19542062bbd2`, over
+  `git+https://`, with `dist/index.js` rebuilt from it. The plugin declares no action, so its manifest is unchanged.
 
 ## 0.0.4 (2026-12-02)
 
