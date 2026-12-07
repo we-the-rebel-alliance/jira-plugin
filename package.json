@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/jira-plugin",
-  "version": "0.0.0",
+  "version": "0.0.4",
   "private": true,
   "description": "Jira work items, JQL, comments, boards, sprints, versions, filters and activity for an agent over Atlassian's MCP server",
   "keywords": [
