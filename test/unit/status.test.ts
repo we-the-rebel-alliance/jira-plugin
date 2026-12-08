@@ -155,7 +155,7 @@ describe("the account watcher", () => {
     const watcher = watchAccountStatus(ctx, async (event, data) => {
       expect(event).toBe("account")
       emitted.push(data)
-    }, { aliases: ["work", "personal"], names: new Map([["work", "jira-work"], ["personal", "jira-personal"]]) })
+    }, { names: new Map([["work", "jira-work"], ["personal", "jira-personal"]]) })
     await vi.waitFor(() => expect(emitted).toHaveLength(2))
     await watcher.stop()
     expect(emitted).toEqual([
@@ -181,7 +181,7 @@ describe("the account watcher", () => {
       },
     } as unknown as Pick<Plugin.Context, "event" | "mcp">
     const emitted: { account: string; state: string }[] = []
-    const watcher = watchAccountStatus(ctx, async (_event, data) => void emitted.push(data), { aliases: ["work"], names: new Map([["work", "jira-work"]]) })
+    const watcher = watchAccountStatus(ctx, async (_event, data) => void emitted.push(data), { names: new Map([["work", "jira-work"]]) })
     await vi.waitFor(() => expect(attempts).toBe(1))
     await watcher.stop()
     expect(emitted).toEqual([])
@@ -200,7 +200,7 @@ describe("the account watcher", () => {
       event: { subscribe },
       mcp: { list: async () => fake.mcpList({ work: "connected" }) },
     } as unknown as Pick<Plugin.Context, "event" | "mcp">
-    const watcher = watchAccountStatus(ctx, async (_event, data) => void emitted.push(data), { aliases: ["work"], names: new Map([["work", "jira-work"]]) })
+    const watcher = watchAccountStatus(ctx, async (_event, data) => void emitted.push(data), { names: new Map([["work", "jira-work"]]) })
     await vi.waitFor(() => expect(emitted).toHaveLength(1))
     await watcher.stop()
     expect(emitted).toEqual([{ account: "work", state: "ready" }])

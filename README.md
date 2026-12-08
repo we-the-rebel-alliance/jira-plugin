@@ -29,8 +29,8 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
 - **Publishes:** the GitHub Release at tag `v0.0.5`: the plugin tarball
   `we-the-rebel-alliance-jira-plugin-0.0.5.tgz` at version 0.0.5 with capabilities manifest schema v1,
   `conformance.json` from plugin-contract v0.4.3, and `SHA256SUMS` over both. Nothing is published to npm.
-- **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.4.5, tested in `>=2.4.1 <2.5.0`);
-  `@we-the-rebel-alliance/plugin-contract` v0.4.3, locked to commit
+- **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.4.5, accepted in `>=2.4.1 <2.5.0` and tested on
+  2.4.5); `@we-the-rebel-alliance/plugin-contract` v0.4.3, locked to commit
   `a1c2ddc6f4337d061285081cb70a884ce8891f90`; and Atlassian's Jira MCP server at
   `https://mcp.atlassian.com/v2/mcp?tools=all` through OpenCode's MCP transport. It calls no Jira REST API directly.
 - **Run by:** the OpenCode hosts that install it: the host that serves a team and a person's own OpenCode. `deploy`

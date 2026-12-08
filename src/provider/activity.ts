@@ -23,47 +23,44 @@ import {
   type SourceEvent,
 } from "@we-the-rebel-alliance/plugin-contract/events"
 import { decodeBoundCursor, encodeBoundCursor, type CursorBinding } from "@we-the-rebel-alliance/plugin-contract/cursor"
-import { PLUGIN, ProviderError } from "./atlassian.ts"
+import { PLUGIN, ProviderError, type Read } from "./atlassian.ts"
 import { oneLine } from "../redact.ts"
 
 /** The source's name in `events_list` and in a cursor binding, and its declared id. */
-export const SOURCE = "jira"
+const SOURCE = "jira"
 export const SOURCE_ID = "jira.activity"
 /** The package name every page names. */
 export const PACKAGE = "@we-the-rebel-alliance/jira-plugin"
 
 /** The three Atlassian reads the source makes, by their vendor tool names. */
-export const IDENTITY_TOOL = "atlassianUserInfo"
-export const SITES_TOOL = "getAccessibleAtlassianResources"
-export const SEARCH_TOOL = "searchJiraIssuesUsingJql"
+const IDENTITY_TOOL = "atlassianUserInfo"
+const SITES_TOOL = "getAccessibleAtlassianResources"
+const SEARCH_TOOL = "searchJiraIssuesUsingJql"
 
 /** A work item is listed once it was updated this long ago, when Jira's search index has it. */
-export const SETTLE_MS = 5 * 60_000
+const SETTLE_MS = 5 * 60_000
 /** A listing without `since` starts this many hours before now: the plugin's own default. */
-export const FIRST_RUN_HOURS = 24
+const FIRST_RUN_HOURS = 24
 /** How many minutes before the cursor the search window opens: room for the clocks of this machine and Atlassian's. */
-export const MARGIN_MINUTES = 2
+const MARGIN_MINUTES = 2
 /** Work items per search page, Atlassian's most. */
-export const SEARCH_PAGE = 100
+const SEARCH_PAGE = 100
 /** The most search pages one call reads per site; a larger burst is passed with a `gap`, never by failing every call. */
-export const SEARCH_PAGES = 100
+const SEARCH_PAGES = 100
 /** How far past a jammed read's latest update its position moves: the window's margin and its rounding minute. */
-export const JAM_STEP_MS = (MARGIN_MINUTES + 1) * 60_000
+const JAM_STEP_MS = (MARGIN_MINUTES + 1) * 60_000
 /** The most sites one cursor holds a position for (a cursor is at most 1024 characters). */
-export const MAX_SITES = 8
+const MAX_SITES = 8
 /** The work items a person is part of: the source never reads a whole site. */
-export const INVOLVES = "(assignee = currentUser() OR reporter = currentUser() OR watcher = currentUser())"
+const INVOLVES = "(assignee = currentUser() OR reporter = currentUser() OR watcher = currentUser())"
 /** What an event needs, and nothing more. */
-export const FIELDS = ["summary", "updated", "assignee", "reporter", "status", "issuetype", "priority"]
+const FIELDS = ["summary", "updated", "assignee", "reporter", "status", "issuetype", "priority"]
 /** An event's url is kept only on Atlassian's own cloud hosts: the source's `urlHosts`. */
 const CLOUD_HOST = /^[a-z0-9][a-z0-9-]*\.atlassian\.net$/
 const CLOUD_ID = /^[A-Za-z0-9-]{1,64}$/
 const ACCOUNT_ID = /^[A-Za-z0-9:_-]{1,128}$/
 
 type Data = Record<string, unknown>
-
-/** One read through the provider: the vendor tool's name and its input, answered by Atlassian. */
-export type Read = (tool: string, input: Readonly<Record<string, unknown>>) => Promise<unknown>
 
 const isRecord = (value: unknown): value is Data => typeof value === "object" && value !== null && !Array.isArray(value)
 const record = (value: unknown): Data => (isRecord(value) ? value : {})
@@ -79,7 +76,7 @@ const fail = (code: "UNAVAILABLE" | "INPUT_INVALID" | "SOURCE_UNKNOWN" | "CURSOR
   new ProviderError(code, what, next)
 
 /** Jira's time, such as `2026-11-13T10:00:00.123+0100`, in epoch milliseconds. */
-export function jiraTime(value: unknown): number | undefined {
+function jiraTime(value: unknown): number | undefined {
   const raw = text(value)
   if (raw === undefined) return undefined
   const parsed = Date.parse(raw.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"))
@@ -92,7 +89,7 @@ const unreadable = (tool: string, method = "events_list") =>
 // ── Who is signed in ────────────────────────────────────────────────────
 
 /** Who is signed in on an alias: the owner every page and probe names. Nothing else of the answer is read. */
-export interface SignedIn {
+interface SignedIn {
   readonly owner: EventsOwner
 }
 
@@ -100,7 +97,7 @@ export interface SignedIn {
  * The signed-in person from `atlassianUserInfo`: their account id (`accountId`, or `account_id` as Atlassian's `/me`
  * writes it), and, when the answer names one, their display name for the label. No email address is read.
  */
-export function signedInOf(answer: unknown, method = "events_list"): SignedIn {
+function signedInOf(answer: unknown, method = "events_list"): SignedIn {
   const data = unwrap(answer)
   const user = isRecord(data.user) ? (data.user as Data) : data
   const id = text(user.accountId) ?? text(user.account_id)
@@ -113,13 +110,13 @@ export function signedInOf(answer: unknown, method = "events_list"): SignedIn {
 // ── Sites ───────────────────────────────────────────────────────────────
 
 /** A Jira site the sign-in reaches: its cloud id, and its address for links. */
-export interface Site {
+interface Site {
   readonly cloudId: string
   readonly url?: string
 }
 
 /** The Jira sites from `getAccessibleAtlassianResources`, by cloud id; a site with no Jira product is left out. */
-export function sitesOf(answer: unknown): Site[] {
+function sitesOf(answer: unknown): Site[] {
   const data = unwrap(answer)
   const list = Array.isArray(answer) ? answer : Array.isArray(data.resources) ? data.resources : Array.isArray(data.sites) ? data.sites : undefined
   if (list === undefined) throw unreadable(SITES_TOOL)
@@ -139,7 +136,7 @@ export function sitesOf(answer: unknown): Site[] {
 }
 
 /** The sites this call reads: the alias profile's one site, or all of them. A configured site must be reachable. */
-export function readSites(answer: unknown, alias: string, site: string | undefined): Site[] {
+function readSites(answer: unknown, alias: string, site: string | undefined): Site[] {
   const sites = sitesOf(answer)
   if (site === undefined) return sites
   const found = sites.find((entry) => entry.cloudId === site)
@@ -156,14 +153,14 @@ export function readSites(answer: unknown, alias: string, site: string | undefin
 // ── Work items ──────────────────────────────────────────────────────────
 
 /** Where a site's feed stands: the update time and id of the last work item listed. */
-export interface Position {
+interface Position {
   readonly t: number
   readonly i: string
 }
 
 /** Work item ids are numbers as text: a shorter one is smaller; any other id falls back to text order. */
 const compareIds = (a: string, b: string) => (/^\d+$/.test(a) && /^\d+$/.test(b) && a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0)
-export const comparePositions = (a: Position, b: Position) => a.t - b.t || compareIds(a.i, b.i)
+const comparePositions = (a: Position, b: Position) => a.t - b.t || compareIds(a.i, b.i)
 const isAfter = (a: Position, b: Position) => comparePositions(a, b) > 0
 
 /** A person Jira names: an account id and a display name; no email address is kept. */
@@ -181,14 +178,14 @@ const named = (value: unknown) => text(value) ?? text(record(value).name)
 const label = (prefix: string, value: string | undefined) => (value === undefined ? [] : [`${prefix}:${value.toLowerCase().replace(/\s+/g, "-")}`])
 
 /** One work item at its update time. */
-export interface Change {
+interface Change {
   readonly site: string
   readonly at: Position
   readonly event: SourceEvent
 }
 
 /** One event for one work item at its update time, or undefined for an entry without an id, a key or a time. */
-export function issueChange(alias: string, site: Site, item: unknown): Change | undefined {
+function issueChange(alias: string, site: Site, item: unknown): Change | undefined {
   const data = record(item)
   const fields = record(data.fields)
   const id = text(data.id)
@@ -298,10 +295,10 @@ async function siteChanges(read: Read, alias: string, site: Site, from: Position
 // ── The cursor ──────────────────────────────────────────────────────────
 
 /** What a cursor is bound to: this plugin, its one source and the account alias. */
-export const bindingOf = (alias: string): CursorBinding => ({ plugin: PLUGIN, source: SOURCE, account: alias })
+const bindingOf = (alias: string): CursorBinding => ({ plugin: PLUGIN, source: SOURCE, account: alias })
 
 /** The cursor's state: where a site seen for the first time starts, and each site's position. */
-export interface CursorState {
+interface CursorState {
   readonly start: number
   readonly sites: Map<string, Position>
 }
@@ -309,7 +306,7 @@ export interface CursorState {
 const START_AGAIN = "Read again without a cursor, or with since, to start again."
 
 /** The positions a cursor holds for `alias`: CURSOR_INVALID for anything that is not this source's bound cursor for it. */
-export function stateOf(cursor: string, alias: string): CursorState {
+function stateOf(cursor: string, alias: string): CursorState {
   const decoded = decodeBoundCursor(bindingOf(alias), cursor)
   if (!decoded.ok) {
     throw fail(

@@ -45,8 +45,8 @@ asks before each one.
 
 ## OpenCode is outside the tested range
 
-`HOST_UNTESTED`: the OpenCode release is outside `>=2.4.1 <2.5.0`. Use OpenCode 2.4.5, or set `allowUntestedHost` to
-start anyway.
+`HOST_UNTESTED`: the OpenCode release is outside `>=2.4.1 <2.5.0`. Use OpenCode 2.4.5, the tested release, or set
+`allowUntestedHost` to start anyway.
 
 ## Status and a call disagree
 

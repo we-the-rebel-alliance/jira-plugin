@@ -49,8 +49,9 @@ const HISTORY: readonly (readonly [RegExp, string])[] = [
   [/(?<![\w&])#\d+\b/u, "an issue or pull request number"],
 ]
 
-/** The files the style holds, besides the README and the docs. */
-const METADATA = ["mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "package.json"] as const
+/** The files the style holds, besides the README and the docs. The organisation holds `SECURITY.md` once, so a copy
+ * here is not one of them. */
+const METADATA = ["mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "package.json"] as const
 
 /** The text a reader meets: fenced code, HTML comments and inline code removed. */
 function prose(text: string): string {
@@ -200,6 +201,15 @@ describe("the site", () => {
     expect(config).toContain("site_url: https://we-the-rebel-alliance.github.io/jira-plugin/")
     for (const section of ["Getting started", "Guides", "Reference", "Development"]) expect(config, `mkdocs.yml has no ${section} section`).toContain(`  - ${section}:`)
     expect(read("docs/index.md").length).toBeGreaterThan(0)
+  })
+
+  test("carries the standard's diagram renderer, so a page that draws a diagram works", () => {
+    // how-we-work/repository-style.md takes the references' Markdown extensions whole, Mermaid as a superfences custom
+    // fence, and pins the renderer in extra_javascript. The site ships it even where no page draws a diagram yet.
+    const config = read("mkdocs.yml")
+    expect(config, "mkdocs.yml has no mermaid custom fence").toContain("name: mermaid")
+    expect(config, "mkdocs.yml loads no diagram renderer").toContain("javascripts/mermaid-init.js")
+    expect(existsSync(join(root, "docs/javascripts/mermaid-init.js")), "docs/javascripts/mermaid-init.js is missing").toBe(true)
   })
 
   test("holds every page in its nav, so the strict build has no orphan", () => {

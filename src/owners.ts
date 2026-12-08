@@ -15,9 +15,4 @@ export class OwnerCache {
   set(alias: string, owner: EventsOwner): void {
     this.owners.set(alias, owner)
   }
-
-  clear(alias?: string): void {
-    if (alias === undefined) this.owners.clear()
-    else this.owners.delete(alias)
-  }
 }

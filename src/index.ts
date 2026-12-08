@@ -4,7 +4,8 @@ import { createAccountTelemetry } from "@we-the-rebel-alliance/plugin-contract/a
 import { assertHost, register } from "@we-the-rebel-alliance/plugin-contract/register"
 import { accountPlan, classifyServers, registerJiraAccounts, serverNames } from "./accounts.ts"
 import { agentsFromHost, registerJiraCommand } from "./command.ts"
-import { createHandlers, type HandlerDeps } from "./handlers/index.ts"
+import type { HandlerDeps } from "./handlers/deps.ts"
+import { createHandlers } from "./handlers/index.ts"
 import { manifest, version } from "./manifest.ts"
 import { OwnerCache } from "./owners.ts"
 import { createProvider, type ServerEntry } from "./provider/atlassian.ts"
@@ -65,7 +66,7 @@ export default Plugin.define({
     const registration = await register(ctx, manifest, handlers)
     const skillsRegistration = await registerSkills(ctx)
 
-    const watcher = watchAccountStatus(ctx, (event, data) => registration.bus.emit(event, data), { aliases, names })
+    const watcher = watchAccountStatus(ctx, (event, data) => registration.bus.emit(event, data), { names })
     // The command view is not a handler: it derives the same rules from the public access functions.
     const level = accessLevel(options)
     const rules = level.ok ? rulesFor(manifest, level.value, aliases) : []

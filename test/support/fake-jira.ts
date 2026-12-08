@@ -4,12 +4,12 @@ import type { ExecutorContext, Provider } from "../../src/provider/atlassian.ts"
 
 export const NOW = Date.parse("2026-11-25T12:00:00.000Z")
 
-export interface FakePerson {
+interface FakePerson {
   readonly accountId: string
   readonly displayName: string
 }
 
-export interface FakeIssue {
+interface FakeIssue {
   readonly id: string
   readonly key: string
   readonly summary: string
@@ -29,7 +29,7 @@ export interface FakeSite {
   readonly issues: readonly FakeIssue[]
 }
 
-export interface FakeAccount {
+interface FakeAccount {
   readonly person: FakePerson
   readonly sites: readonly FakeSite[]
 }
@@ -40,7 +40,7 @@ const anaHome = { accountId: "acc-personal-ana", displayName: "Ana Silva" }
 const rowan = { accountId: "acc-personal-rowan", displayName: "Rowan Vale" }
 
 /** The synthetic accounts the conformance fixture records. */
-export const FIXTURE_ACCOUNTS: Readonly<Record<string, FakeAccount>> = {
+const FIXTURE_ACCOUNTS: Readonly<Record<string, FakeAccount>> = {
   work: {
     person: ana,
     sites: [
@@ -123,7 +123,7 @@ const epoch = (value: string) => Date.parse(value.replace(/([+-]\d{2})(\d{2})$/,
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
 /** The vendor's server name for an alias, as contract §3 derives it. */
-export const serverFor = (alias: string) => (alias === "default" ? "jira" : `jira-${alias}`)
+const serverFor = (alias: string) => (alias === "default" ? "jira" : `jira-${alias}`)
 
 /** One issue as Atlassian's search answers it. */
 function issueJson(issue: FakeIssue) {
@@ -206,11 +206,11 @@ export class FakeJira {
   }
 
   /** What `ctx.mcp.list()` answers for these servers: connected unless a test says otherwise. */
-  mcpList(statuses: Readonly<Record<string, "connected" | "needs_auth" | "pending" | "disabled" | "failed">> = {}, errors: Readonly<Record<string, string>> = {}) {
+  mcpList(statuses: Readonly<Record<string, "connected" | "needs_auth" | "pending" | "disabled" | "failed">> = {}) {
     return {
       data: Object.keys(this.accounts).map((alias) => {
         const status = statuses[alias] ?? "connected"
-        const error = errors[alias] ?? "the fake failed"
+        const error = "the fake failed"
         return {
           name: serverFor(alias),
           status: status === "failed" ? { status, error } : status === "needs_auth" ? { status, error } : { status },
@@ -219,14 +219,8 @@ export class FakeJira {
     }
   }
 
-  /** The provider the handlers call, with its MCP server state. */
-  provider(statuses: Readonly<Record<string, "connected" | "needs_auth" | "pending" | "disabled" | "failed">> = {}, errors: Readonly<Record<string, string>> = {}): Provider {
-    return {
-      call: async (alias, tool, input) => this.call(alias, tool, input),
-      serverState: async (alias) => {
-        const status = statuses[alias] ?? "connected"
-        return { status, ...(status === "failed" || status === "needs_auth" ? { error: errors[alias] ?? "the fake failed" } : {}) }
-      },
-    }
+  /** The provider the handlers call: one aliased read, answered from the fake boundary. */
+  provider(): Provider {
+    return { call: async (alias, tool, input) => this.call(alias, tool, input) }
   }
 }

@@ -3,7 +3,7 @@
 This repository is a plugin on
 [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0, pinned at tag `v0.4.3`, commit
 `a1c2ddc6f4337d061285081cb70a884ce8891f90`, and follows
-[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/plugin-standard.md).
+[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md).
 Read the standard and `AGENTS.md` before changing anything; where this file is silent, they decide.
 
 ## Setup
@@ -72,5 +72,6 @@ committing: a changed page shape or status answer is a behaviour change.
 
 ## Releases
 
-The maintainers cut releases with `plugin-kit release` on `master`; the tag workflow publishes the npm package tarball
-(`*.tgz`), `conformance.json` and `SHA256SUMS` with the pinned hashes. Do not publish from a branch.
+The maintainers cut releases with `plugin-kit release` on `master`; the tag workflow publishes the `npm pack` tarball
+(`*.tgz`), `conformance.json` and `SHA256SUMS` with the pinned hashes on the GitHub Release. Nothing is published to
+npm. Do not publish from a branch.

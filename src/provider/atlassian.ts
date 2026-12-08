@@ -93,23 +93,25 @@ export interface ServerEntry {
   readonly url?: string
 }
 
-export interface ProviderOptions {
+/** One tool executor and the context a host tool waits for. Both are structural: the provider never imports host code. */
+type ToolExecutor = Awaited<ReturnType<Plugin.Context["tool"]["list"]>>[number]
+export type ExecutorContext = Parameters<ToolExecutor["execute"]>[1]
+
+/** What the provider is built for: the declared aliases and each alias server's entry. */
+interface ProviderOptions {
   /** The declared aliases, in the options' order. */
   readonly aliases: readonly string[]
   /** Each alias server's entry, keyed by the server name, as the setup found it. */
   readonly servers: ReadonlyMap<string, ServerEntry>
 }
 
-/** One tool executor and the context a host tool waits for. Both are structural: the provider never imports host code. */
-export type ToolExecutor = Awaited<ReturnType<Plugin.Context["tool"]["list"]>>[number]
-export type ExecutorContext = Parameters<ToolExecutor["execute"]>[1]
+/** One read through the provider: the vendor tool's name and its input, answered by Atlassian. */
+export type Read = (tool: string, input: Readonly<Record<string, unknown>>) => Promise<unknown>
 
-/** The provider the handlers call: one aliased read, and the alias server's state for refusals. */
+/** The provider the handlers call: one aliased read through that alias's MCP server. */
 export interface Provider {
   /** Read one vendor tool through the alias's MCP server, with the caller's session and signal. */
   call(alias: string, tool: string, input: Readonly<Record<string, unknown>>, context: ExecutorContext): Promise<unknown>
-  /** The MCP server's state as OpenCode reports it, or undefined when no server has that name. */
-  serverState(alias: string): Promise<{ readonly status: string; readonly error?: string } | undefined>
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
@@ -205,7 +207,5 @@ export function createProvider(ctx: Pick<Plugin.Context, "tool" | "mcp">, option
       }
       return resultJson(result, tool)
     },
-
-    serverState: state,
   }
 }

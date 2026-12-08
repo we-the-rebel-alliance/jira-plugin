@@ -7,36 +7,28 @@
 // its headers.
 import type { Plugin } from "@opencode/plugin"
 import { accountsOf, registerAccounts, type AccountProfile, type AccountSignal } from "@we-the-rebel-alliance/plugin-contract/accounts"
-import { serverOf } from "@we-the-rebel-alliance/plugin-contract/access"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import {
   conflictUrl,
   displayUrl,
   ENDPOINT,
-  PLUGIN,
   sameServer,
   serverConfig,
+  serverName,
   type ServerEntry,
 } from "./provider/atlassian.ts"
 import { safeReason } from "./redact.ts"
 
 /** The markers that turn an expected skip (an adopted entry or a conflict) into a problem the plugin filters out. */
-export const ADOPTED = "jira:account-adopted"
-export const CONFLICT = "jira:account-conflict"
+const ADOPTED = "jira:account-adopted"
+const CONFLICT = "jira:account-conflict"
 
 /** One MCP server as OpenCode reports it, and its state as the contract names it. */
-export type ServerInfo = Awaited<ReturnType<Plugin.Context["mcp"]["list"]>>["data"][number]
+type ServerInfo = Awaited<ReturnType<Plugin.Context["mcp"]["list"]>>["data"][number]
 
 /** The aliases and profiles the options declare, or why they cannot be read. */
 export function accountPlan(manifest: Manifest, options: Readonly<Record<string, unknown>>) {
   return accountsOf(manifest, options)
-}
-
-/** The alias's MCP server name, through the contract's one derivation. */
-export function serverName(alias: string, aliases: readonly string[]): string {
-  const name = serverOf(PLUGIN, alias, aliases)
-  if (!name.ok) throw new Error(`jira: ${name.problems.join("; ")}`)
-  return name.value
 }
 
 /** Each alias's server name, in the options' order. */
@@ -82,7 +74,7 @@ export async function classifyServers(ctx: Pick<Plugin.Context, "mcp">, names: R
 }
 
 /** What registering the accounts did, with the expected skips taken out of `problems`. */
-export interface AccountsResult {
+interface AccountsResult {
   readonly accounts: readonly { readonly alias: string; readonly name: string }[]
   readonly problems: readonly string[]
 }

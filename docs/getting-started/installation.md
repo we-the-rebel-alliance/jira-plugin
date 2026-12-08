@@ -2,7 +2,8 @@
 
 ## Before you start
 
-- OpenCode 2.4.5. The plugin refuses an untested release with `HOST_UNTESTED`; `allowUntestedHost` starts it anyway.
+- OpenCode 2.4.5, the tested release. The manifest also accepts every other release in `>=2.4.1 <2.5.0` untested, and the
+  plugin refuses anything outside that range with `HOST_UNTESTED`; `allowUntestedHost` starts it anyway.
 - A Jira Cloud site, and a person who can sign in to it.
 
 ## Add the plugin
