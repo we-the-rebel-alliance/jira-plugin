@@ -36,7 +36,7 @@ export function handlerDeps(
   const deps: HandlerDeps = {
     manifest,
     version,
-    hostVersion: "2.4.1",
+    hostVersion: "2.4.5",
     profiles,
     aliases,
     names,

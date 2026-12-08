@@ -1,6 +1,6 @@
-// `events_list` over OpenCode 2.4.1's real RPC door, with a populated page.
+// `events_list` over OpenCode 2.4.5's real RPC door, with a populated page.
 //
-// The page schema carries `pattern` keywords, and OpenCode 2.4.1 refuses to encode an RPC answer against a schema it
+// The page schema carries `pattern` keywords, and OpenCode 2.4.5 refuses to encode an RPC answer against a schema it
 // does not trust. `plugin-contract` v0.4.1 attaches its Standard Schema validator to every RPC output schema, so the
 // page crosses the door. The existing host test only reaches refusal paths, which throw before the output is encoded;
 // this test drives the call to a successful page, so a contract below v0.4.1 fails here with `rpc.invalid_output`.
@@ -50,7 +50,7 @@ function vendorProxy(context: Plugin.Context, fake: FakeJira): Plugin.Context {
   })
 }
 
-describe("events_list over the OpenCode 2.4.1 RPC door", () => {
+describe("events_list over the OpenCode 2.4.5 RPC door", () => {
   test(
     "answers a populated page, which the host encodes against the page schema",
     { timeout: 90_000 },
@@ -68,7 +68,7 @@ describe("events_list over the OpenCode 2.4.1 RPC door", () => {
       const host = await OpenCode.create({
         plugins: [plugin],
         config: { directory: project },
-        app: { name: "opencode", version: "2.4.1" },
+        app: { name: "opencode", version: "2.4.5" },
         log: { level: "error", emit: () => undefined },
       })
       try {

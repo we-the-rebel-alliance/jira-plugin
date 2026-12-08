@@ -109,7 +109,7 @@ describe("the README", () => {
   })
 
   test("names the released tag a consumer pins", () => {
-    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.4")
+    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.5")
   })
 
   test("every install line in the README and the docs names the package's version", () => {
@@ -235,7 +235,7 @@ type Workflow = { jobs?: Record<string, WorkflowJob> }
 const workflow = (path: string) => parseYaml(read(path)) as Workflow
 
 /** The commit of we-the-rebel-alliance/.github that the organisation reviewed. */
-const REUSABLE = "494b0603415be54b4028b4c33e4f64b1a3d98266"
+const REUSABLE = "9845d9676dc7424f09171cec82ebefa97e77b88a"
 
 describe("CI", () => {
   test("calls the reusable plugin CI on the public fleet, with the install smoke test", () => {

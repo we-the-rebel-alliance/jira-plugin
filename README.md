@@ -26,12 +26,12 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
 - **Not for:** Jira itself, Atlassian's Jira MCP server or the sign-in: Atlassian runs the server and OpenCode holds
   the connection. It is not for the plugin contract, conformance or `plugin-kit`, which
   `we-the-rebel-alliance/plugin-contract` holds, and it reaches no other Atlassian product.
-- **Publishes:** the GitHub Release at tag `v0.0.4`: the plugin tarball
-  `we-the-rebel-alliance-jira-plugin-0.0.4.tgz` at version 0.0.4 with capabilities manifest schema v1,
-  `conformance.json` from plugin-contract v0.4.1, and `SHA256SUMS` over both. Nothing is published to npm.
-- **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.4.1, tested in `>=2.4.1 <2.5.0`);
-  `@we-the-rebel-alliance/plugin-contract` v0.4.1, locked to commit
-  `ae5b758c92cc6652d8738ce130b766026cfbbabd`; and Atlassian's Jira MCP server at
+- **Publishes:** the GitHub Release at tag `v0.0.5`: the plugin tarball
+  `we-the-rebel-alliance-jira-plugin-0.0.5.tgz` at version 0.0.5 with capabilities manifest schema v1,
+  `conformance.json` from plugin-contract v0.4.3, and `SHA256SUMS` over both. Nothing is published to npm.
+- **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.4.5, tested in `>=2.4.1 <2.5.0`);
+  `@we-the-rebel-alliance/plugin-contract` v0.4.3, locked to commit
+  `a1c2ddc6f4337d061285081cb70a884ce8891f90`; and Atlassian's Jira MCP server at
   `https://mcp.atlassian.com/v2/mcp?tools=all` through OpenCode's MCP transport. It calls no Jira REST API directly.
 - **Run by:** the OpenCode hosts that install it: the host that serves a team and a person's own OpenCode. `deploy`
   does not run it.
@@ -58,7 +58,7 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
 
 ```sh
 # Install the plugin, then restart OpenCode.
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.4
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.5
 ```
 
 Run `/connect` and choose Jira, then `/jira` for the state and the next step. Ask the agent for a work item by key, or
@@ -186,7 +186,7 @@ None.
 | `INPUT_INVALID` | the input does not match the method's schema |
 | `SOURCE_UNKNOWN` | the plugin declares no such source |
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
-| `PERMISSION_DENIED` | the person's grant does not cover the call |
+| `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
 | `PLAN_USED` | the plan was already used by an earlier commit |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |

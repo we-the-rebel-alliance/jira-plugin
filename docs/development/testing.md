@@ -25,7 +25,7 @@ It runs, in this order:
 | `git diff --exit-code dist/` | the committed bundle is the one the sources build |
 | `npx plugin-kit docs --check` | the generated doc sections match the manifest |
 | `npm test` | unit, conformance and host tests |
-| `npx plugin-kit check` | conformance T0 and T1 on the real 2.4.1 host, the doc file set, the forbidden patterns, no bundled kit |
+| `npx plugin-kit check` | conformance T0 and T1 on the real 2.4.5 host, the doc file set, the forbidden patterns, no bundled kit |
 | `npm run test:pack` | the tarball's file set, an install with an isolated `HOME`, and a load |
 
 `dist/` is committed: after a source change, run `npm run bundle` and commit the regenerated file, never an edit by
@@ -42,7 +42,7 @@ holds the README's sections, the site and its `docs` job, and the rule that no l
 `fonts.test.ts` pins the self-hosted OpenMono and Inter faces, their licences, and the theme's font loader off.
 `brand.test.ts` runs `scripts/brand-guard.mjs` on the tree and proves it fails on a temporary brand word.
 `dependencies.test.ts` holds every copy of `cross-spawn` in `package-lock.json` at 7.1.2 or later, past
-GHSA-ghv9-86vm-4v8m: `@opencode/util` 2.4.1 pins 7.0.6 and no 2.4.x release of it moves, so `package.json` overrides it.
+GHSA-ghv9-86vm-4v8m: `@opencode/util` 2.4.5 pins 7.0.6 and no 2.4.x release of it moves, so `package.json` overrides it.
 
 ### Conformance
 
@@ -58,7 +58,7 @@ committing: a changed page shape or status answer is a behaviour change.
 
 ### Host
 
-`test/host` builds the plugin and loads it on OpenCode 2.4.1: registration, the `/jira` command, the skills, and the
+`test/host` builds the plugin and loads it on OpenCode 2.4.5: registration, the `/jira` command, the skills, and the
 adoption of a server entry the person already has. `npx plugin-kit check` runs the contract's own T0 and T1 suite on the
 same host. Both bind a host, so on a shared machine run them for one repository at a time.
 

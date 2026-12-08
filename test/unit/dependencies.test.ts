@@ -1,6 +1,6 @@
 // The lockfile stays out of the advisories we know: every copy of cross-spawn it resolves is 7.1.2 or later, past
 // GHSA-ghv9-86vm-4v8m (CVE-2026-137199), where spawning a batch file on Windows is a command injection. `@opencode/util`
-// 2.4.1 pins 7.0.6 and no 2.4.x release of it moves, so `package.json` overrides cross-spawn; this test is what notices
+// 2.4.5 pins 7.0.6 and no 2.4.x release of it moves, so `package.json` overrides cross-spawn; this test is what notices
 // when an install undoes that.
 import { readFileSync } from "node:fs"
 import { describe, expect, test } from "vitest"

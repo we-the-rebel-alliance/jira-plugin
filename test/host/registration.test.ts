@@ -1,5 +1,5 @@
 // Item 0c: a plugin that loads its tools and skills but never registers its MCP server looks healthy and is useless.
-// On the real 2.4.1 host, a default plugin must register `jira`, and a two-account plugin must register one server per
+// On the real 2.4.5 host, a default plugin must register `jira`, and a two-account plugin must register one server per
 // alias. The connection status may be needs_auth/pending/failed against the real endpoint; presence and name are the
 // assertion.
 import "./isolate.ts"
@@ -16,7 +16,7 @@ async function serverNames(host: Host): Promise<string[]> {
     .sort()
 }
 
-describe("MCP server registration on the real 2.4.1 host", () => {
+describe("MCP server registration on the real 2.4.5 host", () => {
   test(
     "the default account registers jira",
     { timeout: 120_000 },
