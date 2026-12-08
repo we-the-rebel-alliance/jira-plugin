@@ -126,7 +126,6 @@ describe("calling a vendor tool through an alias's server", () => {
   })
 
   test("an MCP server that is not registered is UNAVAILABLE", async () => {
-    const _fake = new FakeJira()
     const ctx = { tool: { list: async () => [] }, mcp: { list: async () => ({ data: [] }) } } as unknown as Pick<Plugin.Context, "tool" | "mcp">
     const providerUnderTest = createProvider(ctx, { aliases: ["work", "personal"], servers: servers() })
     const error = await providerUnderTest.call("work", "getJiraIssue", {}, call()).catch((cause: unknown) => cause)

@@ -48,3 +48,32 @@ describe("the lockfile", () => {
     expect(entry?.resolved).not.toContain("git+ssh://")
   })
 })
+
+// Bloat (AGENTS.md rule 8): a direct dependency that no source file imports is weight a consumer's install pays for
+// and nobody reads. `effect` was declared at 4.1.0 and imported nowhere: `@opencode/plugin` and `@opencode/sdk` bring
+// their own copy, and the bundle takes the contract's chunks, not this one. This test is what notices when it returns.
+describe("the direct dependencies", () => {
+  const pkg = JSON.parse(read("package.json")) as { devDependencies?: Record<string, string> }
+  const declared = Object.keys(pkg.devDependencies ?? {})
+
+  test("declare no package the tree never imports", () => {
+    expect(declared, "the plugin declares an effect runtime it never imports").not.toContain("effect")
+  })
+
+  test("are the ones the plugin standard names, and nothing else", () => {
+    // plugin-standard §3: the host packages, the contract, and the build and test tooling.
+    const standard = [
+      "@biomejs/biome",
+      "@opencode/client",
+      "@opencode/plugin",
+      "@opencode/sdk",
+      "@types/node",
+      "@we-the-rebel-alliance/plugin-contract",
+      "esbuild",
+      "typescript",
+      "vitest",
+      "yaml",
+    ]
+    expect(declared.sort()).toEqual(standard.sort())
+  })
+})

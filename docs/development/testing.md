@@ -43,6 +43,10 @@ holds the README's sections, the site and its `docs` job, and the rule that no l
 `brand.test.ts` runs `scripts/brand-guard.mjs` on the tree and proves it fails on a temporary brand word.
 `dependencies.test.ts` holds every copy of `cross-spawn` in `package-lock.json` at 7.1.2 or later, past
 GHSA-ghv9-86vm-4v8m: `@opencode/util` 2.4.5 pins 7.0.6 and no 2.4.x release of it moves, so `package.json` overrides it.
+It also holds the direct dependencies to the standard's list, so a package nothing imports cannot return.
+`exports.test.ts` reads every exported declaration in `src/`, `test/` and `scripts/`, and fails on one no other file
+names or one declared twice. `host-docs.test.ts` holds every page's status example and host range to the manifest, so a
+page cannot name a release the plugin does not test.
 
 ### Conformance
 

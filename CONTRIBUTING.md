@@ -72,5 +72,6 @@ committing: a changed page shape or status answer is a behaviour change.
 
 ## Releases
 
-The maintainers cut releases with `plugin-kit release` on `master`; the tag workflow publishes the npm package tarball
-(`*.tgz`), `conformance.json` and `SHA256SUMS` with the pinned hashes. Do not publish from a branch.
+The maintainers cut releases with `plugin-kit release` on `master`; the tag workflow publishes the `npm pack` tarball
+(`*.tgz`), `conformance.json` and `SHA256SUMS` with the pinned hashes on the GitHub Release. Nothing is published to
+npm. Do not publish from a branch.

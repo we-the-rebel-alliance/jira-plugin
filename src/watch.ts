@@ -2,12 +2,12 @@ import type { Plugin } from "@opencode/plugin"
 import { signalOf } from "./accounts.ts"
 
 /** The state the `account` bus event carries: the contract's three account states. */
-export type AccountState = "ready" | "needs_sign_in" | "error"
+type AccountState = "ready" | "needs_sign_in" | "error"
 
 /** How setup emits an account nudge: `registration.bus.emit`, so a lost nudge never throws into the watcher. */
-export type AccountEmit = (event: "account", data: { readonly account: string; readonly state: AccountState }) => Promise<unknown>
+type AccountEmit = (event: "account", data: { readonly account: string; readonly state: AccountState }) => Promise<unknown>
 
-export interface WatchOptions {
+interface WatchOptions {
   readonly aliases: readonly string[]
   readonly names: ReadonlyMap<string, string>
   /** How long to wait before subscribing again when the stream ends; tests shorten it. */

@@ -20714,8 +20714,7 @@ function createProvider(ctx, options) {
         throw error2;
       }
       return resultJson(result, tool);
-    },
-    serverState: state
+    }
   };
 }
 
@@ -20725,13 +20724,8 @@ var CONFLICT = "jira:account-conflict";
 function accountPlan(manifest2, options) {
   return accountsOf(manifest2, options);
 }
-function serverName2(alias, aliases) {
-  const name = serverOf(PLUGIN, alias, aliases);
-  if (!name.ok) throw new Error(`jira: ${name.problems.join("; ")}`);
-  return name.value;
-}
 function serverNames(aliases) {
-  return new Map(aliases.map((alias) => [alias, serverName2(alias, aliases)]));
+  return new Map(aliases.map((alias) => [alias, serverName(alias, aliases)]));
 }
 function siteOf(options, alias) {
   const accounts = options.accounts;
@@ -21223,7 +21217,6 @@ import { readFileSync as readFileSync2 } from "node:fs";
 var pkg = JSON.parse(readFileSync2(new URL("../package.json", import.meta.url), "utf8"));
 var manifest = pkg.capabilities;
 var version2 = pkg.version;
-var packageName = pkg.name;
 
 // src/owners.ts
 var OwnerCache = class {
@@ -21233,10 +21226,6 @@ var OwnerCache = class {
   }
   set(alias, owner) {
     this.owners.set(alias, owner);
-  }
-  clear(alias) {
-    if (alias === void 0) this.owners.clear();
-    else this.owners.delete(alias);
   }
 };
 

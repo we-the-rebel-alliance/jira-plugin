@@ -1,7 +1,7 @@
 import type { Plugin } from "@opencode/plugin"
 import type { AccountProfile, AccountTelemetry } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
-import type { ExecutorContext, Provider, ServerEntry } from "../provider/atlassian.ts"
+import type { ExecutorContext, Provider, Read, ServerEntry } from "../provider/atlassian.ts"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
 import type { OwnerCache } from "../owners.ts"
 
@@ -25,9 +25,6 @@ export interface HandlerDeps {
   /** The clock; tests fix it. */
   readonly now: () => number
 }
-
-/** One read of a vendor tool for the call's alias. */
-export type Read = (tool: string, input: Readonly<Record<string, unknown>>) => Promise<unknown>
 
 export function readerFor(deps: HandlerDeps, call: MethodCall): Read {
   return (tool, input) => deps.provider.call(call.account, tool, input, call as unknown as ExecutorContext)

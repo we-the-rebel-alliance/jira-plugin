@@ -38,7 +38,8 @@ Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-allian
 ## Consumes
 
 - **OpenCode's public plugin API.** `@opencode/plugin` 2.4.5 is the tested host, and the manifest accepts
-  `>=2.4.1 <2.5.0`. `@opencode/client` and `@opencode/sdk` 2.4.5 are development dependencies. Every package is
+  `>=2.4.1 <2.5.0`, so a 2.4.2 to 2.4.4 host starts untested. `@opencode/client` and `@opencode/sdk` 2.4.5 are
+  development dependencies. Every package is
   pinned in `package-lock.json`.
 - **`@we-the-rebel-alliance/plugin-contract`.** The plugin takes the contract's manifest, access, accounts, cursor,
   events and register modules at tag `v0.4.3`, locked in `package-lock.json` to commit

@@ -49,8 +49,9 @@ const HISTORY: readonly (readonly [RegExp, string])[] = [
   [/(?<![\w&])#\d+\b/u, "an issue or pull request number"],
 ]
 
-/** The files the style holds, besides the README and the docs. */
-const METADATA = ["mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "package.json"] as const
+/** The files the style holds, besides the README and the docs. The organisation holds `SECURITY.md` once, so a copy
+ * here is not one of them. */
+const METADATA = ["mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "package.json"] as const
 
 /** The text a reader meets: fenced code, HTML comments and inline code removed. */
 function prose(text: string): string {
@@ -200,6 +201,15 @@ describe("the site", () => {
     expect(config).toContain("site_url: https://we-the-rebel-alliance.github.io/jira-plugin/")
     for (const section of ["Getting started", "Guides", "Reference", "Development"]) expect(config, `mkdocs.yml has no ${section} section`).toContain(`  - ${section}:`)
     expect(read("docs/index.md").length).toBeGreaterThan(0)
+  })
+
+  test("loads no script and no diagram renderer no page uses", () => {
+    // The site's only script was Mermaid's, for a diagram no page draws: it made a reader's browser fetch a second
+    // host for nothing. A page that adds a diagram adds the renderer back with it.
+    const config = read("mkdocs.yml")
+    expect(config, "mkdocs.yml asks a second host for a diagram renderer").not.toContain("mermaid")
+    expect(config, "mkdocs.yml loads a script the site does not need").not.toContain("extra_javascript")
+    expect(existsSync(join(root, "docs/javascripts")), "docs/javascripts holds a script no page loads").toBe(false)
   })
 
   test("holds every page in its nav, so the strict build has no orphan", () => {

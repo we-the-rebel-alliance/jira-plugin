@@ -16,7 +16,7 @@ export const TEST_OPTIONS: Readonly<Record<string, unknown>> = {
   accounts: { work: { site: "cloud-work-1" }, personal: {} },
 }
 
-export type Statuses = Readonly<Record<string, "connected" | "needs_auth" | "pending" | "disabled" | "failed">>
+type Statuses = Readonly<Record<string, "connected" | "needs_auth" | "pending" | "disabled" | "failed">>
 
 /** The real handler table over the fake boundary, with the real manifest and a fixed clock. */
 export function handlerDeps(
@@ -42,7 +42,7 @@ export function handlerDeps(
     names,
     servers,
     options,
-    provider: fake.provider(statuses),
+    provider: fake.provider(),
     owners,
     accountEvents,
     mcp: { list: async () => fake.mcpList(statuses) } as unknown as Pick<Plugin.Context["mcp"], "list">,
