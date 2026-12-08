@@ -1,4 +1,4 @@
-// The real OpenCode 2.4.1 host, through the kit's harness: the committed dist/ loads, the plugin's own methods are tools and
+// The real OpenCode 2.4.5 host, through the kit's harness: the committed dist/ loads, the plugin's own methods are tools and
 // RPC methods, and the two-account refusals and status answer hold on the real host.
 import { fileURLToPath } from "node:url"
 import { createHost } from "@we-the-rebel-alliance/plugin-contract/kit"
@@ -6,14 +6,14 @@ import { describe, expect, test } from "vitest"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
 
-describe("the built plugin on OpenCode 2.4.1", () => {
+describe("the built plugin on OpenCode 2.4.5", () => {
   test(
     "loads, refuses a missing and an unknown account, and answers a valid status",
     { timeout: 120_000 },
     async () => {
       const run = await createHost({
         directory: root,
-        version: "2.4.1",
+        version: "2.4.5",
         pluginId: "jira",
         options: { access: "all", accounts: { work: {}, personal: {} } },
       })
@@ -36,8 +36,8 @@ describe("the built plugin on OpenCode 2.4.1", () => {
         if (!answer.ok) return
         expect(answer.output).toMatchObject({
           name: "jira",
-          version: "0.0.4",
-          host: { version: "2.4.1", range: ">=2.4.1 <2.5.0", tested: ["2.4.1"] },
+          version: "0.0.5",
+          host: { version: "2.4.5", range: ">=2.4.1 <2.5.0", tested: ["2.4.5"] },
           unguardedAgents: [],
         })
         expect((answer.output as { accounts: { alias: string }[] }).accounts.map((account) => account.alias)).toEqual(["work", "personal"])

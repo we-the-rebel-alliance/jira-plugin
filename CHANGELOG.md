@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.0.5] - 2026-12-08
+
+- **Tested host:** the tested OpenCode release moves to 2.4.5. `@opencode/client`, `@opencode/plugin` and
+  `@opencode/sdk` are `2.4.5`, and the manifest's tested list is `["2.4.5"]`. The supported range stays
+  `>=2.4.1 <2.5.0`, so a 2.4.5 host is tested and 2.4.2 to 2.4.4 stay in range but untested. The host, conformance and
+  pack tests run on 2.4.5.
+- **Contract pin:** `plugin-contract` moves to `v0.4.3`, commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`, over
+  `git+https://`. `dist/index.js`, `NOTICE`, the conformance fixture and the generated docs are rebuilt from it.
+- **Reusable workflows:** `ci.yml`, `docs.yml` and `release.yml` call the organisation's workflows at the reviewed
+  `.github` commit `9845d9676dc7424f09171cec82ebefa97e77b88a`, whose install smoke test runs OpenCode 2.4.5 and whose
+  jobs trust the runner's CA bundle. `ci.yml` sets `NODE_EXTRA_CA_CERTS` for its own `pack` and `brand` jobs.
+- **Version:** prepared as `0.0.5`, with `package.json`, `package-lock.json`, the bundle, the conformance fixture and
+  the install pins moved together.
+
 ## [0.0.4] - 2026-12-07
 
 The first release above the `v0.0.0` wave: the plugin keeps the wave's layout and ships it as `0.0.4`.

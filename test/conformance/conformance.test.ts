@@ -1,6 +1,6 @@
 // The conformance recording: the whole `fixtures/conformance.json`, computed from the real handlers over the fake
 // Atlassian boundary for two synthetic aliases. `RECORD=1` writes it; every other run deep-equals the committed file and
-// never writes. `plugin-kit check` replays the same file against T0 and the real 2.4.1 host.
+// never writes. `plugin-kit check` replays the same file against T0 and the real 2.4.5 host.
 import { readFileSync, writeFileSync } from "node:fs"
 import { resolveAccount } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"

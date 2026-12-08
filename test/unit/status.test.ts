@@ -21,8 +21,8 @@ describe("the status answer", () => {
     const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
     expect(answer).toEqual({
       name: "jira",
-      version: "0.0.4",
-      host: { version: "2.4.1", range: ">=2.4.1 <2.5.0", tested: ["2.4.1"] },
+      version: "0.0.5",
+      host: { version: "2.4.5", range: ">=2.4.1 <2.5.0", tested: ["2.4.5"] },
       state: "ready",
       accounts: [
         { alias: "work", state: "ready", owner: { id: "atlassian:acc-work-ana", label: "Ana Silva" } },
@@ -132,7 +132,7 @@ describe("the /jira text", () => {
     await handlers.probe.run({ source: "jira" }, methodCall("work"))
     const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
     expect(formatStatus(answer)).toBe(
-      ["Jira 0.0.4 on OpenCode 2.4.1 (>=2.4.1 <2.5.0).", "State: needs_sign_in.", "- work: ready", "- personal: needs_sign_in", "Agents without the access rules: none.", "Next step: Sign in to the account that needs it, then read status again."].join("\n"),
+      ["Jira 0.0.5 on OpenCode 2.4.5 (>=2.4.1 <2.5.0).", "State: needs_sign_in.", "- work: ready", "- personal: needs_sign_in", "Agents without the access rules: none.", "Next step: Sign in to the account that needs it, then read status again."].join("\n"),
     )
   })
 })

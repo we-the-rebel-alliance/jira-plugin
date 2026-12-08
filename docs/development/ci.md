@@ -14,6 +14,10 @@ docs build with `mkdocs build --strict`, actionlint over the workflows and the O
 
 The pack test is not one of the reusable workflow's steps, so it stays as the `pack` job.
 
+The workflow sets `NODE_EXTRA_CA_CERTS` to `/etc/ssl/certs/ca-certificates.crt`, so `actions/setup-node` and `npm ci`
+in the `pack` and `brand` jobs trust the certificate of the `boxd-public` runner's egress proxy. The called workflows
+set their own.
+
 The `docs` job builds the site here as well and proves the built site carries its OpenMono and Inter faces and asks no
 font host, so the organisation's repository check sees the font proof even though the reusable plugin CI also builds the
 site. The `brand` job runs `node scripts/brand-guard.mjs` over the source, docs, skills, tests, scripts and changelog, then runs its `--self-test` to prove it refuses planted names in text, in a path and in an extensionless file.

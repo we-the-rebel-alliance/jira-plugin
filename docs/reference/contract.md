@@ -24,25 +24,25 @@ items that changed for the signed-in person, `probe` for the signed-in owner, an
 
 ## Publishes
 
-A release is the GitHub Release at tag `v<version>` on a `master` commit whose CI passed. The release at `v0.0.4`
+A release is the GitHub Release at tag `v<version>` on a `master` commit whose CI passed. The release at `v0.0.5`
 carries:
 
-- `we-the-rebel-alliance-jira-plugin-0.0.4.tgz`, the `npm pack` of the plugin at version 0.0.4, with capabilities
+- `we-the-rebel-alliance-jira-plugin-0.0.5.tgz`, the `npm pack` of the plugin at version 0.0.5, with capabilities
   manifest schema v1. It holds the committed `dist/index.js`, the skills, the assets and the licence files.
-- `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.4.1.
+- `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.4.3.
 - `SHA256SUMS`, the SHA-256 hashes of the tarball and `conformance.json`.
 
-Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.4`; the committed
+Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.5`; the committed
 `dist/` is what the tag installs, so an install builds nothing.
 
 ## Consumes
 
-- **OpenCode's public plugin API.** `@opencode/plugin` 2.4.1 is the tested host, and the manifest accepts
-  `>=2.4.1 <2.5.0`. `@opencode/client` and `@opencode/sdk` 2.4.1 are development dependencies. Every package is
+- **OpenCode's public plugin API.** `@opencode/plugin` 2.4.5 is the tested host, and the manifest accepts
+  `>=2.4.1 <2.5.0`. `@opencode/client` and `@opencode/sdk` 2.4.5 are development dependencies. Every package is
   pinned in `package-lock.json`.
 - **`@we-the-rebel-alliance/plugin-contract`.** The plugin takes the contract's manifest, access, accounts, cursor,
-  events and register modules at tag `v0.4.1`, locked in `package-lock.json` to commit
-  `ae5b758c92cc6652d8738ce130b766026cfbbabd`. The runtime modules are bundled into `dist/index.js`; the conformance
+  events and register modules at tag `v0.4.3`, locked in `package-lock.json` to commit
+  `a1c2ddc6f4337d061285081cb70a884ce8891f90`. The runtime modules are bundled into `dist/index.js`; the conformance
   suite and `plugin-kit` are development-only.
 - **Atlassian's Jira MCP server.** The one endpoint is `https://mcp.atlassian.com/v2/mcp?tools=all`, reached through
   OpenCode's MCP transport. The `?tools=all` query makes Atlassian publish one named tool per Jira tool, and the six

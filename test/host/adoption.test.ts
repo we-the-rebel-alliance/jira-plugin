@@ -1,4 +1,4 @@
-// The real 2.4.1 host with a person's own `mcp.servers.jira`: the plugin adopts an entry at Atlassian's endpoint and
+// The real 2.4.5 host with a person's own `mcp.servers.jira`: the plugin adopts an entry at Atlassian's endpoint and
 // refuses another address, and neither status nor an answer ever carries the entry's header token.
 import "./isolate.ts"
 import { describe, expect, test } from "vitest"
@@ -16,7 +16,7 @@ async function status(host: Host): Promise<Status> {
 
 const SECRET = ["header", "secret", "token"].join("-")
 
-describe("a person's own mcp.servers.jira entry on the real 2.4.1 host", () => {
+describe("a person's own mcp.servers.jira entry on the real 2.4.5 host", () => {
   test(
     "is adopted at Atlassian's endpoint, and its header never appears",
     { timeout: 120_000 },
