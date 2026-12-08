@@ -8,11 +8,11 @@ type AccountState = "ready" | "needs_sign_in" | "error"
 type AccountEmit = (event: "account", data: { readonly account: string; readonly state: AccountState }) => Promise<unknown>
 
 interface WatchOptions {
-  readonly aliases: readonly string[]
   readonly names: ReadonlyMap<string, string>
-  /** How long to wait before subscribing again when the stream ends; tests shorten it. */
-  readonly resubscribeMs?: number
 }
+
+/** How long to wait before subscribing again when the stream ends. */
+const RESUBSCRIBE_MS = 1_000
 
 const defaultPause = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -60,7 +60,7 @@ export function watchAccountStatus(ctx: Pick<Plugin.Context, "event" | "mcp">, e
       } catch {
         // The stream failed; subscribe again.
       }
-      if (!stopped.signal.aborted) await defaultPause(options.resubscribeMs ?? 1_000, stopped.signal)
+      if (!stopped.signal.aborted) await defaultPause(RESUBSCRIBE_MS, stopped.signal)
     }
   })()
 

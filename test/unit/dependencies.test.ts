@@ -2,10 +2,24 @@
 // GHSA-ghv9-86vm-4v8m (CVE-2026-137199), where spawning a batch file on Windows is a command injection. `@opencode/util`
 // 2.4.5 pins 7.0.6 and no 2.4.x release of it moves, so `package.json` overrides cross-spawn; this test is what notices
 // when an install undoes that.
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { describe, expect, test } from "vitest"
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8")
+
+/** Every `.ts` or `.mjs` file under a folder, at any depth, as repository-relative paths. */
+function files(folders: readonly string[]): string[] {
+  const found: string[] = []
+  const walk = (folder: string) => {
+    for (const entry of readdirSync(new URL(`../../${folder}/`, import.meta.url), { withFileTypes: true })) {
+      const path = `${folder}/${entry.name}`
+      if (entry.isDirectory()) walk(path)
+      else if (entry.name.endsWith(".ts") || entry.name.endsWith(".mjs")) found.push(path)
+    }
+  }
+  for (const folder of folders) walk(folder)
+  return found
+}
 
 type Lockfile = { packages?: Record<string, { version?: string }> }
 
@@ -49,15 +63,29 @@ describe("the lockfile", () => {
   })
 })
 
-// Bloat (AGENTS.md rule 8): a direct dependency that no source file imports is weight a consumer's install pays for
+// Bloat (AGENTS.md rule 8): a direct dependency that no source file imports is weight a developer's install carries
 // and nobody reads. `effect` was declared at 4.1.0 and imported nowhere: `@opencode/plugin` and `@opencode/sdk` bring
 // their own copy, and the bundle takes the contract's chunks, not this one. This test is what notices when it returns.
+//
+// `@opencode/client` is the one exception, and it is deliberate: plugin-standard §3 names it in `devDependencies` beside
+// `@opencode/plugin` and `@opencode/sdk`, so it stays whether or not a source file imports it. It is listed here with
+// its reason rather than dropped, and this file records that decision once.
 describe("the direct dependencies", () => {
   const pkg = JSON.parse(read("package.json")) as { devDependencies?: Record<string, string> }
   const declared = Object.keys(pkg.devDependencies ?? {})
 
-  test("declare no package the tree never imports", () => {
+  /** A dependency the standard names but this tree does not import, with the reason it stays. */
+  const BY_STANDARD: Readonly<Record<string, string>> = {
+    "@opencode/client": "plugin-standard §3 names it beside @opencode/plugin and @opencode/sdk",
+  }
+
+  test("import a package, or the standard names them without one", () => {
     expect(declared, "the plugin declares an effect runtime it never imports").not.toContain("effect")
+    // Every declared package beyond the standard's own list is one this tree imports.
+    const tree = ["src", "test", "scripts"]
+    const text = files(tree).map((path) => read(path)).join("\n")
+    const unimported = declared.filter((name) => !(name in BY_STANDARD) && !new RegExp(`["']${name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(?:["'/])`, "u").test(text))
+    expect(unimported, "a direct dependency no file imports and no rule explains").toEqual([])
   })
 
   test("are the ones the plugin standard names, and nothing else", () => {

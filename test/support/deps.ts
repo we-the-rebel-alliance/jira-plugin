@@ -49,7 +49,7 @@ export function handlerDeps(
     problems: () => problems,
     now: () => NOW,
   }
-  return { deps, handlers: createHandlers(deps), owners, fake, aliases, profiles }
+  return { deps, handlers: createHandlers(deps), fake, profiles }
 }
 
 /** One call as `register` builds it, with the account resolved. */

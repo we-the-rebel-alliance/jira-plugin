@@ -203,13 +203,13 @@ describe("the site", () => {
     expect(read("docs/index.md").length).toBeGreaterThan(0)
   })
 
-  test("loads no script and no diagram renderer no page uses", () => {
-    // The site's only script was Mermaid's, for a diagram no page draws: it made a reader's browser fetch a second
-    // host for nothing. A page that adds a diagram adds the renderer back with it.
+  test("carries the standard's diagram renderer, so a page that draws a diagram works", () => {
+    // how-we-work/repository-style.md takes the references' Markdown extensions whole, Mermaid as a superfences custom
+    // fence, and pins the renderer in extra_javascript. The site ships it even where no page draws a diagram yet.
     const config = read("mkdocs.yml")
-    expect(config, "mkdocs.yml asks a second host for a diagram renderer").not.toContain("mermaid")
-    expect(config, "mkdocs.yml loads a script the site does not need").not.toContain("extra_javascript")
-    expect(existsSync(join(root, "docs/javascripts")), "docs/javascripts holds a script no page loads").toBe(false)
+    expect(config, "mkdocs.yml has no mermaid custom fence").toContain("name: mermaid")
+    expect(config, "mkdocs.yml loads no diagram renderer").toContain("javascripts/mermaid-init.js")
+    expect(existsSync(join(root, "docs/javascripts/mermaid-init.js")), "docs/javascripts/mermaid-init.js is missing").toBe(true)
   })
 
   test("holds every page in its nav, so the strict build has no orphan", () => {

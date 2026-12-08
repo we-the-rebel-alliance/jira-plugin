@@ -66,7 +66,7 @@ export default Plugin.define({
     const registration = await register(ctx, manifest, handlers)
     const skillsRegistration = await registerSkills(ctx)
 
-    const watcher = watchAccountStatus(ctx, (event, data) => registration.bus.emit(event, data), { aliases, names })
+    const watcher = watchAccountStatus(ctx, (event, data) => registration.bus.emit(event, data), { names })
     // The command view is not a handler: it derives the same rules from the public access functions.
     const level = accessLevel(options)
     const rules = level.ok ? rulesFor(manifest, level.value, aliases) : []

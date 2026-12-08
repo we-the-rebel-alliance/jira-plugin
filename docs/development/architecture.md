@@ -22,7 +22,8 @@ plugin never calls `ctx.tool.add`, `ctx.rpc.register` or `ctx.permission.assert`
 `src/provider/atlassian.ts` is the only file that names the endpoint
 (`https://mcp.atlassian.com/v2/mcp?tools=all`) and the six pinned OAuth scopes. It does not call HTTP itself: every
 read runs through OpenCode's own executor for an MCP tool, so the vendor's server holds the credential, the transport
-and its schema. It owns the one `Read` type and the one server-name derivation both providers share.
+and its schema. It owns the one `Read` type and the one server-name derivation that the provider client, the Jira
+activity walk and the account wiring all use.
 
 - The alias resolves through the contract's `serverOf`: `jira` for `default`, `jira-<alias>` otherwise.
 - The host's tool id resolves through `toolAction(server, tool)`, so a vendor tool such as

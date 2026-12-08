@@ -7,7 +7,6 @@ import { readFileSync } from "node:fs"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 
 interface Package {
-  readonly name: string
   readonly version: string
   readonly capabilities: Manifest
 }

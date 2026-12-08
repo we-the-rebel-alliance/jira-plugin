@@ -21302,6 +21302,7 @@ async function registerSkills(context, skills = readSkills()) {
 }
 
 // src/watch.ts
+var RESUBSCRIBE_MS = 1e3;
 var defaultPause = (ms, signal) => new Promise((resolve2) => {
   const timer = setTimeout(done, ms);
   function done() {
@@ -21338,7 +21339,7 @@ function watchAccountStatus(ctx, emit2, options) {
         }
       } catch {
       }
-      if (!stopped.signal.aborted) await defaultPause(options.resubscribeMs ?? 1e3, stopped.signal);
+      if (!stopped.signal.aborted) await defaultPause(RESUBSCRIBE_MS, stopped.signal);
     }
   })();
   return {
@@ -21392,7 +21393,7 @@ var src_default = Plugin.define({
     const handlers = createHandlers(deps);
     const registration = await register(ctx, manifest, handlers);
     const skillsRegistration = await registerSkills(ctx);
-    const watcher = watchAccountStatus(ctx, (event, data) => registration.bus.emit(event, data), { aliases, names });
+    const watcher = watchAccountStatus(ctx, (event, data) => registration.bus.emit(event, data), { names });
     const level = accessLevel(options);
     const rules = level.ok ? rulesFor(manifest, level.value, aliases) : [];
     const command = await registerJiraCommand(ctx, async () => buildStatus(deps, await agentsFromHost(ctx, rules)));
