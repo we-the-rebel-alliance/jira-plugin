@@ -210,7 +210,7 @@ export class FakeJira {
     return {
       data: Object.keys(this.accounts).map((alias) => {
         const status = statuses[alias] ?? "connected"
-        const error = "the fake answered no error"
+        const error = "the fake failed"
         return {
           name: serverFor(alias),
           status: status === "failed" ? { status, error } : status === "needs_auth" ? { status, error } : { status },

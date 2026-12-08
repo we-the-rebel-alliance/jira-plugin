@@ -90,30 +90,37 @@ describe("the host the docs name", () => {
     expect(examples.length, "no page shows the status line a reader meets").toBeGreaterThan(0)
   })
 
-  test("no page names another host release beside OpenCode or an @opencode package", () => {
-    // The two phrases a page names a host release with: `OpenCode 2.4.5` and `` `@opencode/plugin` 2.4.5 ``. Any release
-    // there that the manifest does not test is drift, whatever it says the range accepts.
+  test("a page that names the accepted range names the manifest's", () => {
+    // Every backticked range a page states, `>=2.4.1 <2.5.0` in the README, installation, troubleshooting and the
+    // contract page, is the manifest's range. A page cannot widen or narrow it in prose.
     const drift: string[] = []
-    const phrases = [/\bOpenCode (\d+\.\d+\.\d+)/gu, /`@opencode\/[a-z]+` (\d+\.\d+\.\d+)/gu]
+    for (const path of pages()) {
+      for (const match of read(path).matchAll(/`(>=\d+\.\d+\.\d+ <\d+\.\d+\.\d+)`/gu)) {
+        if (match[1] !== range) drift.push(`${path}: ${match[1]}`)
+      }
+    }
+    expect(drift, "a page names a host range the manifest does not accept").toEqual([])
+  })
+
+  test("no page names another host release beside OpenCode, a host, or an @opencode package", () => {
+    // Every phrase a page names a host release with: `OpenCode 2.4.5`, `` `@opencode/plugin` 2.4.5 ``, `the real 2.4.5
+    // host` and `tested on 2.4.5`. A release there that the manifest does not test is drift, whatever else the page
+    // says. `Use OpenCode 2.4.5` is the first phrase, so it needs no separate rule.
+    const drift: string[] = []
+    const phrases = [
+      /\bOpenCode (\d+\.\d+\.\d+)/gu,
+      /`@opencode\/[a-z]+` (\d+\.\d+\.\d+)/gu,
+      /\b(\d+\.\d+\.\d+) host\b/gu,
+      /\btested on\s+(\d+\.\d+\.\d+)\b/gu,
+    ]
     for (const path of pages()) {
       const text = read(path).replace(/<!--[\s\S]*?-->/gu, "")
       for (const phrase of phrases) {
         for (const match of text.matchAll(phrase)) {
-          if (!tested.includes(match[1] ?? "")) drift.push(`${path}: ${match[0]}`)
+          if (!tested.includes(match[1] ?? "")) drift.push(`${path}: ${match[0].replace(/\s+/gu, " ")}`)
         }
       }
     }
     expect(drift, "a page names a host release the plugin does not test").toEqual([])
-  })
-
-  test("no page tells a person to use a host the plugin does not test", () => {
-    const drift: string[] = []
-    const stale = /Use OpenCode (\d+\.\d+\.\d+)/gu
-    for (const path of pages()) {
-      for (const match of read(path).matchAll(stale)) {
-        if (!tested.includes(match[1] ?? "")) drift.push(`${path}: Use OpenCode ${match[1]}`)
-      }
-    }
-    expect(drift).toEqual([])
   })
 })
