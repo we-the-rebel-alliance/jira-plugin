@@ -114,8 +114,8 @@ export interface Provider {
   call(alias: string, tool: string, input: Readonly<Record<string, unknown>>, context: ExecutorContext): Promise<unknown>
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
-
+/** A JSON object, which every Atlassian answer is read as. The provider and the activity walk share this one check. */
+export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 const RATE_LIMIT = /rate.?limit|too many requests|\b429\b/i
 
 /** The server name of an alias, through the contract's one derivation. */

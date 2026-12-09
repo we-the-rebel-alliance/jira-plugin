@@ -69,10 +69,10 @@ call `tools.jira.events_list` for what changed in the last 24 hours.
 The pages below build with `mkdocs build --strict` in CI and publish to GitHub Pages from `master`.
 
 - **Getting started:** [installation](docs/getting-started/installation.md), then
-  [quick start](docs/getting-started/quickstart.md).
+  [quick start](docs/getting-started/quickstart.md), and [configuration](docs/configuration.md).
 - **Guides:** [accounts](docs/accounts.md), [automations](docs/automations.md) and
   [troubleshooting](docs/guides/troubleshooting.md).
-- **Reference:** [capabilities](docs/capabilities.md), [configuration](docs/configuration.md),
+- **Reference:** [capabilities](docs/capabilities.md),
   [contract](docs/reference/contract.md), [errors](docs/reference/errors.md) and
   [security](docs/reference/security.md).
 - **Development:** [architecture](docs/development/architecture.md), [testing](docs/development/testing.md),

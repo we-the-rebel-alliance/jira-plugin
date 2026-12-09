@@ -54,11 +54,13 @@ names the endpoint.
 | `ctx.app.version` | the host gate and status |
 | `ctx.options` | the `access` and `accounts` options |
 | `ctx.mcp.transform`, `ctx.mcp.list` | one server per alias, its state, and adopting or refusing an existing entry |
+| `ctx.integration.transform` | the contract's `registerAccounts` (through `register`) |
 | `ctx.tool.list` | the vendor tool executors the provider calls |
+| `ctx.skill.transform` | the plugin's own skills |
 | `ctx.agent.transform` | the generated access rules (through `register`) |
 | `ctx.agent.list` | the agents status checks when the call asks |
 | `ctx.event.subscribe` | `mcp.status.changed` for the `account` nudge |
 | `ctx.command.transform`, `ctx.session.synthetic` | the `/jira` status message |
-| `ctx.permission`, `ctx.rpc`, `ctx.session` | the doors and the permission gate (through `register`) |
+| `ctx.permission`, `ctx.rpc`, `ctx.session`, `ctx.agent.transform` | the doors and the permission gate (through `register`) |
 
 No private OpenCode module is imported, and no per-request hook is used.

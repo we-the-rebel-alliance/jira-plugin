@@ -40,9 +40,8 @@ export default Plugin.define({
     const names = serverNames(aliases)
 
     // What each alias's server entry already is, before this plugin adds one.
-    const found = new Map<string, ServerEntry>()
-    await classifyServers(ctx, names, found)
-    const servers = found
+    const servers = new Map<string, ServerEntry>()
+    await classifyServers(ctx, names, servers)
     const accounts = await registerJiraAccounts(ctx, { manifest, options, servers })
     const accountProblems = [...accounts.problems]
 

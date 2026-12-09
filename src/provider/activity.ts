@@ -23,7 +23,7 @@ import {
   type SourceEvent,
 } from "@we-the-rebel-alliance/plugin-contract/events"
 import { decodeBoundCursor, encodeBoundCursor, type CursorBinding } from "@we-the-rebel-alliance/plugin-contract/cursor"
-import { PLUGIN, ProviderError, type Read } from "./atlassian.ts"
+import { PLUGIN, ProviderError, isRecord, type Read } from "./atlassian.ts"
 import { oneLine } from "../redact.ts"
 
 /** The source's name in `events_list` and in a cursor binding, and its declared id. */
@@ -62,7 +62,6 @@ const ACCOUNT_ID = /^[A-Za-z0-9:_-]{1,128}$/
 
 type Data = Record<string, unknown>
 
-const isRecord = (value: unknown): value is Data => typeof value === "object" && value !== null && !Array.isArray(value)
 const record = (value: unknown): Data => (isRecord(value) ? value : {})
 const text = (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value.trim() : undefined)
 

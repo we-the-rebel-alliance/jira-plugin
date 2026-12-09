@@ -80,7 +80,8 @@ Pass the page's cursor back to list what came after it:
 
 - The cursor is bound to the account. Another alias refuses it with `CURSOR_INVALID`.
 - `more: true` means read again with the new cursor. `more: false` is not the end: a later read may list new work.
-- A cursor the provider no longer keeps the history for answers `CURSOR_EXPIRED`; read again without one.
+- A cursor does not expire. It holds each site's last position, and a long-unused cursor lists everything after that
+  position, so a read after a pause names a wide window.
 - `since` starts the window somewhere other than 24 hours back, and `limit` is 1 to 500.
 
 Jira's search exposes a work item's latest update only, so several changes between two reads are one event.
