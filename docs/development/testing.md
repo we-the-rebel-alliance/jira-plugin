@@ -21,7 +21,7 @@ It runs, in this order:
 |---|---|
 | `npm run lint` | Biome over the repository |
 | `npm run typecheck` | TypeScript, strict, no emit |
-| `npm run bundle` | esbuild to `dist/index.js`, and that it imports only the host module and Node's built-ins |
+| `npm run bundle` | esbuild to `dist/index.js`, leaving the host module and Node's built-ins external; the pack test proves the packed entry imports nothing else |
 | `git diff --exit-code dist/` | the committed bundle is the one the sources build |
 | `npx plugin-kit docs --check` | the generated doc sections match the manifest |
 | `npm test` | unit, conformance and host tests |
@@ -64,9 +64,13 @@ committing: a changed page shape or status answer is a behaviour change.
 
 ### Host
 
-`test/host` builds the plugin and loads it on OpenCode 2.4.5: registration, the `/jira` command, the skills, and the
-adoption of a server entry the person already has. `npx plugin-kit check` runs the contract's own T0 and T1 suite on the
-same host. Both bind a host, so on a shared machine run them for one repository at a time.
+`test/host` builds the plugin and loads it on OpenCode 2.4.5: registration of one server per alias, the skills, the RPC
+door with a populated page, and the adoption of a server entry the person already has. `npx plugin-kit check` runs the
+contract's own T0 and T1 suite on the same host. Both bind a host, so on a shared machine run them for one repository at
+a time.
+
+The `/jira` command's text and its agent question are unit tests in `test/unit/status.test.ts`: no host test drives the
+command, so a change to its wording is held by that suite alone.
 
 ### Pack
 

@@ -1,9 +1,8 @@
 import type { Plugin } from "@opencode/plugin"
 import { describe, expect, test } from "vitest"
 import { classifyServers, registerJiraAccounts, serverNames, siteOf } from "../../src/accounts.ts"
-import type { ServerEntry } from "../../src/provider/atlassian.ts"
+import { ENDPOINT, OAUTH_SCOPE, type ServerEntry } from "../../src/provider/atlassian.ts"
 import { manifest } from "../../src/manifest.ts"
-import { ENDPOINT, OAUTH_SCOPE } from "../../src/provider/atlassian.ts"
 
 const names = serverNames(["work", "personal"])
 

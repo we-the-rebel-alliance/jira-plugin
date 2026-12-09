@@ -6,7 +6,8 @@
 // conflict, and the plugin adds nothing for that alias. Of the user's entry only its `type` and `url` are read, never
 // its headers.
 import type { Plugin } from "@opencode/plugin"
-import { accountsOf, registerAccounts, type AccountProfile, type AccountSignal } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import type { AccountProfile, AccountSignal, AccountState } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { accountsOf, registerAccounts } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import {
   conflictUrl,
@@ -109,7 +110,7 @@ export async function registerJiraAccounts(
 }
 
 /** The signal one alias's server state gives status, and the watcher: no server yet is a sign-in still to do. */
-export function signalOf(state: ServerInfo["status"] | undefined): { readonly state: "ready" | "needs_sign_in" | "error"; readonly reason?: string } {
+export function signalOf(state: ServerInfo["status"] | undefined): { readonly state: AccountState; readonly reason?: string } {
   if (state === undefined) return { state: "needs_sign_in" }
   if (state.status === "connected") return { state: "ready" }
   if (state.status === "needs_auth") return { state: "needs_sign_in" }

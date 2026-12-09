@@ -1,8 +1,6 @@
 import type { Plugin } from "@opencode/plugin"
+import type { AccountState } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { signalOf } from "./accounts.ts"
-
-/** The state the `account` bus event carries: the contract's three account states. */
-type AccountState = "ready" | "needs_sign_in" | "error"
 
 /** How setup emits an account nudge: `registration.bus.emit`, so a lost nudge never throws into the watcher. */
 type AccountEmit = (event: "account", data: { readonly account: string; readonly state: AccountState }) => Promise<unknown>

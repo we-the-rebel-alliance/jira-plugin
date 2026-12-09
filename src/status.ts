@@ -14,7 +14,7 @@ import { safeReason } from "./redact.ts"
  */
 export async function buildStatus(deps: HandlerDeps, unguardedAgents: UnguardedAgentsResult): Promise<StatusAnswer> {
   const { signals, problem } = await accountSignals(deps.mcp, deps.aliases, deps.names, deps.servers, deps.owners)
-  const problems = [...deps.problems(), ...(problem === undefined ? [] : [problem])].map((entry) => safeReason(entry, 200))
+  const problems = [...deps.problems(), ...(problem === undefined ? [] : [problem])].map((entry) => safeReason(entry))
   const accounts = accountStatuses(deps.profiles, signals)
   deps.accountEvents.record(accounts)
   return statusAnswer({

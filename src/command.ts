@@ -1,7 +1,6 @@
 import type { Plugin } from "@opencode/plugin"
-import { unguardedAgents, type PermissionRule } from "@we-the-rebel-alliance/plugin-contract/access"
+import { unguardedAgents, type PermissionRule, type UnguardedAgentsResult } from "@we-the-rebel-alliance/plugin-contract/access"
 import type { StatusAnswer } from "@we-the-rebel-alliance/plugin-contract/accounts"
-import type { UnguardedAgentsResult } from "@we-the-rebel-alliance/plugin-contract/access"
 import { safeReason } from "./redact.ts"
 
 /**

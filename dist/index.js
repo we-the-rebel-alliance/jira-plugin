@@ -20567,13 +20567,6 @@ function assertHost(context, manifest2) {
 }
 
 // src/redact.ts
-function cut2(text4, max) {
-  if (text4.length <= max) return text4;
-  let end = Math.max(0, max - 1);
-  const code = text4.charCodeAt(end - 1);
-  if (end > 0 && code >= 55296 && code <= 56319) end--;
-  return `${text4.slice(0, end)}\u2026`;
-}
 function oneLine2(text4) {
   let out = "";
   for (const char of text4) {
@@ -20582,13 +20575,11 @@ function oneLine2(text4) {
   }
   return out.replace(/\s+/g, " ").trim();
 }
-function safeReason(value, max = 200) {
-  const text4 = value instanceof Error ? value.message : String(value);
-  return cut2(redactReason(oneLine2(text4)), max);
+function safeReason(value) {
+  return redactReason(value instanceof Error ? value.message : String(value));
 }
 function upstreamText(message2) {
-  const first = message2.split(/\r?\n/, 1)[0] ?? "";
-  return cut2(redactReason(oneLine2(first)), 300);
+  return redactReason(message2.split(/\r?\n/, 1)[0] ?? "");
 }
 
 // src/provider/atlassian.ts
@@ -20851,12 +20842,11 @@ var FIELDS2 = ["summary", "updated", "assignee", "reporter", "status", "issuetyp
 var CLOUD_HOST = /^[a-z0-9][a-z0-9-]*\.atlassian\.net$/;
 var CLOUD_ID = /^[A-Za-z0-9-]{1,64}$/;
 var ACCOUNT_ID = /^[A-Za-z0-9:_-]{1,128}$/;
-var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-var record3 = (value) => isRecord2(value) ? value : {};
+var record3 = (value) => isRecord(value) ? value : {};
 var text3 = (value) => typeof value === "string" && value.trim() !== "" ? value.trim() : void 0;
 var unwrap = (answer) => {
   const data = record3(answer);
-  return isRecord2(data.data) ? data.data : data;
+  return isRecord(data.data) ? data.data : data;
 };
 var fail = (code, what, next) => new ProviderError(code, what, next);
 function jiraTime(value) {
@@ -20868,7 +20858,7 @@ function jiraTime(value) {
 var unreadable = (tool, method = "events_list") => fail("UNAVAILABLE", `Atlassian's ${tool} answered in a shape ${method} does not read`, `Call ${tool} directly to see Atlassian's answer, and run /jira.`);
 function signedInOf(answer, method = "events_list") {
   const data = unwrap(answer);
-  const user = isRecord2(data.user) ? data.user : data;
+  const user = isRecord(data.user) ? data.user : data;
   const id = text3(user.accountId) ?? text3(user.account_id);
   if (id === void 0 || !ACCOUNT_ID.test(id)) throw unreadable(IDENTITY_TOOL, method);
   const name = text3(user.displayName) ?? text3(user.name) ?? text3(user.nickname);
@@ -21019,7 +21009,7 @@ function stateOf(cursor, alias) {
   const state = decoded.state;
   const start = state.f;
   const raw = state.p;
-  if (typeof start !== "number" || !Number.isSafeInteger(start) || !isRecord2(raw)) {
+  if (typeof start !== "number" || !Number.isSafeInteger(start) || !isRecord(raw)) {
     throw fail("CURSOR_INVALID", "The cursor was not issued by Jira's events_list for this account", START_AGAIN);
   }
   const sites = /* @__PURE__ */ new Map();
@@ -21106,10 +21096,10 @@ async function readActivity(read, alias, input, now, site) {
   });
 }
 async function readProbe(read, alias, input) {
-  if (input !== void 0 && input !== null && !isRecord2(input)) {
+  if (input !== void 0 && input !== null && !isRecord(input)) {
     throw fail("INPUT_INVALID", "The probe input is not an object", 'Pass an empty object, or only "source".');
   }
-  const source2 = isRecord2(input) ? input.source : void 0;
+  const source2 = isRecord(input) ? input.source : void 0;
   if (source2 !== void 0 && source2 !== SOURCE2) {
     throw fail("SOURCE_UNKNOWN", `This plugin lists only the source "${SOURCE2}"`, `Leave "source" out, or pass "${SOURCE2}".`);
   }
@@ -21178,7 +21168,7 @@ function probeHandler(deps) {
 // src/status.ts
 async function buildStatus(deps, unguardedAgents2) {
   const { signals, problem } = await accountSignals(deps.mcp, deps.aliases, deps.names, deps.servers, deps.owners);
-  const problems = [...deps.problems(), ...problem === void 0 ? [] : [problem]].map((entry) => safeReason(entry, 200));
+  const problems = [...deps.problems(), ...problem === void 0 ? [] : [problem]].map((entry) => safeReason(entry));
   const accounts = accountStatuses(deps.profiles, signals);
   deps.accountEvents.record(accounts);
   return statusAnswer({
@@ -21369,9 +21359,8 @@ var src_default = Plugin.define({
     const profiles = plan.value.accounts;
     const aliases = profiles.map((profile) => profile.alias);
     const names = serverNames(aliases);
-    const found = /* @__PURE__ */ new Map();
-    await classifyServers(ctx, names, found);
-    const servers = found;
+    const servers = /* @__PURE__ */ new Map();
+    await classifyServers(ctx, names, servers);
     const accounts = await registerJiraAccounts(ctx, { manifest, options, servers });
     const accountProblems = [...accounts.problems];
     const deps = {

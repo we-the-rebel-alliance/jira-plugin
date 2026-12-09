@@ -1,5 +1,6 @@
-// A real @opencode/sdk 2.4.5 host for the tests the kit's createHost cannot see (skills, commands, an adopted or
-// conflicting MCP entry). The caller imports ./isolate.ts first; this module only creates the host in that temp root.
+// A real @opencode/sdk 2.4.5 host for the tests the kit's createHost cannot see: an adopted or conflicting MCP entry,
+// which needs the host's own config and MCP list. The caller imports ./isolate.ts first; this module only creates the
+// host in that temp root.
 import { existsSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
