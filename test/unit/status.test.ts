@@ -48,10 +48,10 @@ describe("the status answer", () => {
     await handlers.status.run({}, methodCall("work"))
 
     const events = createEventLog({ path }).read()
-    expect(events.map((event) => [event.data.account?.value, event.type])).toEqual([
-      ["work", "account.signed_in.v1"],
-      ["personal", "account.needs_sign_in.v1"],
-      ["personal", "account.signed_in.v1"],
+    expect(events.map((event) => [event.data.account, event.type])).toEqual([
+      ["work", "account.signed_in@1"],
+      ["personal", "account.needs_sign_in@1"],
+      ["personal", "account.signed_in@1"],
     ])
   })
 
