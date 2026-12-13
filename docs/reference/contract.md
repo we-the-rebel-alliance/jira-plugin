@@ -29,7 +29,7 @@ carries:
 
 - `we-the-rebel-alliance-jira-plugin-0.0.5.tgz`, the `npm pack` of the plugin at version 0.0.5, with capabilities
   manifest schema v1. It holds the committed `dist/index.js`, the skills, the assets and the licence files.
-- `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.4.3.
+- `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.5.0.
 - `SHA256SUMS`, the SHA-256 hashes of the tarball and `conformance.json`.
 
 Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.5`; the committed
@@ -42,8 +42,8 @@ Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-allian
   are development dependencies. Every package is
   pinned in `package-lock.json`.
 - **`@we-the-rebel-alliance/plugin-contract`.** The plugin takes the contract's manifest, access, accounts, cursor,
-  events and register modules at tag `v0.4.3`, locked in `package-lock.json` to commit
-  `a1c2ddc6f4337d061285081cb70a884ce8891f90`. The runtime modules are bundled into `dist/index.js`; the conformance
+  events and register modules at tag `v0.5.0`, locked in `package-lock.json` to commit
+  `998140ecede77730e394dbde4dbdbc5fdb253557`. The runtime modules are bundled into `dist/index.js`; the conformance
   suite and `plugin-kit` are development-only.
 - **Atlassian's Jira MCP server.** The one endpoint is `https://mcp.atlassian.com/v2/mcp?tools=all`, reached through
   OpenCode's MCP transport. The `?tools=all` query makes Atlassian publish one named tool per Jira tool, and the six

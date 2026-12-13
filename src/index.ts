@@ -63,7 +63,7 @@ export default Plugin.define({
       now: () => Date.now(),
     }
     const handlers = createHandlers(deps)
-    const registration = await register(ctx, manifest, handlers)
+    const registration = await register(ctx, manifest, handlers, { telemetry: { version } })
     const skillsRegistration = await registerSkills(ctx)
 
     const watcher = watchAccountStatus(ctx, (event, data) => registration.bus.emit(event, data), { names })
