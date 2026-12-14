@@ -14,7 +14,10 @@ export function statusHandler(deps: HandlerDeps) {
     input: EMPTY_INPUT,
     output: STATUS_SCHEMA,
     async run(_input: unknown, call: MethodCall) {
-      return buildStatus(deps, await call.unguardedAgents())
+      return buildStatus(deps, await call.unguardedAgents(), {
+        traceparent: call.traceparent,
+        ...(call.tracestate === undefined ? {} : { tracestate: call.tracestate }),
+      })
     },
   }
 }

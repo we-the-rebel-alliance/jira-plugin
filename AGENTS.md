@@ -1,16 +1,15 @@
 # AGENTS.md: Jira plugin (`jira`)
 
 For agents working in this repository. Read it fully before changing anything. The plugin follows
-[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md) and
-[the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/contract.md); where this file is
-silent, they decide.
+[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md)
+and [the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/contract.md); where
+this file is silent, they decide.
 
 ## What this plugin is
 
 A Jira connector for OpenCode. Atlassian's MCP server holds the credentials, one vendor server per account alias; the
-plugin passes the vendor's Jira tools through unchanged, and adds three of its own methods: `events_list` (the work
-items that changed for the signed-in person, with a cursor), `probe` (the signed-in owner) and `status`. It reads Jira
-only and reaches no other Atlassian product.
+plugin passes the vendor's Jira tools through unchanged, and adds three methods: `events_list` (the work items that
+changed for the signed-in person, with a cursor), `probe` (the signed-in owner) and `status`. It reads Jira only.
 
 ## Names
 
@@ -71,16 +70,15 @@ scripts/build.mjs       the one bundle script
 7. **No secrets anywhere:** code, fixtures, docs, logs or status. Never read a user MCP entry's headers.
 8. **Greenfield:** no compatibility code, legacy paths, deprecated aliases, dead code or app-specific code. Delete
    rather than deprecate.
-9. **One provider endpoint**, named once in `src/provider/atlassian.ts`.
-10. **Public OpenCode API only** (`@opencode/plugin` 2.4.5); the kit's forbidden list is final.
+9. **One provider endpoint, and the public API only.** The endpoint is named once in `src/provider/atlassian.ts`; the
+   code uses the public OpenCode API (`@opencode/plugin` 2.5.1), and the kit's forbidden list is final.
 
 ## Contract wiring
 
 - **Gate the host first.** `assertHost(ctx, manifest)` at the top of `setup` reads `ctx.app.version` against the
   manifest's range and refuses an untested release with `HOST_UNTESTED`, unless `options.allowUntestedHost` is true.
 - **One `register` call.** `register(ctx, manifest, handlers)` always builds the bus writer: `registration.bus` is
-  present and every handler gets `call.bus`. Do not pass a flag, do not call `createBus`, and do not use
-  `registration.events`.
+  present and every handler gets `call.bus`. Do not pass a flag, call `createBus` or use `registration.events`.
 - **Status from the call.** `status` passes `await call.unguardedAgents()` (its result: agents, or an error) and the
   account problems to `statusAnswer`; it keeps no state of its own. The `/jira` command view is not a handler: it
   derives the same rules with `accessLevel(options)` and `rulesFor(manifest, level, aliases)` before calling
@@ -96,10 +94,8 @@ scripts/build.mjs       the one bundle script
    and no test of the tool itself: the vendor owns it.
 2. **A method of the plugin's own:** declare it with its class, `accounts` and `operations`, write the handler in
    `src/handlers/`, keep the provider call in `src/provider/`, and add unit tests.
-3. Record the fixture again if the change touches the handler's answers:
-   `RECORD=1 npm test`.
-4. Run `npx plugin-kit docs`, then `npm run check`.
-5. Describe it in `docs/capabilities.md` and, if agents should use it, in the skill.
+3. Record the fixture again if the change touches the handler's answers: `RECORD=1 npm test`.
+4. Run `npx plugin-kit docs`, then `npm run check`, and describe it in `docs/capabilities.md` and in the skill.
 
 ## Docs
 
@@ -110,5 +106,15 @@ not the section. Hand-written text is plain English: short sentences, one term p
 
 - Editing `dist/` by hand. It is committed and regenerated with `npm run bundle`; commit the regenerated file.
 - Adding runtime dependencies, peer dependencies or lifecycle scripts.
-- Naming any app in code, manifest or docs, except in an `x-<app>` key.
-- Copying contract code into this repository.
+- Naming any app in code, manifest or docs, except in an `x-<app>` key, and copying contract code in.
+
+<!-- org-baseline:start -->
+## Organisation baseline
+
+- **House style:** British English, short sentences, zero contractions and zero em or en dashes in prose.
+- **Brand neutrality:** standalone platforms, services, plugins and contracts never name a client brand.
+- **Pull requests:** branch from `master`, keep one concern per pull request and pass `ci` before merge.
+- **No direct pushes or unapproved tags:** never push directly to `master` and never tag a release without approval.
+- **Secrets:** never commit, log or print credentials, tokens or private keys.
+- **Standards:** [repository-style.md](https://github.com/we-the-rebel-alliance/principles/blob/master/how-we-work/repository-style.md).
+<!-- org-baseline:end -->
