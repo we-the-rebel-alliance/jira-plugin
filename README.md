@@ -1,9 +1,39 @@
 # Jira plugin
 
+<!-- header:start -->
+<!-- header:meta {"title":"Jira","tagline_1":"Jira in OpenCode.","tagline_2":"Issues, JQL, sprints, comments and time logs.","strip":"plugin-contract \u00b7 MCP \u00b7 OpenMono docs","licence":"MIT","lang":"TypeScript","has_release":true} -->
+
+<div align="center">
+
 [![ci](https://github.com/we-the-rebel-alliance/jira-plugin/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/we-the-rebel-alliance/jira-plugin/actions/workflows/ci.yml)
-[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg?logo=materialformkdocs&logoColor=white)](https://we-the-rebel-alliance.github.io/jira-plugin/)
-[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/jira-plugin?label=release&logo=github)](https://github.com/we-the-rebel-alliance/jira-plugin/releases/latest)
-[![licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg)](https://we-the-rebel-alliance.github.io/jira-plugin/)
+[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/jira-plugin?include_prereleases&label=release&logo=github)](https://github.com/we-the-rebel-alliance/jira-plugin/releases)
+[![licence](https://img.shields.io/badge/licence-MIT-yellow.svg)](LICENSE)
+[![runtime](https://img.shields.io/badge/runtime-TypeScript-orange.svg)](#development)
+
+</div>
+
+```text
+     _ _
+    | (_)_ __ __ _
+ _  | | | '__/ _` |
+| |_| | | | | (_| |
+ \___/|_|_|  \__,_|
+
+   Jira in OpenCode.
+   Issues, JQL, sprints, comments and time logs.
+```
+
+<div align="center">
+
+**Jira in OpenCode. Issues, JQL, sprints, comments and time logs.**
+plugin-contract · MCP · OpenMono docs
+
+[Docs](https://we-the-rebel-alliance.github.io/jira-plugin/) · [Quickstart](#30-second-start) · [Contract](docs/reference/contract.md) · [Development](#development) · [Security](https://github.com/we-the-rebel-alliance/jira-plugin/security/policy)
+
+</div>
+
+<!-- header:end -->
 
 A Jira connector for OpenCode. A person signs in to one or more Jira accounts, and their agent reads and changes Jira
 work items with Atlassian's own Jira tools, passed through unchanged. The plugin adds three methods of its own: the work
@@ -26,12 +56,12 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
 - **Not for:** Jira itself, Atlassian's Jira MCP server or the sign-in: Atlassian runs the server and OpenCode holds
   the connection. It is not for the plugin contract, conformance or `plugin-kit`, which
   `we-the-rebel-alliance/plugin-contract` holds, and it reaches no other Atlassian product.
-- **Publishes:** the GitHub Release at tag `v0.0.5`: the plugin tarball
-  `we-the-rebel-alliance-jira-plugin-0.0.5.tgz` at version 0.0.5 with capabilities manifest schema v1,
-  `conformance.json` from plugin-contract v0.5.0, and `SHA256SUMS` over both. Nothing is published to npm.
-- **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.4.5, accepted in `>=2.4.1 <2.5.0` and tested on
-  2.4.5); `@we-the-rebel-alliance/plugin-contract` v0.5.0, locked to commit
-  `998140ecede77730e394dbde4dbdbc5fdb253557`; and Atlassian's Jira MCP server at
+- **Publishes:** the GitHub Release at tag `v0.0.6`: the plugin tarball
+  `we-the-rebel-alliance-jira-plugin-0.0.6.tgz` at version 0.0.6 with capabilities manifest schema v1,
+  `conformance.json` from plugin-contract v0.6.0, and `SHA256SUMS` over both. Nothing is published to npm.
+- **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.5.1, accepted in `>=2.4.5 <2.6.0` and tested on
+  2.5.1); `@we-the-rebel-alliance/plugin-contract` v0.6.0, locked to commit
+  `b3af392c48abf670a85706b13230af0db119d63e`; and Atlassian's Jira MCP server at
   `https://mcp.atlassian.com/v2/mcp?tools=all` through OpenCode's MCP transport. It calls no Jira REST API directly.
 - **Run by:** the OpenCode hosts that install it: the host that serves a team and a person's own OpenCode. `deploy`
   does not run it.
@@ -58,7 +88,7 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
 
 ```sh
 # Install the plugin, then restart OpenCode.
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.5
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.6
 ```
 
 Run `/connect` and choose Jira, then `/jira` for the state and the next step. Ask the agent for a work item by key, or
@@ -188,7 +218,7 @@ None.
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
 | `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
-| `PLAN_USED` | the plan was already used by an earlier commit |
+| `PLAN_USED` | the plan is already in flight or failed after starting |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |
 | `HOST_UNTESTED` | OpenCode is outside the plugin's tested range |
 | `OPTIONS_INVALID` | the plugin's options do not match their schema |

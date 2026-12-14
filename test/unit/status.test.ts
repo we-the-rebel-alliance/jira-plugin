@@ -3,9 +3,10 @@ import { describe, expect, test, vi } from "vitest"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createAccountTelemetry, type StatusAnswer } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { createAccountTelemetry, type AccountTelemetry, type AccountTelemetryTrace, type StatusAnswer } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { createEventLog } from "@we-the-rebel-alliance/plugin-contract/telemetry"
 import { agentsFromHost, formatStatus } from "../../src/command.ts"
+import { buildStatus } from "../../src/status.ts"
 import { createHandlers } from "../../src/handlers/index.ts"
 import { manifest, version } from "../../src/manifest.ts"
 import { watchAccountStatus } from "../../src/watch.ts"
@@ -21,8 +22,8 @@ describe("the status answer", () => {
     const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
     expect(answer).toEqual({
       name: "jira",
-      version: "0.0.5",
-      host: { version: "2.4.5", range: ">=2.4.1 <2.5.0", tested: ["2.4.5"] },
+      version: "0.0.6",
+      host: { version: "2.5.1", range: ">=2.4.5 <2.6.0", tested: ["2.5.1"] },
       state: "ready",
       accounts: [
         { alias: "work", state: "ready", owner: { id: "atlassian:acc-work-ana", label: "Ana Silva" } },
@@ -52,6 +53,22 @@ describe("the status answer", () => {
       ["work", "account.signed_in@1"],
       ["personal", "account.needs_sign_in@1"],
       ["personal", "account.signed_in@1"],
+    ])
+  })
+
+  test("the call's trace rides on the status list the recorder is given, and the command's carries none", async () => {
+    const traces: (AccountTelemetryTrace | undefined)[] = []
+    const accountEvents: AccountTelemetry = {
+      record: (_statuses, trace) => {
+        traces.push(trace)
+      },
+    }
+    const { deps, handlers } = handlerDeps(new FakeJira(), undefined, {}, [], accountEvents)
+    await handlers.status.run({}, methodCall("work", { tracestate: "jira=test" }))
+    await buildStatus(deps, { ok: true, agents: [] })
+    expect(traces).toEqual([
+      { traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", tracestate: "jira=test" },
+      undefined,
     ])
   })
 
@@ -132,7 +149,7 @@ describe("the /jira text", () => {
     await handlers.probe.run({ source: "jira" }, methodCall("work"))
     const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
     expect(formatStatus(answer)).toBe(
-      ["Jira 0.0.5 on OpenCode 2.4.5 (>=2.4.1 <2.5.0).", "State: needs_sign_in.", "- work: ready", "- personal: needs_sign_in", "Agents without the access rules: none.", "Next step: Sign in to the account that needs it, then read status again."].join("\n"),
+      ["Jira 0.0.6 on OpenCode 2.5.1 (>=2.4.5 <2.6.0).", "State: needs_sign_in.", "- work: ready", "- personal: needs_sign_in", "Agents without the access rules: none.", "Next step: Sign in to the account that needs it, then read status again."].join("\n"),
     )
   })
 })

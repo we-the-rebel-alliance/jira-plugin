@@ -1,7 +1,22 @@
 # Changelog
 
-- Unreleased: `plugin-contract` moves to `v0.5.0`, commit `998140ecede77730e394dbde4dbdbc5fdb253557`, over
-  `git+https://`, passing `{ telemetry: { version } }` to `register(...)`.
+## 0.0.6 (2026-12-14)
+
+- **Tested host:** the tested OpenCode release moves to 2.5.1. `@opencode/client`, `@opencode/plugin` and
+  `@opencode/sdk` are `2.5.1`, and the manifest's tested list is `["2.5.1"]`. The supported range is
+  `>=2.4.5 <2.6.0`, so a 2.5.1 host is tested and the releases from 2.4.5 to 2.5.0 stay in range but untested. The
+  host, conformance and pack tests run on 2.5.1.
+- **Contract pin:** `plugin-contract` moves to `v0.6.0`, commit `b3af392c48abf670a85706b13230af0db119d63e`, over
+  `git+https://`, passing `{ telemetry: { version } }` to `register(...)`. `dist/index.js`, `NOTICE`, the conformance
+  fixture and the generated docs are rebuilt from it.
+- **Trace context:** the `status` handler passes `call.traceparent` and `call.tracestate` to the account recorder, so
+  an account event a status change writes carries the call's trace. The command view writes the same events without a
+  trace, because no call reaches it.
+- **Repository standard:** the repository applies Decision 0058. The README carries the managed header, `AGENTS.md`
+  carries the organisation baseline, the licence names the organisation, `ci.yml` calls `reusable-plugin-ci.yml` and
+  `reusable-repository-check.yml` at `master`, and `release.yml` pins the reviewed release workflow commit.
+- **Version:** prepared as `0.0.6`, with `package.json`, `package-lock.json`, the bundle, the conformance fixture and
+  the install pins moved together.
 
 ## [0.0.5] - 2026-12-08
 

@@ -41,7 +41,7 @@ const pkg = JSON.parse(read("package.json")) as Manifest
 const range = pkg.capabilities.plugin.host.opencode
 const tested = pkg.capabilities.plugin.host.tested
 
-/** The lowest release a range accepts, such as `>=2.4.1 <2.5.0` giving 2.4.1. */
+/** The lowest release a range accepts, such as `>=2.4.5 <2.6.0` giving 2.4.5. */
 function floorOf(spec: string): string {
   const match = /^>=(\d+\.\d+\.\d+) </u.exec(spec)
   if (match?.[1] === undefined) throw new Error(`the manifest's range ${spec} is not a floor and a ceiling`)
@@ -91,7 +91,7 @@ describe("the host the docs name", () => {
   })
 
   test("a page that names the accepted range names the manifest's", () => {
-    // Every backticked range a page states, `>=2.4.1 <2.5.0` in the README, installation, troubleshooting and the
+    // Every backticked range a page states, `>=2.4.5 <2.6.0` in the README, installation, troubleshooting and the
     // contract page, is the manifest's range. A page cannot widen or narrow it in prose.
     const drift: string[] = []
     for (const path of pages()) {
@@ -103,9 +103,9 @@ describe("the host the docs name", () => {
   })
 
   test("no page names another host release beside OpenCode, a host, or an @opencode package", () => {
-    // Every phrase a page names a host release with: `OpenCode 2.4.5`, `` `@opencode/plugin` 2.4.5 ``, `the real 2.4.5
-    // host` and `tested on 2.4.5`. A release there that the manifest does not test is drift, whatever else the page
-    // says. `Use OpenCode 2.4.5` is the first phrase, so it needs no separate rule.
+    // Every phrase a page names a host release with: `OpenCode 2.5.1`, `` `@opencode/plugin` 2.5.1 ``, `the real 2.5.1
+    // host` and `tested on 2.5.1`. A release there that the manifest does not test is drift, whatever else the page
+    // says. `Use OpenCode 2.5.1` is the first phrase, so it needs no separate rule.
     const drift: string[] = []
     const phrases = [
       /\bOpenCode (\d+\.\d+\.\d+)/gu,
