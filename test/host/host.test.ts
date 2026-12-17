@@ -21,8 +21,8 @@ describe("the built plugin on OpenCode 2.5.1", () => {
         expect(run.failure).toBeUndefined()
         expect(run.refusal).toBeUndefined()
         expect(run.definition?.id).toBe("jira")
-        expect(run.tools.map((tool) => tool.id).sort()).toEqual(["jira_events_list", "jira_probe", "jira_status"])
-        expect([...(run.rpc?.methods ?? [])].sort()).toEqual(["events_list", "probe", "status"])
+        expect(run.tools.map((tool) => tool.id).sort()).toEqual(["jira_accounts_list", "jira_events_list", "jira_plan_revoke", "jira_probe", "jira_revoke", "jira_status"])
+        expect([...(run.rpc?.methods ?? [])].sort()).toEqual(["accounts_list", "events_list", "plan_revoke", "probe", "revoke", "status"])
         expect(run.rpc?.events).toEqual(["account"])
 
         const missing = await run.call("events_list", {})

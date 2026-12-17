@@ -24,6 +24,8 @@ export interface HandlerDeps {
   readonly problems: () => readonly string[]
   /** The clock; tests fix it. */
   readonly now: () => number
+  /** Optional hook to revoke one alias's MCP sign-in state without affecting other aliases. */
+  readonly revokeAccount?: ((alias: string, signal: AbortSignal) => Promise<void>) | undefined
 }
 
 export function readerFor(deps: HandlerDeps, call: MethodCall): Read {

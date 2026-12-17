@@ -48,10 +48,10 @@ describe("the packed tarball", () => {
     expect(paths.some((path) => path.startsWith("fixtures/") || path.startsWith("node_modules/") || path.endsWith(".ts"))).toBe(false)
     const notice = execFileSync("tar", ["-xOzf", join(work, packed.filename), "package/NOTICE"], { cwd: work, encoding: "utf8" })
     expect(notice).toContain("yaml 2.9.1 (ISC)")
-    expect(notice).toContain("@we-the-rebel-alliance/plugin-contract 0.6.0 (MIT)")
+    expect(notice).toContain("@we-the-rebel-alliance/plugin-contract 0.8.0 (MIT)")
     expect(notice).toContain("zod 4.6.7 (MIT)")
     expect(notice).toContain("Public Suffix List (MPL-2.0)")
-    expect(packed.size).toBeLessThan(200 * 1024)
+    expect(packed.size).toBeLessThan(256 * 1024)
   })
 
   test("the packed entry imports only Node built-ins and the host module", () => {
@@ -98,7 +98,7 @@ describe("the packed tarball", () => {
       try {
         expect(host.failure).toBeUndefined()
         expect(host.definition?.id).toBe("jira")
-        expect(host.tools.map((tool) => tool.id).sort()).toEqual(["jira_events_list", "jira_probe", "jira_status"])
+        expect(host.tools.map((tool) => tool.id).sort()).toEqual(["jira_accounts_list", "jira_events_list", "jira_plan_revoke", "jira_probe", "jira_revoke", "jira_status"])
         const answer = await host.call("status", {})
         expect(answer.ok).toBe(true)
       } finally {

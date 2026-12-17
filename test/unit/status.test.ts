@@ -222,4 +222,30 @@ describe("the account watcher", () => {
     await watcher.stop()
     expect(emitted).toEqual([{ account: "work", state: "ready" }])
   })
+
+  test("accounts_list and revoke keep aliases isolated", async () => {
+    const fake = new FakeJira()
+    const revoked: string[] = []
+    const { deps } = handlerDeps(fake, undefined, { personal: "needs_auth" })
+    const handlers = createHandlers({
+      ...deps,
+      revokeAccount: async (alias) => {
+        revoked.push(alias)
+      },
+    })
+    const listed = await handlers.accounts_list.run({}, methodCall("work"))
+    expect(listed).toEqual({
+      accounts: [{ account: "work", accountId: "acc-work-ana", name: "Ana Silva", active: true }],
+      trust: "untrusted",
+    })
+    expect(deps.owners.get("work")).toBeDefined()
+    deps.owners.set("personal", { id: "atlassian:acc-personal-ana", label: "Ana Silva" })
+
+    const preview = await handlers.plan_revoke.run({}, methodCall("work"))
+    const committed = await handlers.revoke.run({ planId: "plan_revoke_1" }, methodCall("work", { plan: preview }))
+    expect(committed).toEqual({ account: "work", revoked: true, trust: "untrusted" })
+    expect(revoked).toEqual(["work"])
+    expect(deps.owners.get("work")).toBeUndefined()
+    expect(deps.owners.get("personal")).toBeDefined()
+  })
 })
