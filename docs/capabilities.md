@@ -8,8 +8,11 @@ Every method, source, action and bus event the manifest declares.
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
 | `status` | read | none | none |
+| `accounts_list` | read | none | `atlassianUserInfo` |
 | `probe` | read | optional | `atlassianUserInfo` |
 | `events_list` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` |
+| `plan_revoke` | read | optional | none |
+| `revoke` | write | optional | none |
 | `mcp:atlassianUserInfo` | read | none | `atlassianUserInfo` |
 | `mcp:getAccessibleAtlassianResources` | read | none | `getAccessibleAtlassianResources` |
 | `mcp:getContentFormatGuide` | read | none | `getContentFormatGuide` |
@@ -74,7 +77,9 @@ Every method, source, action and bus event the manifest declares.
 
 ### Actions
 
-None.
+| Action | Effect | Preview | Commit |
+|---|---|---|---|
+| `jira.revoke` | local | `plan_revoke` | `revoke` |
 
 ### Bus events
 

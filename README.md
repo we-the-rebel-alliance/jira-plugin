@@ -58,10 +58,10 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
   `we-the-rebel-alliance/plugin-contract` holds, and it reaches no other Atlassian product.
 - **Publishes:** the GitHub Release at tag `v0.0.6`: the plugin tarball
   `we-the-rebel-alliance-jira-plugin-0.0.6.tgz` at version 0.0.6 with capabilities manifest schema v1,
-  `conformance.json` from plugin-contract v0.6.0, and `SHA256SUMS` over both. Nothing is published to npm.
+  `conformance.json` from plugin-contract v0.8.0, and `SHA256SUMS` over both. Nothing is published to npm.
 - **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.5.1, accepted in `>=2.4.5 <2.6.0` and tested on
-  2.5.1); `@we-the-rebel-alliance/plugin-contract` v0.6.0, locked to commit
-  `b3af392c48abf670a85706b13230af0db119d63e`; and Atlassian's Jira MCP server at
+  2.5.1); `@we-the-rebel-alliance/plugin-contract` v0.8.0, locked to commit
+  `97fdf34a7deb0aebacf364b94174312a9ed41eff`; and Atlassian's Jira MCP server at
   `https://mcp.atlassian.com/v2/mcp?tools=all` through OpenCode's MCP transport. It calls no Jira REST API directly.
 - **Run by:** the OpenCode hosts that install it: the host that serves a team and a person's own OpenCode. `deploy`
   does not run it.
@@ -121,8 +121,11 @@ The tables below are generated from the manifest in `package.json`.
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
 | `status` | read | none | none |
+| `accounts_list` | read | none | `atlassianUserInfo` |
 | `probe` | read | optional | `atlassianUserInfo` |
 | `events_list` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` |
+| `plan_revoke` | read | optional | none |
+| `revoke` | write | optional | none |
 | `mcp:atlassianUserInfo` | read | none | `atlassianUserInfo` |
 | `mcp:getAccessibleAtlassianResources` | read | none | `getAccessibleAtlassianResources` |
 | `mcp:getContentFormatGuide` | read | none | `getContentFormatGuide` |
@@ -187,7 +190,9 @@ The tables below are generated from the manifest in `package.json`.
 
 ### Actions
 
-None.
+| Action | Effect | Preview | Commit |
+|---|---|---|---|
+| `jira.revoke` | local | `plan_revoke` | `revoke` |
 
 ### Bus events
 

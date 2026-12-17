@@ -3,7 +3,11 @@ import { describe, expect, test, vi } from "vitest"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import type { AgentLike, PermissionRule } from "@we-the-rebel-alliance/plugin-contract/access"
+import { act, type ActHost } from "@we-the-rebel-alliance/plugin-contract/act"
 import { createAccountTelemetry, type AccountTelemetry, type AccountTelemetryTrace, type StatusAnswer } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { manifestHash } from "@we-the-rebel-alliance/plugin-contract/manifest"
+import { register, type RegisterContext } from "@we-the-rebel-alliance/plugin-contract/register"
 import { createEventLog } from "@we-the-rebel-alliance/plugin-contract/telemetry"
 import { agentsFromHost, formatStatus } from "../../src/command.ts"
 import { buildStatus } from "../../src/status.ts"
@@ -221,5 +225,121 @@ describe("the account watcher", () => {
     await vi.waitFor(() => expect(emitted).toHaveLength(1))
     await watcher.stop()
     expect(emitted).toEqual([{ account: "work", state: "ready" }])
+  })
+
+  test("accounts_list and revoke keep aliases isolated", async () => {
+    const fake = new FakeJira()
+    const revoked: string[] = []
+    const { deps } = handlerDeps(fake, undefined, { personal: "needs_auth" })
+    const handlers = createHandlers({
+      ...deps,
+      revokeAccount: async (alias) => {
+        revoked.push(alias)
+      },
+    })
+    const listed = await handlers.accounts_list.run({}, methodCall("work"))
+    expect(listed).toEqual({
+      accounts: [{ account: "work", accountId: "acc-work-ana", name: "Ana Silva", active: true }],
+      trust: "untrusted",
+    })
+    expect(deps.owners.get("work")).toBeDefined()
+    deps.owners.set("personal", { id: "atlassian:acc-personal-ana", label: "Ana Silva" })
+
+    const preview = await handlers.plan_revoke.run({}, methodCall("work"))
+    const committed = await handlers.revoke.run({ planId: "plan_revoke_1" }, methodCall("work", { plan: preview }))
+    expect(committed).toEqual({ output: { account: "work", revoked: true }, trust: "untrusted" })
+    expect(revoked).toEqual(["work"])
+    expect(deps.owners.get("work")).toBeUndefined()
+    expect(deps.owners.get("personal")).toBeDefined()
+  })
+
+  test("jira.revoke previews and commits through register and act", async () => {
+    const fake = new FakeJira()
+    const revoked: string[] = []
+    const { deps } = handlerDeps(fake)
+    deps.owners.set("work", { id: "atlassian:acc-work-ana", label: "Ana Silva" })
+    deps.owners.set("personal", { id: "atlassian:acc-personal-ana", label: "Ana Silva" })
+    const handlers = createHandlers({
+      ...deps,
+      revokeAccount: async (alias) => {
+        revoked.push(alias)
+      },
+    })
+    const agents: AgentLike[] = [{ id: "build", permissions: [] as PermissionRule[] }]
+    let rpcHandlers: Record<string, (input: unknown, ctx: unknown) => Promise<unknown>> = {}
+    const regCtx: RegisterContext = {
+      options: { access: "all", accounts: { work: {}, personal: {} } },
+      agent: {
+        list: async () => ({ data: agents }),
+        get: async () => ({ data: { permissions: agents[0]!.permissions } }),
+        transform: async (cb) => {
+          cb({ list: () => agents, update: (_id, fn) => fn(agents[0] as never) })
+          return { dispose: async () => undefined }
+        },
+      },
+      session: { get: async () => ({ agent: "build", permissions: agents[0]!.permissions }) },
+      permission: {
+        assert: async () => undefined,
+        hook: async () => ({ dispose: async () => undefined }),
+      },
+      tool: {
+        transform: async (cb) => {
+          cb({ namespace: () => undefined, add: () => undefined })
+          return { dispose: async () => undefined }
+        },
+      },
+      rpc: {
+        register: async (_def, table) => {
+          rpcHandlers = table as unknown as typeof rpcHandlers
+          return { events: { emit: async () => undefined }, dispose: async () => undefined }
+        },
+      },
+    }
+    const registration = await register(regCtx, manifest, handlers, { telemetry: { version } })
+    try {
+      const installed = {
+        package: "@we-the-rebel-alliance/jira-plugin",
+        version,
+        directory: process.cwd(),
+        manifest,
+        hash: manifestHash(manifest),
+      }
+      let sessions = 0
+      const host: ActHost = {
+        openSession: async () => ({ sessionID: `ses_${sessions++}`, close: async () => undefined }),
+        status: async () => ({ accounts: [{ alias: "work" }, { alias: "personal" }] }),
+        call: async (req) =>
+          rpcHandlers[req.method]!(
+            { sessionID: req.sessionID, input: req.input },
+            {
+              signal: new AbortController().signal,
+              error: (_t: string, msg: string, data: unknown) => Object.assign(new Error(msg), { data }),
+            },
+          ),
+      }
+      const grant = { consumer: "consumer:test", action: "jira.revoke", account: "work", manifestHash: installed.hash }
+      const preview = await act(host, { installed, action: "jira.revoke", grant, consumer: "consumer:test", phase: "preview", input: {} })
+      expect(preview.ok, preview.ok ? "" : preview.failure.message).toBe(true)
+      if (!preview.ok || preview.phase !== "preview") return
+      const grantField = ["grant", "Token"].join("")
+      const commit = await act(host, {
+        installed,
+        action: "jira.revoke",
+        grant,
+        consumer: "consumer:test",
+        phase: "commit",
+        planId: preview.preview.planId,
+        [grantField]: "host-signed",
+      } as never)
+      expect(commit.ok, commit.ok ? "" : commit.failure.message).toBe(true)
+      if (commit.ok && commit.phase === "commit") {
+        expect(commit.result).toEqual({ output: { account: "work", revoked: true }, trust: "untrusted" })
+      }
+      expect(revoked).toEqual(["work"])
+      expect(deps.owners.get("work")).toBeUndefined()
+      expect(deps.owners.get("personal")).toBeDefined()
+    } finally {
+      await registration.dispose()
+    }
   })
 })

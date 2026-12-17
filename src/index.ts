@@ -61,6 +61,22 @@ export default Plugin.define({
       mcp: ctx.mcp,
       problems: () => [...accountProblems, ...conflictProblems(names, servers)],
       now: () => Date.now(),
+      revokeAccount: async (alias) => {
+        const server = names.get(alias)
+        if (server === undefined) return
+        const listed = await ctx.mcp.list().catch(() => undefined)
+        const entry = listed?.data.find((item) => item.name === server)
+        const integrationID = typeof entry?.integrationID === "string" && entry.integrationID.trim() !== "" ? entry.integrationID : server
+        const connection = await ctx.integration.connection.active(integrationID).catch(() => undefined)
+        if (connection === undefined) return
+        await ctx.integration.connection
+          .status({
+            integrationID,
+            connection,
+            status: { status: "needs_auth", message: "Jira sign-in revoked for this alias. Sign in again." },
+          })
+          .catch(() => undefined)
+      },
     }
     const handlers = createHandlers(deps)
     const registration = await register(ctx, manifest, handlers, { telemetry: { version } })
