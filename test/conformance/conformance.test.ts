@@ -26,7 +26,7 @@ async function computed() {
   const personalPage = await handlers.events_list.run({ source: "jira" }, methodCall("personal"))
   const probeWork = await handlers.probe.run({ source: "jira" }, methodCall("work"))
   await handlers.probe.run({ source: "jira" }, methodCall("personal"))
-  const revokePreview = (await handlers.plan_revoke.run({}, methodCall("work"))) as { output: unknown; changes: unknown; trust: unknown }
+  const revokePreview = (await handlers.plan_revoke.run({}, methodCall("work"))) as { output: unknown; changes: unknown; cost: unknown; trust: unknown }
   const revokeCommit = await handlers.revoke.run({ planId: "plan_fixture_revoke_1" }, methodCall("work", { plan: revokePreview }))
 
   const required = resolveAccount(profiles, {})
@@ -60,7 +60,7 @@ async function computed() {
     actions: [
       {
         id: "jira.revoke",
-        preview: { answer: { output: revokePreview.output, changes: revokePreview.changes, trust: revokePreview.trust } },
+        preview: { answer: { output: revokePreview.output, changes: revokePreview.changes, cost: revokePreview.cost, trust: revokePreview.trust } },
         commit: { answer: revokeCommit },
       },
     ],
