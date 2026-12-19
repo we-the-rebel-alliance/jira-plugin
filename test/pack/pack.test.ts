@@ -1,6 +1,6 @@
 // Pack and prove the published shape.
 //
-// Deviation from standard §8: `opencode plugin add` on this machine (OpenCode 2.5.1) refuses a local path, "Plugin
+// Deviation from standard §8: `opencode plugin add` on this machine (OpenCode 2.6.4) refuses a local path, "Plugin
 // target must be an npm registry package or Git package specifier", and answers the same for `file:` and an `npm:`
 // prefix. So the last test installs the tarball with `npm install --offline` into a project with an isolated HOME,
 // links the repository's `@opencode/plugin` beside it, and loads the installed package through the kit's real host
@@ -48,7 +48,7 @@ describe("the packed tarball", () => {
     expect(paths.some((path) => path.startsWith("fixtures/") || path.startsWith("node_modules/") || path.endsWith(".ts"))).toBe(false)
     const notice = execFileSync("tar", ["-xOzf", join(work, packed.filename), "package/NOTICE"], { cwd: work, encoding: "utf8" })
     expect(notice).toContain("yaml 2.9.1 (ISC)")
-    expect(notice).toContain("@we-the-rebel-alliance/plugin-contract 0.8.0 (MIT)")
+    expect(notice).toContain("@we-the-rebel-alliance/plugin-contract 0.9.0 (MIT)")
     expect(notice).toContain("zod 4.6.7 (MIT)")
     expect(notice).toContain("Public Suffix List (MPL-2.0)")
     expect(packed.size).toBeLessThan(256 * 1024)
@@ -91,7 +91,7 @@ describe("the packed tarball", () => {
 
       const host = await createHost({
         directory: installed,
-        version: "2.5.1",
+        version: "2.6.4",
         pluginId: "jira",
         options: { access: "all", accounts: { work: {}, personal: {} } },
       })

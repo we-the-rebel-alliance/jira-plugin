@@ -25,7 +25,7 @@ It runs, in this order:
 | `git diff --exit-code dist/` | the committed bundle is the one the sources build |
 | `npx plugin-kit docs --check` | the generated doc sections match the manifest |
 | `npm test` | unit, conformance and host tests |
-| `npx plugin-kit check` | conformance T0 and T1 on the real 2.5.1 host, the doc file set, the forbidden patterns, no bundled kit |
+| `npx plugin-kit check` | conformance T0 and T1 on the real 2.6.4 host, the doc file set, the forbidden patterns, no bundled kit |
 | `npm run test:pack` | the tarball's file set, an install with an isolated `HOME`, and a load |
 
 `dist/` is committed: after a source change, run `npm run bundle` and commit the regenerated file, never an edit by
@@ -64,7 +64,7 @@ committing: a changed page shape or status answer is a behaviour change.
 
 ### Host
 
-`test/host` builds the plugin and loads it on OpenCode 2.5.1: registration, the `/jira` command, the skills, and the
+`test/host` builds the plugin and loads it on OpenCode 2.6.4: registration, the `/jira` command, the skills, and the
 adoption of a server entry the person already has. `npx plugin-kit check` runs the contract's own T0 and T1 suite on the
 same host. Both bind a host, so on a shared machine run them for one repository at a time.
 

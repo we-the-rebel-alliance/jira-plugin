@@ -1,7 +1,7 @@
 name: CI
 
 # The organisation's reusable plugin CI runs the code gate (lint, typecheck, the committed bundle, the tests, the
-# contract checks and the generated docs check), the docs build, actionlint and the OpenCode 2.5.1 install smoke test.
+# contract checks and the generated docs check), the docs build, actionlint and the OpenCode 2.6.4 install smoke test.
 # The pack test is not one of its steps, so it stays as its own job. `docs` builds the site here as well and proves it
 # carries its faces, and `brand` runs the repository's brand guard. `repo-check` runs the organisation's repository
 # standards check (Decision 0058). `ci` is the one required check: it needs every job and fails unless each one passed.
@@ -38,7 +38,7 @@ jobs:
     with:
       runner: boxd-public
       install: true
-      opencode-version: "2.5.1"
+      opencode-version: "2.6.4"
 
   pack:
     name: pack

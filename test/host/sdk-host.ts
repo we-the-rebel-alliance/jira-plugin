@@ -29,7 +29,7 @@ export async function startSdkHost(config: Readonly<Record<string, unknown>>, op
   const { OpenCode } = (await import("@opencode/sdk")) as typeof import("@opencode/sdk")
   const client = await OpenCode.create({
     plugins: [configured as never],
-    app: { version: "2.5.1" },
+    app: { version: "2.6.4" },
     config: { content: JSON.stringify(config), directory, project: false, claude: false },
     database: { path: join(ROOT, `opencode-${count}.db`) },
     models: { fetch: false },
