@@ -1,8 +1,8 @@
 # Contributing
 
 This repository is a plugin on
-[plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0, pinned at tag `v0.8.0`, commit
-`97fdf34a7deb0aebacf364b94174312a9ed41eff`, and follows
+[plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0, pinned at tag `v0.9.0`, commit
+`d4a0d0db5b48e06d883555ab9fb39ba94e6c692a`, and follows
 [the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md).
 Read the standard and `AGENTS.md` before changing anything; where this file is silent, they decide.
 
@@ -25,7 +25,7 @@ There are no runtime dependencies: everything the plugin uses is bundled into `d
 | `npm run bundle` | esbuild to `dist/index.js`, and that it imports only the host module and Node built-ins; `dist/` is committed, so regenerate it and commit the change |
 | `npx plugin-kit docs --check` | the generated doc sections match the manifest |
 | `npm test` | unit, conformance (compares `fixtures/conformance.json`) and host tests on the built plugin |
-| `npx plugin-kit check` | conformance T0 and T1 on the real 2.5.1 host, the doc file set, forbidden patterns, no bundled kit |
+| `npx plugin-kit check` | conformance T0 and T1 on the real 2.6.4 host, the doc file set, forbidden patterns, no bundled kit |
 | `npm run test:pack` | packs the tarball, asserts its file set, installs it with an isolated HOME and loads it |
 | `.venv/bin/mkdocs build --strict` | the docs site, with the pinned `docs/requirements.txt`; CI's `docs` job runs the same command |
 

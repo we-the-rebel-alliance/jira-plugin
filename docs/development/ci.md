@@ -8,7 +8,7 @@ never by tag, and every checkout sets `persist-credentials: false`.
 `.github/workflows/ci.yml` runs on a push to `master`, on every pull request and in the merge queue. A newer run of a
 pull request cancels the older one; a run on `master` is never cancelled.
 
-The `plugin` job calls the organisation's reusable plugin CI at `master`, which installs OpenCode 2.5.1. It runs the
+The `plugin` job calls the organisation's reusable plugin CI at `master`, which installs OpenCode 2.6.4. It runs the
 code gate (lint, typecheck, the committed bundle, the tests, `plugin-kit check` and the generated docs check), the docs
 build with `mkdocs build --strict`, actionlint over the workflows and the OpenCode install smoke test.
 

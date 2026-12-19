@@ -56,12 +56,12 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
 - **Not for:** Jira itself, Atlassian's Jira MCP server or the sign-in: Atlassian runs the server and OpenCode holds
   the connection. It is not for the plugin contract, conformance or `plugin-kit`, which
   `we-the-rebel-alliance/plugin-contract` holds, and it reaches no other Atlassian product.
-- **Publishes:** the GitHub Release at tag `v0.0.6`: the plugin tarball
-  `we-the-rebel-alliance-jira-plugin-0.0.6.tgz` at version 0.0.6 with capabilities manifest schema v1,
-  `conformance.json` from plugin-contract v0.8.0, and `SHA256SUMS` over both. Nothing is published to npm.
-- **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.5.1, accepted in `>=2.4.5 <2.6.0` and tested on
-  2.5.1); `@we-the-rebel-alliance/plugin-contract` v0.8.0, locked to commit
-  `97fdf34a7deb0aebacf364b94174312a9ed41eff`; and Atlassian's Jira MCP server at
+- **Publishes:** the GitHub Release at tag `v0.0.7`: the plugin tarball
+  `we-the-rebel-alliance-jira-plugin-0.0.7.tgz` at version 0.0.7 with capabilities manifest schema v1,
+  `conformance.json` from plugin-contract v0.9.0, and `SHA256SUMS` over both. Nothing is published to npm.
+- **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.6.4, accepted in `>=2.5.1 <2.7.0` and tested on
+  2.6.4); `@we-the-rebel-alliance/plugin-contract` v0.9.0, locked to commit
+  `d4a0d0db5b48e06d883555ab9fb39ba94e6c692a`; and Atlassian's Jira MCP server at
   `https://mcp.atlassian.com/v2/mcp?tools=all` through OpenCode's MCP transport. It calls no Jira REST API directly.
 - **Run by:** the OpenCode hosts that install it: the host that serves a team and a person's own OpenCode. `deploy`
   does not run it.
@@ -88,7 +88,7 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
 
 ```sh
 # Install the plugin, then restart OpenCode.
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.6
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.7
 ```
 
 Run `/connect` and choose Jira, then `/jira` for the state and the next step. Ask the agent for a work item by key, or

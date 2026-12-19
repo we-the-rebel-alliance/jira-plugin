@@ -71,7 +71,7 @@ scripts/build.mjs       the one bundle script
 8. **Greenfield:** no compatibility code, legacy paths, deprecated aliases, dead code or app-specific code. Delete
    rather than deprecate.
 9. **One provider endpoint, and the public API only.** The endpoint is named once in `src/provider/atlassian.ts`; the
-   code uses the public OpenCode API (`@opencode/plugin` 2.5.1), and the kit's forbidden list is final.
+   code uses the public OpenCode API (`@opencode/plugin` 2.6.4), and the kit's forbidden list is final.
 
 ## Contract wiring
 
