@@ -162,13 +162,13 @@ describe("the manifest", () => {
     for (const name of ["@opencode/client", "@opencode/plugin", "@opencode/sdk"]) expect(manifest.devDependencies[name], `${name} is not 2.5.1`).toBe("2.6.4")
   })
 
-  test("pins plugin-contract at tag v0.9.0, resolved over git+https to commit d4a0d0db", () => {
+  test("pins plugin-contract at tag v0.10.0, resolved over git+https to commit 2b82d278", () => {
     expect(manifest.devDependencies["@we-the-rebel-alliance/plugin-contract"]).toBe(
-      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.9.0",
+      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.10.0",
     )
     const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
-    expect(entry?.version).toBe("0.9.0")
-    expect(entry?.resolved).toBe("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#d4a0d0db5b48e06d883555ab9fb39ba94e6c692a")
+    expect(entry?.version).toBe("0.10.0")
+    expect(entry?.resolved).toBe("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#2b82d278d07186852382fba26b51f974f3529466")
   })
 
   test("resolves no dependency over git+ssh, so an install needs no SSH key", () => {

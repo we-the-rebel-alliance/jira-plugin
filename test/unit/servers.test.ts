@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import type { Plugin } from "@opencode/plugin"
 import { describe, expect, test } from "vitest"
 import { classifyServers, registerJiraAccounts, serverNames, siteOf } from "../../src/accounts.ts"
@@ -88,4 +89,11 @@ describe("the site profile", () => {
     expect(siteOf(options, "other")).toBeUndefined()
     expect(siteOf({}, "work")).toBeUndefined()
   })
+})
+
+test("the connection screen describes only the requested Atlassian scopes", () => {
+  const file = new URL("../../presentation.v1.json", import.meta.url)
+  const { connection } = JSON.parse(readFileSync(file, "utf8"))
+  const scopes = OAUTH_SCOPE.split(" ")
+  expect(Object.keys(connection.scopeDescriptions).sort()).toEqual(scopes.sort())
 })
