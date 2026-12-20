@@ -196,7 +196,7 @@
     ],
     "status": {
       "name": "jira",
-      "version": "0.0.7",
+      "version": "0.0.8",
       "host": {
         "version": "2.6.4",
         "range": ">=2.5.1 <2.7.0",
