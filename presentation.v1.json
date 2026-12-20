@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "provider": {
+    "id": "jira",
+    "label": "Jira"
+  },
+  "artwork": [
+    {
+      "iconIndex": 0,
+      "purpose": "provider",
+      "background": "either"
+    },
+    {
+      "iconIndex": 1,
+      "purpose": "provider",
+      "background": "either",
+      "size": 128
+    },
+    {
+      "iconIndex": 2,
+      "purpose": "provider",
+      "background": "either",
+      "size": 256
+    }
+  ],
+  "connection": {
+    "accountLabel": "Atlassian account",
+    "instructions": "Sign in with the Atlassian account you use for Jira. Check the site and review the access requested for its work items.",
+    "scopeDescriptions": {
+      "read:me": "Identify your Atlassian profile.",
+      "read:account": "Read account details.",
+      "offline_access": "Renew access when you are away.",
+      "read:jira:agent-interface": "Read Jira work items and project information.",
+      "write:jira:agent-interface": "Create and update Jira work items.",
+      "search:jira:agent-interface": "Search Jira for work items."
+    }
+  }
+}
