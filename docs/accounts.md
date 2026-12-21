@@ -26,8 +26,14 @@ sign-in; one alias's token never reads another's sites or reaches another's pass
 
 `site` is optional and is a Jira site's cloud id, as `getAccessibleAtlassianResources` names it. When it is set,
 `events_list` reads that site only; the read fails with `OPTIONS_INVALID` if the sign-in does not reach it. When it is
-unset, `events_list` reads every Jira site the sign-in reaches, up to eight. Pass-through tools are not narrowed by
-`site`: their own `cloudId` input decides what they read.
+unset, `events_list` reads every Jira site the sign-in reaches, up to eight.
+
+`issues_read` and `sprints_read` take the alias's `site` and require one: neither is a discovery read, so an alias with
+no `site` is refused with `OPTIONS_INVALID` and a next step naming the option. An action's preview names the same site,
+and its commit takes that site, or the only Jira site the account's sign-in reaches when the preview named none; several
+sites and no choice is refused, never guessed.
+
+Pass-through tools are not narrowed by `site`: their own `cloudId` input decides what they read.
 
 ## Picking an account
 

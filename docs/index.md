@@ -1,9 +1,10 @@
 # Jira plugin
 
 A Jira connector for OpenCode. A person signs in to one or more Jira accounts, and their agent reads and changes Jira
-work items with Atlassian's own Jira tools, passed through unchanged. The plugin adds three methods of its own: the work
-items that changed for the signed-in person as events with a cursor, the signed-in owner of an account, and the plugin's
-status. Atlassian's MCP server holds every sign-in; the plugin holds no credential.
+work items with Atlassian's own Jira tools, passed through unchanged. The plugin adds its own methods around them: the
+work items that changed for the signed-in person as events with a cursor, two table snapshots for a dashboard, eight
+typed actions with a preview and a commit, the signed-in owner of an account, and the plugin's status. Atlassian's MCP
+server holds every sign-in; the plugin holds no credential.
 
 It is for a person who works in Jira and wants their agent to read it, change it and report on it, in the same session
 as their other work.

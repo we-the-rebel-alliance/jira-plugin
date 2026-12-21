@@ -1,20 +1,30 @@
 ---
 name: jira-write
 description: >
-  Before a Jira change through the account's pass-through tools: create or edit an item,
-  transition, comment, log time, link, attach, watch, move a sprint or manage a version.
+  Before a Jira change: plan and commit one of the eight typed actions, or use the account's
+  pass-through tools for attach, sprint and version work.
 ---
 # Changes in Jira
 
-Every change is the vendor's own pass-through tool on the account's MCP server: the plugin declares the tool's class and
-the access rule, but the tool's schema and its call belong to the vendor. The alias selects the server, so the `work`
-account's tools and the `personal` account's tools never mix.
+Two kinds of change reach Jira. Eight typed actions are the plugin's own: `plan_comment`, `plan_issue_create`,
+`plan_issue_update`, `plan_issue_transition`, `plan_worklog_add`, `plan_issue_link`, `plan_issue_watch` and
+`plan_issue_delete`, each committed by the `commit_` method its preview names with the `planId` the preview answered. A
+preview writes nothing, so plan first and read its `changes` and `reaches` before you commit.
+
+Every other change is the vendor's own pass-through tool on the account's MCP server: the plugin declares the tool's
+class and the access rule, but the tool's schema and its call belong to the vendor. The alias selects the server, so the
+`work` account's tools and the `personal` account's tools never mix.
 
 ## Before the call
 
-Make a change only when the person asked for it. Before each change, write one sentence in your reply naming what the
-call does and **whom it reaches**, then make the call in the same turn. That sentence is chat text, not a question:
-under `ask-changes` the permission prompt is the person's yes, and under `read-only` the call is denied.
+Make a change only when the person asked for it. Plan a typed action, read the site, the call and who it reaches from
+its preview, then commit it. For a pass-through tool, write one sentence in your reply naming what the call does and
+**whom it reaches**, then make the call in the same turn. That sentence is chat text, not a question: under
+`ask-changes` the permission prompt or the grant is the person's yes, and under `read-only` the call is denied.
+
+A plan belongs to one account and expires after fifteen minutes: plan again rather than reuse a `planId`. A preview
+names the site it will write to, or says the commit takes the only site the account's sign-in reaches; with several
+sites and none named, plan again with `site`.
 
 Jira emails people. A project's notification scheme decides, and the safe assumption is that watchers, the assignee, the
 reporter and every account the text mentions are emailed. Say who, before the call. An item is a permanent record: an
@@ -45,6 +55,9 @@ when a search matches more than one, or the transition when an item has several.
 
 ## Access
 
-`ask-changes` asks for every write, send, delete, admin and export call; `read-only` denies them. The rule is per alias:
-a grant or rule for one account never reaches another's tools. There is no plan or commit step in this plugin: the
-vendor's tool is the change, and the person's confirmation is the rule or the prompt the skill describes.
+`ask-changes` asks for every write, send, delete, admin and export call and action; `read-only` denies them. The rule is
+per alias: a grant or rule for one account never reaches another's tools. A typed action's commit is a change like any
+other, so it follows the same level, and its preview is a read.
+
+The pinned sign-in does not grant `deleteJiraIssue`, so `plan_issue_delete` plans a delete its commit cannot make:
+answer `UNAVAILABLE` and say the sign-in does not grant it, and do not look for a workaround.

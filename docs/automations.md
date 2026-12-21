@@ -6,7 +6,7 @@ automation, not a schedule the plugin sets.
 <!-- generated:automations -->
 | Source | Method | Provider floor | Suggested | Signals |
 |---|---|---|---|---|
-| `jira.activity` | `tools.jira.events_list` | none | 5 min | none |
+| `jira.activity` | `tools.jira.events_list` | none | 5 min | `bus` |
 <!-- /generated:automations -->
 
 ## A timer recipe
@@ -27,5 +27,7 @@ Use an OpenCode automation with `tools.jira.events_list`, and keep the cursor in
 - Never carry a cursor to another alias: it is bound to the account and refused with `CURSOR_INVALID`.
 - The page's `trust` is always `untrusted`; `refused[]` lists events the source will never deliver and `failed[]` holds
   the cursor back.
+- The `bus` signal means an app re-reads the source after a commit that declares it: a comment, an edit or a transition
+  emits `changed`, so a dashboard or a later run sees the change without waiting for the timer.
 
 A person can also run the read from Code Mode with the same tool and the same cursor.

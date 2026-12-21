@@ -39,15 +39,26 @@ more, its own grant covers it; the access rules still apply.
 - Status and logs carry no Jira content. `probe` reads the owner and no content. Event text is marked
   `trust: "untrusted"`.
 
-## No plan and no commit
+## Typed actions and the pass-through tools
 
-This plugin declares no actions and no plan/commit methods. Every write is a pass-through tool of Atlassian's own
-server: its schema and its call belong to that server, and the plugin cannot see the call to plan, preview or emit a
-`changed` nudge for it. What the plugin controls is the classification and the access rules:
+The plugin declares eight typed actions, each with a preview and a commit, and every other change is a pass-through tool
+of Atlassian's own server. The two differ in what the plugin can see:
 
-- `ask-changes` asks before every write, send, delete, admin and export tool, per alias.
+- **A typed action** is the plugin's own method. Its preview checks the input and answers the exact call, writing
+  nothing and calling Atlassian not at all. Its commit takes only the `planId` the preview answered, rebuilds the call
+  from the plan's checked input, and emits `changed` for the sources it writes to. A commit does not read as the
+  account's own user any more than a pass-through tool does, so its effect is the action's: `notify` when the change
+  reaches other people, `local` when it reaches only the person's own state, and `irreversible` when it cannot be undone.
+- **A pass-through `mcp:` tool** is the vendor's own call: its schema and its call belong to that server, and the plugin
+  cannot plan it, preview it or nudge an app after it.
+
+What the plugin controls, for both, is the classification and the access rules:
+
+- `ask-changes` asks before every write, send, delete, admin and export tool and action, per alias.
 - `read-only` denies them, and a non-read RPC method is refused even with a confirmation.
 - A grant or rule for one alias never reaches another alias's tools.
 
-The write workflow is the skill's: say what the change reaches before making it, and never make a change the person did
-not ask for.
+The weekly report reads only the two table snapshots: the work items assigned to the person and the boards' sprints,
+each capped at 64 KB. Neither reads a description, a comment or a sprint's content.
+
+The write workflow is the skill's: plan the change, say what it reaches, commit it only when the person asked for it.

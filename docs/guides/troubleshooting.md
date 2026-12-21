@@ -43,6 +43,20 @@ reach. The message names the field. [Configuration](../configuration.md) has the
 [Configuration](../configuration.md#access) has the class table. `read-only` refuses every change, and `ask-changes`
 asks before each one.
 
+## A plan cannot be committed
+
+`PLAN_INVALID` means the stored plan is not the one the preview answered, or it expired after fifteen minutes: plan
+again, then commit the new `planId`. `PLAN_USED` means the plan is already in flight or failed after it started:
+plan again. `ACCOUNT_MISMATCH` means the plan was made for another account: plan again with the account you mean to
+change. `GRANT_INVALID` means the action grant did not verify, or was already spent: ask the person for the change
+again.
+
+## A snapshot names no site
+
+`OPTIONS_INVALID` from `issues_read` or `sprints_read`: a table read is not a discovery read, so the account needs a
+`site`. Set `options.accounts.<alias>.site` to a cloud id `getAccessibleAtlassianResources` lists, then read it again.
+An action's commit takes the only site the sign-in reaches, and refuses a write with several sites and none named.
+
 ## OpenCode is outside the tested range
 
 `HOST_UNTESTED`: the OpenCode release is outside `>=2.5.1 <2.7.0`. Use OpenCode 2.6.4, the tested release, or set

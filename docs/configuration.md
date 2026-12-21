@@ -77,5 +77,13 @@ A top-level rule turns one tool off for every agent:
 { "action": "jira_deleteJiraIssue", "resource": "*", "effect": "deny" }
 ```
 
+A typed action's preview is a `read` and its commit a change, so a rule on `jira_commit_comment` follows the `send`
+row and one on `jira_plan_comment` the `read` row. A rule on a commitment's commit does not reach its preview, and the
+preview writes nothing: deny the commit, or the whole access level.
+
+```json
+{ "action": "jira_commit_comment", "resource": "*", "effect": "deny" }
+```
+
 `deny` also hides the tool from the model. A rule cannot see which operation a multi-operation tool makes
 (`manageJiraSprint`, `manageJiraProjectVersion`), so the skill names the operation before the call.
