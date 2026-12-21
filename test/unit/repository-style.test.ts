@@ -111,7 +111,7 @@ describe("the README", () => {
   })
 
   test("names the released tag a consumer pins", () => {
-    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.8")
+    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.9")
   })
 
   test("every install line in the README and the docs names the package's version", () => {
@@ -150,8 +150,8 @@ describe("the manifest", () => {
     packages?: Record<string, { version?: string; resolved?: string } | undefined>
   }
 
-  test("is on version 0.0.8, private, and publishes nothing to npm", () => {
-    expect(manifest.version).toBe("0.0.8")
+  test("is on version 0.0.9, private, and publishes nothing to npm", () => {
+    expect(manifest.version).toBe("0.0.9")
     expect(manifest.private).toBe(true)
   })
 
