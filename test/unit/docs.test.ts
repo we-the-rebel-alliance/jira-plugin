@@ -97,12 +97,12 @@ describe("the contract pin", () => {
   const pkg = JSON.parse(read("package.json")) as { devDependencies?: Record<string, string> }
   const lock = JSON.parse(read("package-lock.json")) as { packages?: Record<string, { version?: string; resolved?: string }> }
   const spec = pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"] ?? ""
-  const tag = /#(v\d+\.\d+\.\d+)$/u.exec(spec)?.[1] ?? ""
+  const tag = /#(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/u.exec(spec)?.[1] ?? ""
   const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
   const commit = /#([0-9a-f]{40})$/u.exec(entry?.resolved ?? "")?.[1] ?? ""
 
   test("package.json pins a tag over git+https, and the lockfile resolves its commit the same way", () => {
-    expect(spec).toMatch(/^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#v\d+\.\d+\.\d+$/u)
+    expect(spec).toMatch(/^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u)
     expect(tag).not.toBe("")
     expect(entry?.resolved).toMatch(/^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#[0-9a-f]{40}$/u)
     expect(commit).not.toBe("")
@@ -117,7 +117,7 @@ describe("the contract pin", () => {
       expect(text, `${path} does not name ${tag}`).toContain(tag)
       expect(text, `${path} does not name ${commit}`).toContain(commit)
       for (const line of text.split("\n").filter((line) => line.includes("plugin-contract"))) {
-        for (const match of line.matchAll(/\bv\d+\.\d+\.\d+\b/gu)) expect(match[0], `${path} names another contract tag`).toBe(tag)
+        for (const match of line.matchAll(/\bv\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\b/gu)) expect(match[0], `${path} names another contract tag`).toBe(tag)
       }
       for (const match of text.matchAll(/\b[0-9a-f]{40}\b/gu)) expect(match[0], `${path} names another commit`).toBe(commit)
     }

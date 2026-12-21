@@ -51,7 +51,7 @@ describe("the lockfile", () => {
 
   test("resolves plugin-contract over git+https at the tag package.json pins", () => {
     const pkg = JSON.parse(read("package.json")) as { devDependencies?: Record<string, string> }
-    const tag = /#v(\d+\.\d+\.\d+)$/u.exec(pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"] ?? "")?.[1]
+    const tag = /#v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/u.exec(pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"] ?? "")?.[1]
     expect(tag).toBeDefined()
     const lock = JSON.parse(read("package-lock.json")) as {
       packages?: Record<string, { version?: string; resolved?: string }>
