@@ -95,7 +95,6 @@ describe("the issues snapshot's link and screening", () => {
 
 describe("the sprints snapshot's board handling", () => {
   const ana = { accountId: "acc-work-ana", displayName: "Ana Silva" }
-  const site = (boards: unknown[]): FakeSite => ({ cloudId: "cloud-work-1", url: "https://real-work.atlassian.net", issues: [] })
 
   test("skips a Kanban board and keeps the Scrum boards' sprints", async () => {
     // The fixture's work account sees one Scrum board with two sprints; a Kanban board is added beside it.
@@ -117,6 +116,27 @@ describe("the sprints snapshot's board handling", () => {
     const handlersWith = (await import("../../src/handlers/index.ts")).createHandlers({
       ...deps,
       provider: { ...base, call: async (alias, tool, input, context) => (tool === "listJiraBoards" ? { data: { nope: true } } : base.call(alias, tool, input, context)) },
+    })
+    const error = await handlersWith.sprints_read.run({ source: "sprints" }, methodCall("work")).catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(RegisterError)
+    expect((error as RegisterError).refusal.code).toBe("UNAVAILABLE")
+  })
+
+  test("upstream 503 failure from listJiraBoardSprints is NOT swallowed as an empty table", async () => {
+    const { deps } = handlerDeps()
+    const base = deps.provider
+    const { ProviderError } = await import("../../src/provider/atlassian.ts")
+    const handlersWith = (await import("../../src/handlers/index.ts")).createHandlers({
+      ...deps,
+      provider: {
+        ...base,
+        call: async (alias, tool, input, context) => {
+          if (tool === "listJiraBoardSprints") {
+            throw new ProviderError("UNAVAILABLE", "Atlassian's listJiraBoardSprints failed: 503 Service Unavailable", "Try again.")
+          }
+          return base.call(alias, tool, input, context)
+        },
+      },
     })
     const error = await handlersWith.sprints_read.run({ source: "sprints" }, methodCall("work")).catch((cause: unknown) => cause)
     expect(error).toBeInstanceOf(RegisterError)

@@ -129,12 +129,13 @@ describe("every commit", () => {
       const emitted: { event: string; data: unknown }[] = []
       const call = methodCall("work", { plan: preview })
       const bus = { name: "jira", emit: async (event: string, data: unknown) => { emitted.push({ event, data }); return { ok: true as const } } }
-      const answer = (await methodOf(handlers, declared.commit).run({ planId: "plan_test" }, { ...call, bus })) as { action: string; tool: string; result: unknown; trust: string }
-      expect(answer.action).toBe(action)
+      const answer = (await methodOf(handlers, declared.commit).run({ planId: "plan_test" }, { ...call, bus })) as { output: { action: string; tool: string; result: unknown; trust: string }; trust: string }
+      expect(answer.output.action).toBe(action)
+      expect(answer.output.trust).toBe("untrusted")
       expect(answer.trust).toBe("untrusted")
       // One vendor call, with the site the preview named.
       expect(fake.calls.length).toBe(1)
-      expect(fake.calls[0]?.tool).toBe(answer.tool)
+      expect(fake.calls[0]?.tool).toBe(answer.output.tool)
       expect(fake.calls[0]?.input.cloudId).toBe("cloud-work-1")
       expect(emitted).toEqual(
         (declared.appliesTo?.sources ?? []).map((source) => ({ event: "changed", data: { capability: source, account: "work", reason: "write" } })),
@@ -148,8 +149,9 @@ describe("every commit", () => {
     const preview = (await methodOf(handlers, "plan_issue_watch").run({ issue: "OPS-42", unwatch: true }, methodCall("work"))) as Preview
     expect(preview.output.input).toEqual({ issue: "OPS-42", unwatch: true })
     const bus = { name: "jira", emit: async () => ({ ok: true as const }) }
-    const answer = (await methodOf(handlers, "commit_issue_watch").run({ planId: "plan_test" }, { ...methodCall("work", { plan: preview }), bus })) as { tool: string }
-    expect(answer.tool).toBe("watchJiraIssue")
+    const answer = (await methodOf(handlers, "commit_issue_watch").run({ planId: "plan_test" }, { ...methodCall("work", { plan: preview }), bus })) as { output: { tool: string }; trust: string }
+    expect(answer.output.tool).toBe("watchJiraIssue")
+    expect(answer.trust).toBe("untrusted")
     expect(fake.calls[0]?.input).toEqual({ issueIdOrKey: "OPS-42", action: "unwatch", cloudId: "cloud-work-1" })
   })
 
@@ -185,8 +187,8 @@ describe("every commit", () => {
     const comment = (await methodOf(handlers, "plan_comment").run(INPUTS["jira.comment"] ?? {}, methodCall("work"))) as Preview
     const tampered = { ...comment, output: { ...comment.output, call: { tool: "deleteJiraIssue", input: { issueIdOrKey: "OPS-43", cloudId: "cloud-work-1" } } } }
     const bus = { name: "jira", emit: async () => ({ ok: true as const }) }
-    const answer = (await methodOf(handlers, "commit_comment").run({ planId: "plan_test" }, { ...methodCall("work", { plan: tampered }), bus })) as { tool: string }
-    expect(answer.tool).toBe("addOrEditJiraIssueComment")
+    const answer = (await methodOf(handlers, "commit_comment").run({ planId: "plan_test" }, { ...methodCall("work", { plan: tampered }), bus })) as { output: { tool: string } }
+    expect(answer.output.tool).toBe("addOrEditJiraIssueComment")
     expect(fake.calls.map((call) => call.tool)).toEqual(["addOrEditJiraIssueComment"])
   })
 

@@ -144,8 +144,8 @@ The work items assigned to the signed-in person on the account's own site, in ev
 contract's `table` output in a snapshot envelope: `{ account, data, asOf, trust }`. The columns are the key, summary,
 status, type, priority, assignee, reporter, update time and link, and the link is kept only on the item's
 `*.atlassian.net` host. It reads one Jira page of at most 100 work items, and the table stops at 64 KB with
-`truncated: true`, so it is a sample, never a total. The read asserts one vendor operation,
-`searchJiraIssuesUsingJql`. It answers the `jira.issues` source, which declares `kind: snapshot`, `output: table`,
+`truncated: true`, so it is a sample, never a total. The read asserts two vendor operations,
+`getAccessibleAtlassianResources` and `searchJiraIssuesUsingJql`. It answers the `jira.issues` source, which declares `kind: snapshot`, `output: table`,
 `category: work`, the `bus` signal, `private: true`, `cost: free` and a 64 KB ceiling.
 
 ### `sprints_read` and `jira.sprints`

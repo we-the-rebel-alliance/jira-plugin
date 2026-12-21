@@ -464,13 +464,16 @@
       },
       "commit": {
         "answer": {
-          "action": "jira.comment",
-          "tool": "addOrEditJiraIssueComment",
-          "result": {
-            "data": {
-              "id": "9001",
-              "body": "The migration is ready for review."
-            }
+          "output": {
+            "action": "jira.comment",
+            "tool": "addOrEditJiraIssueComment",
+            "result": {
+              "data": {
+                "id": "9001",
+                "body": "The migration is ready for review."
+              }
+            },
+            "trust": "untrusted"
           },
           "trust": "untrusted"
         }
@@ -511,14 +514,17 @@
       },
       "commit": {
         "answer": {
-          "action": "jira.issue-create",
-          "tool": "createJiraIssue",
-          "result": {
-            "data": {
-              "id": "1100",
-              "key": "OPS-45",
-              "self": "https://acme-work.atlassian.net/rest/api/3/issue/1100"
-            }
+          "output": {
+            "action": "jira.issue-create",
+            "tool": "createJiraIssue",
+            "result": {
+              "data": {
+                "id": "1100",
+                "key": "OPS-45",
+                "self": "https://acme-work.atlassian.net/rest/api/3/issue/1100"
+              }
+            },
+            "trust": "untrusted"
           },
           "trust": "untrusted"
         }
@@ -562,13 +568,16 @@
       },
       "commit": {
         "answer": {
-          "action": "jira.issue-update",
-          "tool": "editJiraIssue",
-          "result": {
-            "data": {
-              "key": "OPS-42",
-              "updated": "2026-11-25T12:00:00.000+0000"
-            }
+          "output": {
+            "action": "jira.issue-update",
+            "tool": "editJiraIssue",
+            "result": {
+              "data": {
+                "key": "OPS-42",
+                "updated": "2026-11-25T12:00:00.000+0000"
+              }
+            },
+            "trust": "untrusted"
           },
           "trust": "untrusted"
         }
@@ -609,13 +618,16 @@
       },
       "commit": {
         "answer": {
-          "action": "jira.issue-transition",
-          "tool": "transitionJiraIssue",
-          "result": {
-            "data": {
-              "key": "OPS-42",
-              "status": "In Progress"
-            }
+          "output": {
+            "action": "jira.issue-transition",
+            "tool": "transitionJiraIssue",
+            "result": {
+              "data": {
+                "key": "OPS-42",
+                "status": "In Progress"
+              }
+            },
+            "trust": "untrusted"
           },
           "trust": "untrusted"
         }
@@ -654,13 +666,16 @@
       },
       "commit": {
         "answer": {
-          "action": "jira.worklog-add",
-          "tool": "addOrEditJiraIssueWorklog",
-          "result": {
-            "data": {
-              "id": "8001",
-              "timeSpent": "2h 30m"
-            }
+          "output": {
+            "action": "jira.worklog-add",
+            "tool": "addOrEditJiraIssueWorklog",
+            "result": {
+              "data": {
+                "id": "8001",
+                "timeSpent": "2h 30m"
+              }
+            },
+            "trust": "untrusted"
           },
           "trust": "untrusted"
         }
@@ -701,14 +716,17 @@
       },
       "commit": {
         "answer": {
-          "action": "jira.issue-link",
-          "tool": "createJiraIssueLink",
-          "result": {
-            "data": {
-              "linkType": "Relates",
-              "inward": "OPS-42",
-              "outward": "OPS-43"
-            }
+          "output": {
+            "action": "jira.issue-link",
+            "tool": "createJiraIssueLink",
+            "result": {
+              "data": {
+                "linkType": "Relates",
+                "inward": "OPS-42",
+                "outward": "OPS-43"
+              }
+            },
+            "trust": "untrusted"
           },
           "trust": "untrusted"
         }
@@ -747,13 +765,16 @@
       },
       "commit": {
         "answer": {
-          "action": "jira.issue-watch",
-          "tool": "watchJiraIssue",
-          "result": {
-            "data": {
-              "key": "OPS-42",
-              "watching": true
-            }
+          "output": {
+            "action": "jira.issue-watch",
+            "tool": "watchJiraIssue",
+            "result": {
+              "data": {
+                "key": "OPS-42",
+                "watching": true
+              }
+            },
+            "trust": "untrusted"
           },
           "trust": "untrusted"
         }
@@ -790,13 +811,16 @@
       },
       "commit": {
         "answer": {
-          "action": "jira.issue-delete",
-          "tool": "deleteJiraIssue",
-          "result": {
-            "data": {
-              "key": "OPS-42",
-              "deleted": true
-            }
+          "output": {
+            "action": "jira.issue-delete",
+            "tool": "deleteJiraIssue",
+            "result": {
+              "data": {
+                "key": "OPS-42",
+                "deleted": true
+              }
+            },
+            "trust": "untrusted"
           },
           "trust": "untrusted"
         }

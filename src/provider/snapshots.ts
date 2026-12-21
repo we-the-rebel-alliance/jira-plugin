@@ -230,8 +230,11 @@ export async function readSprints(
     try {
       sprintAnswer = await read(SPRINTS_TOOL, { cloudId, boardId: Number(boardId), state: "all", maxResults: SPRINT_PAGE })
     } catch (error) {
-      // A board whose sprint read refuses sprints is skipped; a provider that is unreachable still fails the read.
-      if (error instanceof ProviderError && error.code === "UNAVAILABLE" && /sprint/i.test(error.message)) continue
+      // Only skip boards that explicitly report sprints unsupported (e.g. Kanban); upstream or missing-tool errors still fail.
+      if (error instanceof ProviderError && error.code === "UNAVAILABLE") {
+        const reason = error.message.replace(/^Atlassian's\s+\S+\s+failed:\s*/i, "")
+        if (/(?:does not support sprints|sprints?\s+(?:are|is)\s+not supported|not a scrum board|kanban)/i.test(reason)) continue
+      }
       throw error
     }
     const sprints = listUnder(sprintAnswer, ["values", "sprints"])

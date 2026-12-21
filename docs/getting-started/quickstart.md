@@ -110,7 +110,7 @@ lists the work items assigned to the person on the account's own site:
       { "key": "url", "label": "URL" }
     ],
     "rows": [
-      { "key": "OPS-43", "summary": "Rehearsal passed", "status": "Done", "type": "Story", "priority": "Medium", "assignee": "acc-work-kai", "reporter": "acc-work-ana", "updated": "2026-11-25T10:30:00.000+0000", "url": "https://cloud-work-1.atlassian.net/browse/OPS-43" }
+      { "key": "OPS-43", "summary": "Rehearsal passed", "status": "Done", "type": "Story", "priority": "Medium", "assignee": "acc-work-kai", "reporter": "acc-work-ana", "updated": "2026-11-25T10:30:00.000+0000", "url": "https://acme-work.atlassian.net/browse/OPS-43" }
     ],
     "truncated": false
   },
