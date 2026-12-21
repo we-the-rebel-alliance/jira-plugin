@@ -11,26 +11,26 @@ Every method, source, action and bus event the manifest declares.
 | `accounts_list` | read | none | `atlassianUserInfo` |
 | `probe` | read | optional | `atlassianUserInfo` |
 | `events_list` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` |
-| `issues_read` | read | optional | `searchJiraIssuesUsingJql` |
+| `issues_read` | read | optional | `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` |
 | `sprints_read` | read | optional | `listJiraBoards`, `listJiraBoardSprints` |
 | `plan_revoke` | read | optional | none |
 | `revoke` | write | optional | none |
 | `plan_comment` | read | optional | `addOrEditJiraIssueComment` |
-| `commit_comment` | send | optional | `addOrEditJiraIssueComment` |
+| `commit_comment` | send | optional | `getAccessibleAtlassianResources`, `addOrEditJiraIssueComment` |
 | `plan_issue_create` | read | optional | `createJiraIssue` |
-| `commit_issue_create` | write | optional | `createJiraIssue` |
+| `commit_issue_create` | write | optional | `getAccessibleAtlassianResources`, `createJiraIssue` |
 | `plan_issue_update` | read | optional | `editJiraIssue` |
-| `commit_issue_update` | write | optional | `editJiraIssue` |
+| `commit_issue_update` | write | optional | `getAccessibleAtlassianResources`, `editJiraIssue` |
 | `plan_issue_transition` | read | optional | `transitionJiraIssue` |
-| `commit_issue_transition` | write | optional | `transitionJiraIssue` |
+| `commit_issue_transition` | write | optional | `getAccessibleAtlassianResources`, `transitionJiraIssue` |
 | `plan_worklog_add` | read | optional | `addOrEditJiraIssueWorklog` |
-| `commit_worklog_add` | write | optional | `addOrEditJiraIssueWorklog` |
+| `commit_worklog_add` | write | optional | `getAccessibleAtlassianResources`, `addOrEditJiraIssueWorklog` |
 | `plan_issue_link` | read | optional | `createJiraIssueLink` |
-| `commit_issue_link` | write | optional | `createJiraIssueLink` |
+| `commit_issue_link` | write | optional | `getAccessibleAtlassianResources`, `createJiraIssueLink` |
 | `plan_issue_watch` | read | optional | `watchJiraIssue` |
-| `commit_issue_watch` | write | optional | `watchJiraIssue` |
+| `commit_issue_watch` | write | optional | `getAccessibleAtlassianResources`, `watchJiraIssue` |
 | `plan_issue_delete` | read | optional | `deleteJiraIssue` |
-| `commit_issue_delete` | delete | optional | `deleteJiraIssue` |
+| `commit_issue_delete` | delete | optional | `getAccessibleAtlassianResources`, `deleteJiraIssue` |
 | `mcp:atlassianUserInfo` | read | none | `atlassianUserInfo` |
 | `mcp:getAccessibleAtlassianResources` | read | none | `getAccessibleAtlassianResources` |
 | `mcp:getContentFormatGuide` | read | none | `getContentFormatGuide` |
@@ -157,7 +157,11 @@ asserts two vendor operations, `listJiraBoards` and `listJiraBoardSprints`. It a
 declares the same shape as `jira.issues` and a 64 KB ceiling.
 
 Both snapshots take the account's `site`; none is a discovery read, so a request names one and the read never guesses.
-Neither reads a work item's description or a sprint's content.
+Neither reads a work item's description or a sprint's content. The table stays inside the contract's own bounds, at most
+500 rows with a string cell cut to 4096 characters, and inside the source's 64 KB answer: the ceiling counts the whole
+snapshot envelope, not only the table. A row that carries a secret is dropped for good, as the activity source drops such
+an event. The issues link uses the site's real address from `getAccessibleAtlassianResources`, and the sprints read skips
+a Kanban board, which holds no sprints, rather than fail the whole snapshot.
 
 ### The actions
 
@@ -179,7 +183,12 @@ re-reads them.
 
 A preview never calls Atlassian: it checks the input, names the site and the call, and answers the plan. A commit takes
 the site the plan names, or the only Jira site the account's sign-in reaches; several sites and no choice is refused
-with a next step, never guessed.
+with a next step, never guessed. The commit asserts `getAccessibleAtlassianResources` beside the action's own tool, so the
+one-site lookup runs inside the action's own grant, and a malformed `site` in the plan is refused with `PLAN_INVALID`,
+never quietly replaced by the only site.
+
+Every input is checked again at the commit: a blank or over-long text, a list over its limit, a field entry with no
+value, a `parent` that is not a work item key, or an `unwatch` that is not a boolean is refused with `INPUT_INVALID`.
 
 Three actions declare the sources they write to, `appliesTo.sources: ["jira.activity", "jira.issues"]`, and their commit
 emits `changed` for each: a comment, an edit and a transition all appear in both a collector's page and a dashboard's

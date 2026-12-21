@@ -2,8 +2,8 @@
 // read through the alias's own site. A large answer is a shorter table with `truncated: true`, never a refused read.
 import { RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
 import { describe, expect, test } from "vitest"
-import { tableOf } from "../../src/table.ts"
-import { FakeJira, NOW } from "../support/fake-jira.ts"
+import { tableLimitFor, tableOf } from "../../src/table.ts"
+import { FakeJira, NOW, type FakeSite } from "../support/fake-jira.ts"
 import { handlerDeps, methodCall, TEST_OPTIONS } from "../support/deps.ts"
 
 interface Snapshot {
@@ -36,7 +36,7 @@ describe("the issues snapshot", () => {
       priority: "Medium",
       assignee: "acc-work-kai",
       reporter: "acc-work-ana",
-      url: "https://cloud-work-1.atlassian.net/browse/OPS-43",
+      url: "https://acme-work.atlassian.net/browse/OPS-43",
     })
     expect(answer.data.truncated).toBe(false)
     // One search on the profile's site, and nothing else.
@@ -71,6 +71,59 @@ describe("the sprints snapshot", () => {
   })
 })
 
+describe("the issues snapshot's link and screening", () => {
+  test("uses the site's real address for the link, and drops a row that carries a secret", async () => {
+    const fake = new FakeJira()
+    const ana = { accountId: "acc-work-ana", displayName: "Ana Silva" }
+    const kai = { accountId: "acc-work-kai", displayName: "Kai Mensah" }
+    const base = { updated: "2026-11-25T10:00:00.000+0000", status: "To Do", category: "To Do", type: "Task", priority: "Low", assignee: ana, reporter: kai }
+    const site: FakeSite = {
+      cloudId: "cloud-work-1",
+      url: "https://real-work.atlassian.net",
+      issues: [
+        { ...base, id: "1", key: "OPS-1", summary: "Clean" },
+        { ...base, id: "2", key: "OPS-2", summary: "A leak: password: hunter2hunter2" },
+      ],
+    }
+    fake.set("work", { person: ana, sites: [site] })
+    const { handlers } = handlerDeps(fake)
+    const answer = (await handlers.issues_read.run({ source: "issues" }, methodCall("work"))) as Snapshot
+    expect(answer.data.rows.map((row) => row["key"])).toEqual(["OPS-1"])
+    expect(answer.data.rows[0]?.["url"]).toBe("https://real-work.atlassian.net/browse/OPS-1")
+  })
+})
+
+describe("the sprints snapshot's board handling", () => {
+  const ana = { accountId: "acc-work-ana", displayName: "Ana Silva" }
+  const site = (boards: unknown[]): FakeSite => ({ cloudId: "cloud-work-1", url: "https://real-work.atlassian.net", issues: [] })
+
+  test("skips a Kanban board and keeps the Scrum boards' sprints", async () => {
+    // The fixture's work account sees one Scrum board with two sprints; a Kanban board is added beside it.
+    const fake = new FakeJira()
+    const account = (fake as unknown as { accounts: Record<string, { person: typeof ana; sites: FakeSite[]; boards?: unknown[] }> }).accounts["work"]
+    if (account === undefined) throw new Error("the fake has no work account")
+    account.boards = [
+      ...(account.boards ?? []),
+      { id: 9, name: "Ops Kanban", type: "kanban", sprints: [] },
+    ]
+    const { handlers } = handlerDeps(fake)
+    const answer = (await handlers.sprints_read.run({ source: "sprints" }, methodCall("work"))) as Snapshot
+    expect(answer.data.rows.map((row) => row["board"])).toEqual(["Ops board", "Ops board"])
+  })
+
+  test("a malformed boards answer is UNAVAILABLE, rather than an empty table", async () => {
+    const { deps } = handlerDeps()
+    const base = deps.provider
+    const handlersWith = (await import("../../src/handlers/index.ts")).createHandlers({
+      ...deps,
+      provider: { ...base, call: async (alias, tool, input, context) => (tool === "listJiraBoards" ? { data: { nope: true } } : base.call(alias, tool, input, context)) },
+    })
+    const error = await handlersWith.sprints_read.run({ source: "sprints" }, methodCall("work")).catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(RegisterError)
+    expect((error as RegisterError).refusal.code).toBe("UNAVAILABLE")
+  })
+})
+
 describe("the table builder", () => {
   test("stops at the byte ceiling and says a row was left out", () => {
     const columns = [{ key: "text", label: "Text" }]
@@ -80,6 +133,28 @@ describe("the table builder", () => {
     expect(table.rows.length).toBeGreaterThan(0)
     expect(table.rows.length).toBeLessThan(rows.length)
     expect(Buffer.byteLength(JSON.stringify(table))).toBeLessThanOrEqual(2048)
+  })
+
+  test("the whole envelope fits the source's maxBytes, not just the table", () => {
+    const asOf = new Date(NOW).toISOString()
+    const limit = tableLimitFor("work", asOf)
+    const rows = Array.from({ length: 200 }, (_, index) => ({ text: "x".repeat(400) + index }))
+    const table = tableOf([{ key: "text", label: "Text" }], rows, limit)
+    const envelope = JSON.stringify({ account: "work", data: table, asOf, trust: "untrusted" })
+    expect(Buffer.byteLength(envelope)).toBeLessThanOrEqual(65536)
+    expect(table.truncated).toBe(true)
+  })
+
+  test("caps at the schema's 500 rows, and cuts a string cell to 4096 characters", () => {
+    const rows = Array.from({ length: 600 }, (_, index) => ({ text: `${index}` }))
+    const many = tableOf([{ key: "text", label: "Text" }], rows)
+    expect(many.rows.length).toBe(500)
+    expect(many.truncated).toBe(true)
+    const long = tableOf([{ key: "text", label: "Text" }], [{ text: "y".repeat(9000) }])
+    const [first] = long.rows
+    const cell = first?.["text"]
+    expect(typeof cell).toBe("string")
+    expect(String(cell).length).toBe(4096)
   })
 
   test("a cell the row names as undefined reads as null, and one it omits is left out", () => {

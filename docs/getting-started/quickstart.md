@@ -141,10 +141,11 @@ it writes to and who it reaches:
     "action": "jira.comment",
     "site": "cloud-work-1",
     "call": { "tool": "addOrEditJiraIssueComment", "input": { "issueIdOrKey": "OPS-42", "commentBody": "The migration is ready for review.", "cloudId": "cloud-work-1" } },
+    "input": { "issue": "OPS-42", "body": "The migration is ready for review." },
     "reaches": "everyone who can see the work item is shown it, and every account the comment mentions is emailed",
     "trust": "untrusted"
   },
-  "changes": ["Add a comment to a Jira work item on the Jira site cloud-work-1."],
+  "changes": ["Add a comment to a Jira work item on the Jira site cloud-work-1.", "Everyone who can see the work item is shown it, and every account the comment mentions is emailed."],
   "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
   "trust": "untrusted"
 }
@@ -152,6 +153,11 @@ it writes to and who it reaches:
 
 `tools.jira.commit_comment` then takes only that `planId`, and answers the vendor's own result marked `untrusted`. A plan
 belongs to one account and expires after fifteen minutes; plan again rather than reuse a `planId`.
+
+The preview names the site the account's profile sets, or the `site` you pass. When neither names one, the preview
+carries no `site`, and the commit takes the only Jira site the account's sign-in reaches; with several sites and none
+named, the commit is refused with `INPUT_INVALID` and a next step that lists them. The commit asserts
+`getAccessibleAtlassianResources` beside the action's own tool, so the site lookup runs inside the action's own grant.
 
 ## Name the owner
 

@@ -3,10 +3,12 @@
 // A snapshot is the latest state, read on demand, and answers the contract's `table` output inside a snapshot envelope:
 // `{ account, data, asOf, trust }`. Both reads assert only the vendor tools their source declares, and both stop at the
 // source's byte ceiling, so a large answer is a shorter table with `truncated: true`, never a refused read.
+import { secretKinds } from "@we-the-rebel-alliance/plugin-contract/events"
 import { ProviderError, type Read } from "./atlassian.ts"
-import { snapshotSite } from "./sites.ts"
+import { snapshotSite, sitesOf, SITES_TOOL } from "./sites.ts"
+import { ISSUE_KEY } from "../handlers/deps.ts"
 import { ISSUES_SOURCE, SPRINTS_SOURCE } from "../sources.ts"
-import { tableOf, type Column, type Table } from "../table.ts"
+import { tableLimitFor, tableOf, type Column, type Table } from "../table.ts"
 import { record, text, unwrap } from "../values.ts"
 
 /** The Jira reads behind the two snapshots, by their vendor tool names. */
@@ -71,14 +73,14 @@ const named = (value: unknown): string | undefined => text(value) ?? text(record
 /** An id Jira writes as a number or as a string, in one form: `7` and `"7"` read the same. */
 const idOf = (value: unknown): string | undefined => text(value) ?? (typeof value === "number" && Number.isFinite(value) ? String(value) : undefined)
 
-/** An array the answer names, under any of `keys`, or an empty list when it names none of them. */
-function listOf(answer: unknown, keys: readonly string[]): unknown[] {
+/** An array the answer names, under any of `keys`, or undefined when it names none of them. */
+function listUnder(answer: unknown, keys: readonly string[]): unknown[] | undefined {
   const data = unwrap(answer)
   for (const key of keys) {
     const value = data[key]
     if (Array.isArray(value)) return value
   }
-  return []
+  return undefined
 }
 
 /** Whether a list answer says more pages follow: `isLast` false, or a page token. */
@@ -106,10 +108,28 @@ function sourceOf(input: Readonly<Record<string, unknown>>, expected: string): v
   }
 }
 
-/** A work item's page on its own site: `https://<cloud id>.atlassian.net/browse/<key>`, the source's `urlHosts`. */
-function issueUrl(cloudId: string, key: string | undefined): string | undefined {
-  if (key === undefined) return undefined
-  return CLOUD_HOST.test(`${cloudId}.atlassian.net`) ? `https://${cloudId}.atlassian.net/browse/${key}` : undefined
+/** Whether any cell of a row carries a secret: such a row is dropped, as the activity source screens its events. */
+function carriesSecret(row: Readonly<Record<string, unknown>>): boolean {
+  return Object.values(row).some((value) => typeof value === "string" && secretKinds(value).length > 0)
+}
+
+/**
+ * A work item's page on its own site. The site's real address comes from `getAccessibleAtlassianResources`; a key that
+ * is not a Jira issue key is not linked. The host is kept only on Atlassian's own cloud hosts, the source's `urlHosts`.
+ */
+function issueUrl(siteUrl: string | undefined, key: string | undefined): string | undefined {
+  if (siteUrl === undefined || key === undefined || !ISSUE_KEY.test(key)) return undefined
+  try {
+    const host = new URL(siteUrl).hostname
+    return CLOUD_HOST.test(host) ? `${siteUrl.replace(/\/+$/, "")}/browse/${key}` : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The site's address from the identity read, by its cloud id; undefined when the read names no address for it. */
+function siteAddress(sites: unknown, cloudId: string): string | undefined {
+  return sitesOf(sites).find((entry) => entry.cloudId === cloudId)?.url
 }
 
 /**
@@ -125,6 +145,9 @@ export async function readIssues(
 ): Promise<Snapshot> {
   sourceOf(input, ISSUES_SOURCE)
   const cloudId = snapshotSite(alias, profileSite)
+  const asOf = new Date(now).toISOString()
+  const sites = await read(SITES_TOOL, {})
+  const url = siteAddress(sites, cloudId)
   const answer = await read(SEARCH_TOOL, {
     cloudId,
     jql: ASSIGNED_JQL,
@@ -132,13 +155,15 @@ export async function readIssues(
     fields: ISSUE_FIELDS,
     view: "evidence",
   })
-  const issues = unwrap(answer).issues
-  if (!Array.isArray(issues)) throw unreadable(SEARCH_TOOL, "issues_read")
-  const rows = issues.map((item) => {
+  const issues = listUnder(answer, ["issues"])
+  if (issues === undefined) throw unreadable(SEARCH_TOOL, "issues_read")
+  const rows: Record<string, string | undefined>[] = []
+  for (const item of issues) {
     const data = record(item)
     const fields = record(data.fields)
     const key = text(data.key)
-    return {
+    if (key !== undefined && !ISSUE_KEY.test(key)) continue
+    const row = {
       key,
       summary: text(fields.summary),
       status: named(fields.status),
@@ -147,11 +172,14 @@ export async function readIssues(
       assignee: person(fields.assignee),
       reporter: person(fields.reporter),
       updated: text(fields.updated),
-      url: issueUrl(cloudId, key),
+      url: issueUrl(url, key),
     }
-  })
-  const table = tableOf(ISSUE_COLUMNS, rows)
-  return { account: alias, data: { ...table, truncated: hasMore(answer) || table.truncated }, asOf: new Date(now).toISOString(), trust: "untrusted" }
+    // A row that carries a secret is dropped for good, as the activity source drops such an event.
+    if (carriesSecret(row)) continue
+    rows.push(row)
+  }
+  const table = tableOf(ISSUE_COLUMNS, rows, tableLimitFor(alias, asOf))
+  return { account: alias, data: { ...table, truncated: hasMore(answer) || table.truncated }, asOf, trust: "untrusted" }
 }
 
 /** One sprint row, for a board and a sprint as the two reads answered them. */
@@ -169,6 +197,9 @@ function sprintRow(board: Record<string, unknown>, sprint: unknown) {
   }
 }
 
+/** Whether a board holds sprints: a Kanban board names its type as such, and one read may say sprints are unsupported. */
+const KANBAN = "kanban"
+
 /**
  * The sprints of the boards the account can see, on its site, in every state: up to ten boards, each read once. The
  * pages that follow the first one are named by `truncated`, never followed, so the read stays bounded.
@@ -182,19 +213,36 @@ export async function readSprints(
 ): Promise<Snapshot> {
   sourceOf(input, SPRINTS_SOURCE)
   const cloudId = snapshotSite(alias, profileSite)
+  const asOf = new Date(now).toISOString()
   const boardAnswer = await read(BOARDS_TOOL, { cloudId, maxResults: BOARD_PAGE })
-  const allBoards = listOf(boardAnswer, ["values", "boards"])
+  const allBoards = listUnder(boardAnswer, ["values", "boards"])
+  if (allBoards === undefined) throw unreadable(BOARDS_TOOL, "sprints_read")
   const boards = allBoards.slice(0, BOARD_LIMIT)
   const rows: Record<string, string | undefined>[] = []
   let truncated = hasMore(boardAnswer) || allBoards.length > BOARD_LIMIT
   for (const item of boards) {
     const board = record(item)
     const boardId = idOf(board.id)
-    if (boardId === undefined || !/^\d+$/.test(boardId)) continue
-    const sprintAnswer = await read(SPRINTS_TOOL, { cloudId, boardId: Number(boardId), state: "all", maxResults: SPRINT_PAGE })
-    for (const sprint of listOf(sprintAnswer, ["values", "sprints"])) rows.push(sprintRow(board, sprint))
+    if (boardId === undefined || !/^[1-9]\d*$/.test(boardId)) continue
+    // A Kanban board holds no sprints: its read would fail the whole snapshot, so the board is skipped, not failed.
+    if (text(board.type)?.toLowerCase() === KANBAN) continue
+    let sprintAnswer: unknown
+    try {
+      sprintAnswer = await read(SPRINTS_TOOL, { cloudId, boardId: Number(boardId), state: "all", maxResults: SPRINT_PAGE })
+    } catch (error) {
+      // A board whose sprint read refuses sprints is skipped; a provider that is unreachable still fails the read.
+      if (error instanceof ProviderError && error.code === "UNAVAILABLE" && /sprint/i.test(error.message)) continue
+      throw error
+    }
+    const sprints = listUnder(sprintAnswer, ["values", "sprints"])
+    if (sprints === undefined) throw unreadable(SPRINTS_TOOL, "sprints_read")
+    for (const sprint of sprints) {
+      const row = sprintRow(board, sprint)
+      if (carriesSecret(row)) continue
+      rows.push(row)
+    }
     if (hasMore(sprintAnswer)) truncated = true
   }
-  const table = tableOf(SPRINT_COLUMNS, rows)
-  return { account: alias, data: { ...table, truncated: truncated || table.truncated }, asOf: new Date(now).toISOString(), trust: "untrusted" }
+  const table = tableOf(SPRINT_COLUMNS, rows, tableLimitFor(alias, asOf))
+  return { account: alias, data: { ...table, truncated: truncated || table.truncated }, asOf, trust: "untrusted" }
 }

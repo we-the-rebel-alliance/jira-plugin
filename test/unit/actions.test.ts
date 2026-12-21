@@ -142,6 +142,29 @@ describe("every commit", () => {
     })
   }
 
+  test("jira.issue-watch commits unpatch: a plan with unwatch true sends watchJiraIssue { action: \"unwatch\" }", async () => {
+    const fake = new FakeJira()
+    const { handlers } = handlerDeps(fake)
+    const preview = (await methodOf(handlers, "plan_issue_watch").run({ issue: "OPS-42", unwatch: true }, methodCall("work"))) as Preview
+    expect(preview.output.input).toEqual({ issue: "OPS-42", unwatch: true })
+    const bus = { name: "jira", emit: async () => ({ ok: true as const }) }
+    const answer = (await methodOf(handlers, "commit_issue_watch").run({ planId: "plan_test" }, { ...methodCall("work", { plan: preview }), bus })) as { tool: string }
+    expect(answer.tool).toBe("watchJiraIssue")
+    expect(fake.calls[0]?.input).toEqual({ issueIdOrKey: "OPS-42", action: "unwatch", cloudId: "cloud-work-1" })
+  })
+
+  test("jira.issue-watch without unwatch watches, and a non-boolean unwatch is refused", async () => {
+    const fake = new FakeJira()
+    const { handlers } = handlerDeps(fake)
+    const preview = (await methodOf(handlers, "plan_issue_watch").run({ issue: "OPS-42" }, methodCall("work"))) as Preview
+    expect(preview.output.input).toEqual({ issue: "OPS-42", unwatch: false })
+    const bus = { name: "jira", emit: async () => ({ ok: true as const }) }
+    await methodOf(handlers, "commit_issue_watch").run({ planId: "plan_test" }, { ...methodCall("work", { plan: preview }), bus })
+    expect(fake.calls[0]?.input).toEqual({ issueIdOrKey: "OPS-42", action: "watch", cloudId: "cloud-work-1" })
+    const error = await refusal(methodOf(handlers, "plan_issue_watch").run({ issue: "OPS-42", unwatch: "yes" }, methodCall("work")))
+    expect(error.refusal.message).toContain("unwatch must be true or false")
+  })
+
   test("a commit refuses a plan another action answered", async () => {
     const { handlers } = handlerDeps()
     const comment = (await methodOf(handlers, "plan_comment").run(INPUTS["jira.comment"] ?? {}, methodCall("work"))) as Preview
@@ -195,6 +218,10 @@ describe("the action input checks", () => {
     ["jira.worklog-add", { issue: "OPS-42", time_spent: "2h", started: "yesterday" }, "is not an ISO 8601 time"],
     ["jira.issue-link", { link_type: "Relates", inward: "OPS-42", outward: "OPS-42" }, "cannot link to itself"],
     ["jira.issue-link", { link_type: "?", inward: "OPS-42", outward: "OPS-43" }, "is not a Jira link type name"],
+    ["jira.comment", { issue: "OPS-42", body: "text", format: "xml" }, "is not markdown or html"],
+    ["jira.comment", { issue: "OPS-42", body: " \t " }, "body is blank"],
+    ["jira.issue-create", { project: "OPS", summary: "   ", type: "Task" }, "summary is blank"],
+    ["jira.issue-create", { project: "OPS", summary: "One", type: "Task", parent: "not a key" }, "parent"],
   ]
   for (const [id, input, message] of cases) {
     test(`${id} refuses ${message}`, async () => {
@@ -233,10 +260,30 @@ describe("the action input checks", () => {
     expect(ok.output.call.input.assignee).toEqual({ name: "Ana Silva" })
   })
 
+  test("a whitespace-only site is refused, and a malformed configured site is OPTIONS_INVALID", async () => {
+    const { handlers } = handlerDeps()
+    const blank = await refusal(methodOf(handlers, "plan_comment").run({ issue: "OPS-42", body: "text", site: "   " }, methodCall("work")))
+    expect(blank.refusal.code).toBe("INPUT_INVALID")
+    expect(blank.refusal.message).toContain("site is blank")
+    const bad = handlerDeps(new FakeJira(), { access: "all", accounts: { work: { site: "not a cloud id!" }, personal: {} } })
+    const configured = await refusal(methodOf(bad.handlers, "plan_comment").run({ issue: "OPS-42", body: "text" }, methodCall("work")))
+    expect(configured.refusal.code).toBe("OPTIONS_INVALID")
+  })
+
+  test("a plan with a malformed site is refused rather than falling back to the only site", async () => {
+    const { handlers } = handlerDeps()
+    const preview = (await methodOf(handlers, "plan_comment").run({ issue: "OPS-42", body: "text" }, methodCall("work"))) as Preview
+    const tampered = { ...preview, output: { ...preview.output, site: "not a cloud id!" } }
+    const bus = { name: "jira", emit: async () => ({ ok: true as const }) }
+    const error = await refusal(methodOf(handlers, "commit_comment").run({ planId: "plan_test" }, { ...methodCall("work", { plan: tampered }), bus }))
+    expect(error.refusal.code).toBe("PLAN_INVALID")
+    expect(error.refusal.message).toContain("is not a Jira cloud id")
+  })
+
   test("the labels of a create are a list of texts", async () => {
     const { handlers } = handlerDeps()
     const error = await refusal(methodOf(handlers, "plan_issue_create").run({ project: "OPS", summary: "One", type: "Task", labels: [1] }, methodCall("work")))
-    expect(error.refusal.message).toContain("labels must be a list of texts")
+    expect(error.refusal.message).toContain("is not a text")
     const ok = (await methodOf(handlers, "plan_issue_create").run({ project: "OPS", summary: "One", type: "Task", labels: ["bug"] }, methodCall("work"))) as Preview
     expect(ok.output.call.input.labels).toEqual(["bug"])
   })

@@ -7,14 +7,15 @@ import { type HandlerDeps, readerFor } from "./deps.ts"
 const PROBE_INPUT = {
   type: "object",
   properties: {
-    source: { type: "string", description: 'The source to probe: "jira", the only one' },
+    source: { type: "string", enum: ["jira", "issues", "sprints"], description: 'The source to probe: "jira", "issues" or "sprints"; every source reads the same sign-in' },
   },
   additionalProperties: false,
 } as const
 
 const DESCRIPTION =
-  "For a consumer binding Jira's activity source, not for answering questions: who is signed in on the account, from one " +
-  "atlassianUserInfo read, and nothing else. Pass account (the alias) when the plugin serves several."
+  "For a consumer binding one of Jira's sources, not for answering questions: who is signed in on the account, from one " +
+  "atlassianUserInfo read, and nothing else. Pass source as \"jira\", \"issues\" or \"sprints\", and account (the alias) when " +
+  "the plugin serves several; every source reads the same sign-in."
 
 /** `probe`: the signed-in owner of an alias, read through that alias's MCP server. */
 export function probeHandler(deps: HandlerDeps) {

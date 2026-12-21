@@ -246,7 +246,7 @@
                 "assignee": "acc-work-kai",
                 "reporter": "acc-work-ana",
                 "updated": "2026-11-25T10:30:00.000+0000",
-                "url": "https://cloud-work-1.atlassian.net/browse/OPS-43"
+                "url": "https://acme-work.atlassian.net/browse/OPS-43"
               },
               {
                 "key": "OPS-42",
@@ -257,7 +257,7 @@
                 "assignee": "acc-work-ana",
                 "reporter": "acc-work-kai",
                 "updated": "2026-11-25T09:00:00.000+0000",
-                "url": "https://cloud-work-1.atlassian.net/browse/OPS-42"
+                "url": "https://acme-work.atlassian.net/browse/OPS-42"
               }
             ],
             "truncated": false
@@ -732,7 +732,7 @@
             },
             "input": {
               "issue": "OPS-42",
-              "action": "watch"
+              "unwatch": false
             },
             "reaches": "the person's own notification state, and nobody else",
             "trust": "untrusted"

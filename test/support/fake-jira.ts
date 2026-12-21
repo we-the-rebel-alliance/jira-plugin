@@ -21,6 +21,8 @@ interface FakeIssue {
   readonly priority: string
   readonly assignee: FakePerson
   readonly reporter: FakePerson
+  /** The issue's own REST address, when the fake's site names one. */
+  readonly self?: string
 }
 
 export interface FakeSite {
@@ -41,6 +43,8 @@ interface FakeSprint {
 interface FakeBoard {
   readonly id: number
   readonly name: string
+  /** `scrum` or `kanban`; a Kanban board holds no sprints. */
+  readonly type?: string
   readonly sprints: readonly FakeSprint[]
 }
 
@@ -174,6 +178,7 @@ function issueJson(issue: FakeIssue) {
   return {
     id: issue.id,
     key: issue.key,
+    ...(issue.self === undefined ? {} : { self: issue.self }),
     fields: {
       summary: issue.summary,
       updated: issue.updated,
@@ -212,7 +217,9 @@ export class FakeJira {
       }
     }
     if (tool === "searchJiraIssuesUsingJql") return this.search(account, input)
-    if (tool === "listJiraBoards") return { data: { values: (account.boards ?? []).map((board) => ({ id: board.id, name: board.name })), isLast: true } }
+    if (tool === "listJiraBoards") {
+      return { data: { values: (account.boards ?? []).map((board) => ({ id: board.id, name: board.name, ...(board.type === undefined ? {} : { type: board.type }) })), isLast: true } }
+    }
     if (tool === "listJiraBoardSprints") {
       const board = (account.boards ?? []).find((entry) => entry.id === Number(input.boardId))
       if (board === undefined) throw new Error(`the fake has no board ${String(input.boardId)}`)

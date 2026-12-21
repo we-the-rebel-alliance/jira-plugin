@@ -140,26 +140,26 @@ The tables below are generated from the manifest in `package.json`.
 | `accounts_list` | read | none | `atlassianUserInfo` |
 | `probe` | read | optional | `atlassianUserInfo` |
 | `events_list` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` |
-| `issues_read` | read | optional | `searchJiraIssuesUsingJql` |
+| `issues_read` | read | optional | `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` |
 | `sprints_read` | read | optional | `listJiraBoards`, `listJiraBoardSprints` |
 | `plan_revoke` | read | optional | none |
 | `revoke` | write | optional | none |
 | `plan_comment` | read | optional | `addOrEditJiraIssueComment` |
-| `commit_comment` | send | optional | `addOrEditJiraIssueComment` |
+| `commit_comment` | send | optional | `getAccessibleAtlassianResources`, `addOrEditJiraIssueComment` |
 | `plan_issue_create` | read | optional | `createJiraIssue` |
-| `commit_issue_create` | write | optional | `createJiraIssue` |
+| `commit_issue_create` | write | optional | `getAccessibleAtlassianResources`, `createJiraIssue` |
 | `plan_issue_update` | read | optional | `editJiraIssue` |
-| `commit_issue_update` | write | optional | `editJiraIssue` |
+| `commit_issue_update` | write | optional | `getAccessibleAtlassianResources`, `editJiraIssue` |
 | `plan_issue_transition` | read | optional | `transitionJiraIssue` |
-| `commit_issue_transition` | write | optional | `transitionJiraIssue` |
+| `commit_issue_transition` | write | optional | `getAccessibleAtlassianResources`, `transitionJiraIssue` |
 | `plan_worklog_add` | read | optional | `addOrEditJiraIssueWorklog` |
-| `commit_worklog_add` | write | optional | `addOrEditJiraIssueWorklog` |
+| `commit_worklog_add` | write | optional | `getAccessibleAtlassianResources`, `addOrEditJiraIssueWorklog` |
 | `plan_issue_link` | read | optional | `createJiraIssueLink` |
-| `commit_issue_link` | write | optional | `createJiraIssueLink` |
+| `commit_issue_link` | write | optional | `getAccessibleAtlassianResources`, `createJiraIssueLink` |
 | `plan_issue_watch` | read | optional | `watchJiraIssue` |
-| `commit_issue_watch` | write | optional | `watchJiraIssue` |
+| `commit_issue_watch` | write | optional | `getAccessibleAtlassianResources`, `watchJiraIssue` |
 | `plan_issue_delete` | read | optional | `deleteJiraIssue` |
-| `commit_issue_delete` | delete | optional | `deleteJiraIssue` |
+| `commit_issue_delete` | delete | optional | `getAccessibleAtlassianResources`, `deleteJiraIssue` |
 | `mcp:atlassianUserInfo` | read | none | `atlassianUserInfo` |
 | `mcp:getAccessibleAtlassianResources` | read | none | `getAccessibleAtlassianResources` |
 | `mcp:getContentFormatGuide` | read | none | `getContentFormatGuide` |

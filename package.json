@@ -162,6 +162,7 @@
         "class": "read",
         "accounts": "optional",
         "operations": [
+          "getAccessibleAtlassianResources",
           "searchJiraIssuesUsingJql"
         ]
       },
@@ -196,6 +197,7 @@
         "class": "send",
         "accounts": "optional",
         "operations": [
+          "getAccessibleAtlassianResources",
           "addOrEditJiraIssueComment"
         ],
         "commits": "plan_comment"
@@ -212,6 +214,7 @@
         "class": "write",
         "accounts": "optional",
         "operations": [
+          "getAccessibleAtlassianResources",
           "createJiraIssue"
         ],
         "commits": "plan_issue_create"
@@ -228,6 +231,7 @@
         "class": "write",
         "accounts": "optional",
         "operations": [
+          "getAccessibleAtlassianResources",
           "editJiraIssue"
         ],
         "commits": "plan_issue_update"
@@ -244,6 +248,7 @@
         "class": "write",
         "accounts": "optional",
         "operations": [
+          "getAccessibleAtlassianResources",
           "transitionJiraIssue"
         ],
         "commits": "plan_issue_transition"
@@ -260,6 +265,7 @@
         "class": "write",
         "accounts": "optional",
         "operations": [
+          "getAccessibleAtlassianResources",
           "addOrEditJiraIssueWorklog"
         ],
         "commits": "plan_worklog_add"
@@ -276,6 +282,7 @@
         "class": "write",
         "accounts": "optional",
         "operations": [
+          "getAccessibleAtlassianResources",
           "createJiraIssueLink"
         ],
         "commits": "plan_issue_link"
@@ -292,6 +299,7 @@
         "class": "write",
         "accounts": "optional",
         "operations": [
+          "getAccessibleAtlassianResources",
           "watchJiraIssue"
         ],
         "commits": "plan_issue_watch"
@@ -308,6 +316,7 @@
         "class": "delete",
         "accounts": "optional",
         "operations": [
+          "getAccessibleAtlassianResources",
           "deleteJiraIssue"
         ],
         "commits": "plan_issue_delete"
@@ -741,6 +750,7 @@
           "source": "issues"
         },
         "operations": [
+          "getAccessibleAtlassianResources",
           "searchJiraIssuesUsingJql"
         ],
         "signals": [
@@ -820,7 +830,7 @@
               "title": "Site",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The Jira cloud id to write to. Omit it to use the account's own site, which the plugin's accounts option sets."
+              "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
             }
           },
           "required": [
@@ -849,7 +859,7 @@
                 "site": {
                   "type": "string",
                   "title": "Site",
-                  "description": "The Jira cloud id the commit writes to."
+                  "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
                 },
                 "call": {
                   "type": "object",
@@ -894,7 +904,6 @@
               "required": [
                 "account",
                 "action",
-                "site",
                 "call",
                 "input",
                 "reaches",
@@ -1003,7 +1012,7 @@
               "title": "Site",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The Jira cloud id to write to. Omit it to use the account's own site, which the plugin's accounts option sets."
+              "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
             }
           },
           "required": [
@@ -1033,7 +1042,7 @@
                 "site": {
                   "type": "string",
                   "title": "Site",
-                  "description": "The Jira cloud id the commit writes to."
+                  "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
                 },
                 "call": {
                   "type": "object",
@@ -1078,7 +1087,6 @@
               "required": [
                 "account",
                 "action",
-                "site",
                 "call",
                 "input",
                 "reaches",
@@ -1213,7 +1221,7 @@
               "title": "Site",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The Jira cloud id to write to. Omit it to use the account's own site, which the plugin's accounts option sets."
+              "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
             }
           },
           "required": [
@@ -1241,7 +1249,7 @@
                 "site": {
                   "type": "string",
                   "title": "Site",
-                  "description": "The Jira cloud id the commit writes to."
+                  "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
                 },
                 "call": {
                   "type": "object",
@@ -1286,7 +1294,6 @@
               "required": [
                 "account",
                 "action",
-                "site",
                 "call",
                 "input",
                 "reaches",
@@ -1373,7 +1380,7 @@
               "title": "Site",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The Jira cloud id to write to. Omit it to use the account's own site, which the plugin's accounts option sets."
+              "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
             }
           },
           "required": [
@@ -1401,7 +1408,7 @@
                 "site": {
                   "type": "string",
                   "title": "Site",
-                  "description": "The Jira cloud id the commit writes to."
+                  "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
                 },
                 "call": {
                   "type": "object",
@@ -1446,7 +1453,6 @@
               "required": [
                 "account",
                 "action",
-                "site",
                 "call",
                 "input",
                 "reaches",
@@ -1532,7 +1538,7 @@
               "title": "Site",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The Jira cloud id to write to. Omit it to use the account's own site, which the plugin's accounts option sets."
+              "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
             }
           },
           "required": [
@@ -1561,7 +1567,7 @@
                 "site": {
                   "type": "string",
                   "title": "Site",
-                  "description": "The Jira cloud id the commit writes to."
+                  "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
                 },
                 "call": {
                   "type": "object",
@@ -1606,7 +1612,6 @@
               "required": [
                 "account",
                 "action",
-                "site",
                 "call",
                 "input",
                 "reaches",
@@ -1687,7 +1692,7 @@
               "title": "Site",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The Jira cloud id to write to. Omit it to use the account's own site, which the plugin's accounts option sets."
+              "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
             }
           },
           "required": [
@@ -1717,7 +1722,7 @@
                 "site": {
                   "type": "string",
                   "title": "Site",
-                  "description": "The Jira cloud id the commit writes to."
+                  "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
                 },
                 "call": {
                   "type": "object",
@@ -1762,7 +1767,6 @@
               "required": [
                 "account",
                 "action",
-                "site",
                 "call",
                 "input",
                 "reaches",
@@ -1835,7 +1839,7 @@
               "title": "Site",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The Jira cloud id to write to. Omit it to use the account's own site, which the plugin's accounts option sets."
+              "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
             }
           },
           "required": [
@@ -1863,7 +1867,7 @@
                 "site": {
                   "type": "string",
                   "title": "Site",
-                  "description": "The Jira cloud id the commit writes to."
+                  "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
                 },
                 "call": {
                   "type": "object",
@@ -1908,7 +1912,6 @@
               "required": [
                 "account",
                 "action",
-                "site",
                 "call",
                 "input",
                 "reaches",
@@ -1975,7 +1978,7 @@
               "title": "Site",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The Jira cloud id to write to. Omit it to use the account's own site, which the plugin's accounts option sets."
+              "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
             }
           },
           "required": [
@@ -2003,7 +2006,7 @@
                 "site": {
                   "type": "string",
                   "title": "Site",
-                  "description": "The Jira cloud id the commit writes to."
+                  "description": "The Jira cloud id to write to. Omit it to use the account's own site, or the only Jira site its sign-in reaches."
                 },
                 "call": {
                   "type": "object",
@@ -2048,7 +2051,6 @@
               "required": [
                 "account",
                 "action",
-                "site",
                 "call",
                 "input",
                 "reaches",
