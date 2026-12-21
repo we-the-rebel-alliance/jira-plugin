@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.9 (2026-12-21)
+
+- Add the `jira.issues` and `jira.sprints` snapshot sources: the work items assigned to the signed-in person, and
+  every visible board's sprints, each as the contract's `table` output in a snapshot envelope that stops at the byte
+  ceiling with `truncated: true`.
+- Add eight typed Jira actions over the existing Atlassian MCP provider: comment, issue create, issue update, issue
+  transition, worklog add, issue link, issue watch and issue delete. A preview writes nothing and calls the provider
+  not at all; a commit rebuilds the call from the plan's checked input and emits `changed` for each source it
+  declares.
+- Give `jira.activity` the `bus` signal, so an app re-reads it after a commit.
+- Make `probe` echo any of the plugin's own source names and refuse another.
+
 ## 0.0.8 (2026-12-20)
 
 - Export `presentation.v1.json` and the SVG and PNG icons for neutral and branded hosts.
