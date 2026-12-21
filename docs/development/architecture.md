@@ -5,8 +5,12 @@
 | Layer | Does |
 |---|---|
 | `src/index.ts` | the one `Plugin.define` and `setup`: host gate, accounts, provider, handlers and skills, then one `register` call |
-| `src/handlers/` | one handler per declared method: `status`, `probe`, `events_list` |
-| `src/provider/` | the provider client (`atlassian.ts`) and Jira's activity walk (`activity.ts`) |
+| `src/handlers/` | one handler per declared method: `status`, `probe`, `events_list`, `issues_read`, `sprints_read`, and the revoke pair |
+| `src/actions.ts` | the eight typed actions: their checked input, the preview and the commit |
+| `src/provider/` | the provider client (`atlassian.ts`), Jira's activity walk (`activity.ts`), the two snapshots (`snapshots.ts`) and the site rule (`sites.ts`) |
+| `src/table.ts` | the contract's `table` output, built within its own byte ceiling |
+| `src/values.ts` | the small readers every provider module shares |
+| `src/sources.ts` | the three source names a read may take |
 | `src/accounts.ts` | the mcp servers, the `site` profile and status signals |
 | `src/status.ts`, `src/command.ts` | the status answer assembly and the `/jira` text |
 | `src/watch.ts` | the `mcp.status.changed` watcher that emits `account` |
@@ -37,6 +41,22 @@ activity walk and the account wiring all use.
 `src/provider/activity.ts` is Jira's domain logic: the JQL window, the per-site page walk, the settlement delay, the
 merged oldest-first page, and the cursor that holds each site's last position. It reads through the provider and never
 names the endpoint.
+
+`src/provider/snapshots.ts` holds the two table reads. Each takes the alias's own site, runs one bounded Jira read,
+builds the contract's `table` through `src/table.ts`, and answers the snapshot envelope. `src/provider/sites.ts` holds
+the site list, the profile's site rule and the snapshot's one-site rule.
+
+## The typed actions
+
+`src/actions.ts` declares eight typed actions in one table. Each row holds the action's id, the vendor tool, the
+caller's input schema and a builder that checks the input and answers the one call the commit sends.
+
+- A preview handler (`plan_<action>`) runs the builder, names the site and the call, and answers the plan the register
+  stores. It never calls the provider.
+- A commit handler (`commit_<action>`) takes only the `planId`, rebuilds the call from the plan's checked input, and
+  sends it through the provider. It then emits `changed` for each source the action declares in `appliesTo`.
+- `createHandlers` builds one plan and one commit handler per declared action, so a manifest row and its handler cannot
+  drift apart.
 
 ## What is cached
 

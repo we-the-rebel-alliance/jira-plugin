@@ -32,13 +32,16 @@ carries the same table, generated from this plugin's manifest.
 
 ## What the plugin itself answers
 
-This plugin declares no actions and no plan or commit methods, so `PLAN_INVALID`, `PLAN_USED` and `GRANT_INVALID` never
-gate a change of its own: every write is Atlassian's own tool.
+The plugin's own methods and its typed actions answer the codes below; a write through a pass-through `mcp:` tool is
+Atlassian's own call and answers it with its own words.
 
 - **The account:** `NEEDS_SIGN_IN`, `ACCOUNT_REQUIRED`, `ACCOUNT_UNKNOWN` and `OPTIONS_INVALID` come from resolving the
   alias, its profile and its server entry.
 - **The read:** `CURSOR_INVALID`, `INPUT_INVALID`, `SOURCE_UNKNOWN`, `RATE_LIMITED` and `UNAVAILABLE` come from
-  `events_list` and `probe`.
+  `events_list`, `probe` and the two table snapshots.
+- **The action:** `PLAN_INVALID` comes from a commit whose stored plan is not its preview's, `ACCOUNT_MISMATCH` from a
+  plan made for another account, `GRANT_INVALID` from an action grant that did not verify, and `PERMISSION_DENIED` from
+  an access level or an agent's rules that deny the commit.
 - **The gate:** `PERMISSION_DENIED` comes from the person's access level and the agent's rules.
 - **The host:** `HOST_UNTESTED` comes from the gate at setup, and `SCHEMA_VIOLATION` from a skill file that does not
   match its schema.

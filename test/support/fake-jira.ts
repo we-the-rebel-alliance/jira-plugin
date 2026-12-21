@@ -1,5 +1,5 @@
 // A faithful fake of the Atlassian MCP boundary the provider calls: one tool executor per alias and vendor tool, the
-// three tools the plugin's own methods use, JQL's minute window, and pagination. People, sites and issues are invented.
+// tools the plugin's own methods use, JQL's minute window, and pagination. People, sites and issues are invented.
 import type { ExecutorContext, Provider } from "../../src/provider/atlassian.ts"
 
 export const NOW = Date.parse("2026-11-25T12:00:00.000Z")
@@ -21,6 +21,8 @@ interface FakeIssue {
   readonly priority: string
   readonly assignee: FakePerson
   readonly reporter: FakePerson
+  /** The issue's own REST address, when the fake's site names one. */
+  readonly self?: string
 }
 
 export interface FakeSite {
@@ -29,9 +31,28 @@ export interface FakeSite {
   readonly issues: readonly FakeIssue[]
 }
 
+interface FakeSprint {
+  readonly id: string
+  readonly name: string
+  readonly state: string
+  readonly startDate: string
+  readonly endDate: string
+  readonly completeDate: string
+}
+
+interface FakeBoard {
+  readonly id: number
+  readonly name: string
+  /** `scrum` or `kanban`; a Kanban board holds no sprints. */
+  readonly type?: string
+  readonly sprints: readonly FakeSprint[]
+}
+
 interface FakeAccount {
   readonly person: FakePerson
   readonly sites: readonly FakeSite[]
+  /** The boards the account sees on its first site, for the sprints snapshot. */
+  readonly boards?: readonly FakeBoard[]
 }
 
 const ana = { accountId: "acc-work-ana", displayName: "Ana Silva" }
@@ -93,6 +114,16 @@ const FIXTURE_ACCOUNTS: Readonly<Record<string, FakeAccount>> = {
         ],
       },
     ],
+    boards: [
+      {
+        id: 7,
+        name: "Ops board",
+        sprints: [
+          { id: "101", name: "Sprint 42", state: "active", startDate: "2026-11-18T00:00:00.000Z", endDate: "2026-12-02T00:00:00.000Z", completeDate: "" },
+          { id: "100", name: "Sprint 41", state: "closed", startDate: "2026-11-04T00:00:00.000Z", endDate: "2026-11-18T00:00:00.000Z", completeDate: "2026-11-17T00:00:00.000Z" },
+        ],
+      },
+    ],
   },
   personal: {
     person: anaHome,
@@ -125,11 +156,29 @@ const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 /** The vendor's server name for an alias, as contract §3 derives it. */
 const serverFor = (alias: string) => (alias === "default" ? "jira" : `jira-${alias}`)
 
+/** Every vendor tool the plugin calls, in the order its own methods and actions use them. */
+const TOOLS = [
+  "atlassianUserInfo",
+  "getAccessibleAtlassianResources",
+  "searchJiraIssuesUsingJql",
+  "listJiraBoards",
+  "listJiraBoardSprints",
+  "addOrEditJiraIssueComment",
+  "createJiraIssue",
+  "editJiraIssue",
+  "transitionJiraIssue",
+  "addOrEditJiraIssueWorklog",
+  "createJiraIssueLink",
+  "watchJiraIssue",
+  "deleteJiraIssue",
+] as const
+
 /** One issue as Atlassian's search answers it. */
 function issueJson(issue: FakeIssue) {
   return {
     id: issue.id,
     key: issue.key,
+    ...(issue.self === undefined ? {} : { self: issue.self }),
     fields: {
       summary: issue.summary,
       updated: issue.updated,
@@ -168,6 +217,28 @@ export class FakeJira {
       }
     }
     if (tool === "searchJiraIssuesUsingJql") return this.search(account, input)
+    if (tool === "listJiraBoards") {
+      return { data: { values: (account.boards ?? []).map((board) => ({ id: board.id, name: board.name, ...(board.type === undefined ? {} : { type: board.type }) })), isLast: true } }
+    }
+    if (tool === "listJiraBoardSprints") {
+      const board = (account.boards ?? []).find((entry) => entry.id === Number(input.boardId))
+      if (board === undefined) throw new Error(`the fake has no board ${String(input.boardId)}`)
+      return { data: { values: board.sprints.map((sprint) => ({ ...sprint, completeDate: sprint.completeDate === "" ? undefined : sprint.completeDate })), isLast: true } }
+    }
+    return this.write(tool, input)
+  }
+
+  /** The seven write tools the actions run: each answers the shape Atlassian's own tool answers, and records nothing. */
+  private write(tool: string, input: Readonly<Record<string, unknown>>): unknown {
+    const issue = String(input.issueIdOrKey ?? input.inwardIssue ?? "")
+    if (tool === "addOrEditJiraIssueComment") return { data: { id: "9001", body: input.commentBody } }
+    if (tool === "createJiraIssue") return { data: { id: "1100", key: `${String(input.projectKey)}-45`, self: "https://acme-work.atlassian.net/rest/api/3/issue/1100" } }
+    if (tool === "editJiraIssue") return { data: { key: issue, updated: "2026-11-25T12:00:00.000+0000" } }
+    if (tool === "transitionJiraIssue") return { data: { key: issue, status: "In Progress" } }
+    if (tool === "addOrEditJiraIssueWorklog") return { data: { id: "8001", timeSpent: input.timeSpent } }
+    if (tool === "createJiraIssueLink") return { data: { linkType: input.linkType, inward: input.inwardIssue, outward: input.outwardIssue } }
+    if (tool === "watchJiraIssue") return { data: { key: issue, watching: input.action !== "unwatch" } }
+    if (tool === "deleteJiraIssue") return { data: { key: issue, deleted: true } }
     throw new Error(`the fake has no tool ${tool}`)
   }
 
@@ -177,11 +248,12 @@ export class FakeJira {
     if (site === undefined) throw new Error(`the fake has no site ${cloudId} for this account`)
     const jql = String(input.jql ?? "")
     const window = /updated >= "-(\d+)m"/.exec(jql)
-    if (window === null) throw new Error(`the fake cannot read the JQL ${jql}`)
-    const cutoff = NOW - Number(window[1]) * 60_000
+    if (window === null && /assignee = currentUser\(\)/i.test(jql) === false) {
+      throw new Error(`the fake cannot read the JQL ${jql}`)
+    }
     const matched = site.issues
-      .filter((issue) => epoch(issue.updated) >= cutoff)
-      .sort((left, right) => epoch(left.updated) - epoch(right.updated) || left.key.localeCompare(right.key))
+      .filter((issue) => (window === null ? true : epoch(issue.updated) >= NOW - Number(window[1]) * 60_000))
+      .sort((left, right) => (window === null ? epoch(right.updated) - epoch(left.updated) : epoch(left.updated) - epoch(right.updated)) || left.key.localeCompare(right.key))
     const max = typeof input.maxResults === "number" ? input.maxResults : 100
     const start = typeof input.nextPageToken === "string" ? Number(input.nextPageToken) : 0
     const page = matched.slice(start, start + max)
@@ -196,7 +268,7 @@ export class FakeJira {
 
   /** The three tools as OpenCode executors, one server per alias. */
   executors(): { id: string; execute: (input: unknown, context: ExecutorContext) => Promise<unknown> }[] {
-    const tools = ["atlassianUserInfo", "getAccessibleAtlassianResources", "searchJiraIssuesUsingJql"] as const
+    const tools = TOOLS
     return Object.keys(this.accounts).flatMap((alias) =>
       tools.map((tool) => ({
         id: `${serverFor(alias)}_${tool}`,

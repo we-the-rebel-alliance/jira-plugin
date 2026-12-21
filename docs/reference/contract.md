@@ -10,8 +10,9 @@ their other work. The agent reaches Jira through Atlassian's own Jira MCP tools,
 plugin's `all`, `ask-changes` or `read-only` access level.
 
 The plugin serves several Jira accounts at once. Each alias has its own MCP server (`jira` or `jira-<alias>`) and its
-own sign-in, and an alias's access rule never reaches another alias. It adds three methods: `events_list` for the work
-items that changed for the signed-in person, `probe` for the signed-in owner, and `status` for the state of each alias.
+own sign-in, and an alias's access rule never reaches another alias. It adds its own methods: `events_list` for the work
+items that changed for the signed-in person, `issues_read` and `sprints_read` for two table snapshots, a preview and a
+commit for each of eight typed actions, `probe` for the signed-in owner, and `status` for the state of each alias.
 
 ## Not for
 

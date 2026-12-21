@@ -1,0 +1,193 @@
+// The two table snapshots: the contract's `table` output in a snapshot envelope, built within its own byte ceiling, and
+// read through the alias's own site. A large answer is a shorter table with `truncated: true`, never a refused read.
+import { RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
+import { describe, expect, test } from "vitest"
+import { tableLimitFor, tableOf } from "../../src/table.ts"
+import { FakeJira, NOW, type FakeSite } from "../support/fake-jira.ts"
+import { handlerDeps, methodCall, TEST_OPTIONS } from "../support/deps.ts"
+
+interface Snapshot {
+  readonly account: string
+  readonly data: { readonly columns: readonly { key: string; label: string }[]; readonly rows: readonly Record<string, unknown>[]; readonly truncated: boolean }
+  readonly asOf: string
+  readonly trust: string
+}
+
+const refusal = async (promise: Promise<unknown>) => {
+  const error = await promise.catch((cause: unknown) => cause)
+  expect(error).toBeInstanceOf(RegisterError)
+  return error as RegisterError
+}
+
+describe("the issues snapshot", () => {
+  test("answers the contract's table for the person's work items, newest update first", async () => {
+    const { handlers, fake } = handlerDeps()
+    const answer = (await handlers.issues_read.run({ source: "issues" }, methodCall("work"))) as Snapshot
+    expect(answer.account).toBe("work")
+    expect(answer.asOf).toBe(new Date(NOW).toISOString())
+    expect(answer.trust).toBe("untrusted")
+    expect(answer.data.columns.map((column) => column.key)).toEqual(["key", "summary", "status", "type", "priority", "assignee", "reporter", "updated", "url"])
+    expect(answer.data.rows.map((row) => row["key"])).toEqual(["OPS-43", "OPS-42"])
+    expect(answer.data.rows[0]).toMatchObject({
+      key: "OPS-43",
+      summary: "Rehearsal passed",
+      status: "Done",
+      type: "Story",
+      priority: "Medium",
+      assignee: "acc-work-kai",
+      reporter: "acc-work-ana",
+      url: "https://acme-work.atlassian.net/browse/OPS-43",
+    })
+    expect(answer.data.truncated).toBe(false)
+    // One search on the profile's site, and nothing else.
+    expect(fake.calls.filter((entry) => entry.tool === "searchJiraIssuesUsingJql").map((entry) => entry.input.cloudId)).toEqual(["cloud-work-1"])
+  })
+
+  test("an account with no site is refused with the option that names one", async () => {
+    const { handlers } = handlerDeps(new FakeJira(), { access: "all", accounts: { work: {}, personal: {} } })
+    const error = await refusal(handlers.issues_read.run({ source: "issues" }, methodCall("work")))
+    expect(error.refusal.code).toBe("OPTIONS_INVALID")
+    expect(error.refusal.next).toContain("options.accounts.work.site")
+  })
+
+  test("another source's name is SOURCE_UNKNOWN", async () => {
+    const { handlers } = handlerDeps()
+    const error = await refusal(handlers.issues_read.run({ source: "sprints" }, methodCall("work")))
+    expect(error.refusal.code).toBe("SOURCE_UNKNOWN")
+  })
+})
+
+describe("the sprints snapshot", () => {
+  test("answers every board's sprints, and records the two reads its source declares", async () => {
+    const { handlers, fake } = handlerDeps()
+    const answer = (await handlers.sprints_read.run({ source: "sprints" }, methodCall("work"))) as Snapshot
+    expect(answer.data.columns.map((column) => column.key)).toEqual(["board", "board_id", "sprint", "sprint_id", "state", "start", "end", "completed"])
+    expect(answer.data.rows).toEqual([
+      { board: "Ops board", board_id: "7", sprint: "Sprint 42", sprint_id: "101", state: "active", start: "2026-11-18T00:00:00.000Z", end: "2026-12-02T00:00:00.000Z", completed: null },
+      { board: "Ops board", board_id: "7", sprint: "Sprint 41", sprint_id: "100", state: "closed", start: "2026-11-04T00:00:00.000Z", end: "2026-11-18T00:00:00.000Z", completed: "2026-11-17T00:00:00.000Z" },
+    ])
+    expect(fake.calls.filter((entry) => entry.tool.startsWith("listJira")).map((entry) => entry.tool)).toEqual(["listJiraBoards", "listJiraBoardSprints"])
+    expect(fake.calls.find((entry) => entry.tool === "listJiraBoardSprints")?.input.boardId).toBe(7)
+  })
+})
+
+describe("the issues snapshot's link and screening", () => {
+  test("uses the site's real address for the link, and drops a row that carries a secret", async () => {
+    const fake = new FakeJira()
+    const ana = { accountId: "acc-work-ana", displayName: "Ana Silva" }
+    const kai = { accountId: "acc-work-kai", displayName: "Kai Mensah" }
+    const base = { updated: "2026-11-25T10:00:00.000+0000", status: "To Do", category: "To Do", type: "Task", priority: "Low", assignee: ana, reporter: kai }
+    const site: FakeSite = {
+      cloudId: "cloud-work-1",
+      url: "https://real-work.atlassian.net",
+      issues: [
+        { ...base, id: "1", key: "OPS-1", summary: "Clean" },
+        { ...base, id: "2", key: "OPS-2", summary: "A leak: password: hunter2hunter2" },
+      ],
+    }
+    fake.set("work", { person: ana, sites: [site] })
+    const { handlers } = handlerDeps(fake)
+    const answer = (await handlers.issues_read.run({ source: "issues" }, methodCall("work"))) as Snapshot
+    expect(answer.data.rows.map((row) => row["key"])).toEqual(["OPS-1"])
+    expect(answer.data.rows[0]?.["url"]).toBe("https://real-work.atlassian.net/browse/OPS-1")
+  })
+})
+
+describe("the sprints snapshot's board handling", () => {
+  const ana = { accountId: "acc-work-ana", displayName: "Ana Silva" }
+
+  test("skips a Kanban board and keeps the Scrum boards' sprints", async () => {
+    // The fixture's work account sees one Scrum board with two sprints; a Kanban board is added beside it.
+    const fake = new FakeJira()
+    const account = (fake as unknown as { accounts: Record<string, { person: typeof ana; sites: FakeSite[]; boards?: unknown[] }> }).accounts["work"]
+    if (account === undefined) throw new Error("the fake has no work account")
+    account.boards = [
+      ...(account.boards ?? []),
+      { id: 9, name: "Ops Kanban", type: "kanban", sprints: [] },
+    ]
+    const { handlers } = handlerDeps(fake)
+    const answer = (await handlers.sprints_read.run({ source: "sprints" }, methodCall("work"))) as Snapshot
+    expect(answer.data.rows.map((row) => row["board"])).toEqual(["Ops board", "Ops board"])
+  })
+
+  test("a malformed boards answer is UNAVAILABLE, rather than an empty table", async () => {
+    const { deps } = handlerDeps()
+    const base = deps.provider
+    const handlersWith = (await import("../../src/handlers/index.ts")).createHandlers({
+      ...deps,
+      provider: { ...base, call: async (alias, tool, input, context) => (tool === "listJiraBoards" ? { data: { nope: true } } : base.call(alias, tool, input, context)) },
+    })
+    const error = await handlersWith.sprints_read.run({ source: "sprints" }, methodCall("work")).catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(RegisterError)
+    expect((error as RegisterError).refusal.code).toBe("UNAVAILABLE")
+  })
+
+  test("upstream 503 failure from listJiraBoardSprints is NOT swallowed as an empty table", async () => {
+    const { deps } = handlerDeps()
+    const base = deps.provider
+    const { ProviderError } = await import("../../src/provider/atlassian.ts")
+    const handlersWith = (await import("../../src/handlers/index.ts")).createHandlers({
+      ...deps,
+      provider: {
+        ...base,
+        call: async (alias, tool, input, context) => {
+          if (tool === "listJiraBoardSprints") {
+            throw new ProviderError("UNAVAILABLE", "Atlassian's listJiraBoardSprints failed: 503 Service Unavailable", "Try again.")
+          }
+          return base.call(alias, tool, input, context)
+        },
+      },
+    })
+    const error = await handlersWith.sprints_read.run({ source: "sprints" }, methodCall("work")).catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(RegisterError)
+    expect((error as RegisterError).refusal.code).toBe("UNAVAILABLE")
+  })
+})
+
+describe("the table builder", () => {
+  test("stops at the byte ceiling and says a row was left out", () => {
+    const columns = [{ key: "text", label: "Text" }]
+    const rows = Array.from({ length: 100 }, (_, index) => ({ text: `${index}`.padStart(200, "x") }))
+    const table = tableOf(columns, rows, 2048)
+    expect(table.truncated).toBe(true)
+    expect(table.rows.length).toBeGreaterThan(0)
+    expect(table.rows.length).toBeLessThan(rows.length)
+    expect(Buffer.byteLength(JSON.stringify(table))).toBeLessThanOrEqual(2048)
+  })
+
+  test("the whole envelope fits the source's maxBytes, not just the table", () => {
+    const asOf = new Date(NOW).toISOString()
+    const limit = tableLimitFor("work", asOf)
+    const rows = Array.from({ length: 200 }, (_, index) => ({ text: "x".repeat(400) + index }))
+    const table = tableOf([{ key: "text", label: "Text" }], rows, limit)
+    const envelope = JSON.stringify({ account: "work", data: table, asOf, trust: "untrusted" })
+    expect(Buffer.byteLength(envelope)).toBeLessThanOrEqual(65536)
+    expect(table.truncated).toBe(true)
+  })
+
+  test("caps at the schema's 500 rows, and cuts a string cell to 4096 characters", () => {
+    const rows = Array.from({ length: 600 }, (_, index) => ({ text: `${index}` }))
+    const many = tableOf([{ key: "text", label: "Text" }], rows)
+    expect(many.rows.length).toBe(500)
+    expect(many.truncated).toBe(true)
+    const long = tableOf([{ key: "text", label: "Text" }], [{ text: "y".repeat(9000) }])
+    const [first] = long.rows
+    const cell = first?.["text"]
+    expect(typeof cell).toBe("string")
+    expect(String(cell).length).toBe(4096)
+  })
+
+  test("a cell the row names as undefined reads as null, and one it omits is left out", () => {
+    const table = tableOf([{ key: "a", label: "A" }, { key: "b", label: "B" }], [{ a: "one", b: undefined }, { a: "two" }])
+    expect(table.rows).toEqual([{ a: "one", b: null }, { a: "two" }])
+    expect(table.truncated).toBe(false)
+  })
+})
+
+test("the snapshots take the account alias and no site input of their own", async () => {
+  const { handlers } = handlerDeps(new FakeJira(), TEST_OPTIONS)
+  for (const handler of [handlers.issues_read, handlers.sprints_read]) {
+    const properties = (handler.input as { properties: Record<string, unknown> }).properties
+    expect(Object.keys(properties)).toEqual(["source"])
+  }
+})

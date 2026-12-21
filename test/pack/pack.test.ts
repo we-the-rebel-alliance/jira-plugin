@@ -15,7 +15,12 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
 const work = realpathSync(mkdtempSync(join(realpathSync("/tmp"), "jira-pack-")))
-const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { name: string; version: string; files: string[] }
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+  name: string
+  version: string
+  files: string[]
+  capabilities: { methods: Record<string, unknown> }
+}
 
 interface Packed {
   readonly filename: string
@@ -98,7 +103,13 @@ describe("the packed tarball", () => {
       try {
         expect(host.failure).toBeUndefined()
         expect(host.definition?.id).toBe("jira")
-        expect(host.tools.map((tool) => tool.id).sort()).toEqual(["jira_accounts_list", "jira_events_list", "jira_plan_revoke", "jira_probe", "jira_revoke", "jira_status"])
+        // Every method the installed manifest declares and the register owns is a tool, named in the plugin's
+        // namespace: the pass-through MCP rows belong to the vendor's server and register none.
+        const own = Object.keys(pkg.capabilities.methods)
+          .filter((method) => !method.startsWith("mcp:"))
+          .map((method) => `jira_${method}`)
+          .sort()
+        expect(host.tools.map((tool) => tool.id).sort()).toEqual(own)
         const answer = await host.call("status", {})
         expect(answer.ok).toBe(true)
       } finally {

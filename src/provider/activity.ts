@@ -24,17 +24,19 @@ import {
 } from "@we-the-rebel-alliance/plugin-contract/events"
 import { decodeBoundCursor, encodeBoundCursor, type CursorBinding } from "@we-the-rebel-alliance/plugin-contract/cursor"
 import { PLUGIN, ProviderError, type Read } from "./atlassian.ts"
+import { CLOUD_ID, readSites, SITES_TOOL, type Site } from "./sites.ts"
+import { ACTIVITY_SOURCE, SOURCE_NAMES } from "../sources.ts"
+import { isRecord, record, text, unwrap, type Data } from "../values.ts"
 import { oneLine } from "../redact.ts"
 
 /** The source's name in `events_list` and in a cursor binding, and its declared id. */
-const SOURCE = "jira"
+const SOURCE = ACTIVITY_SOURCE
 export const SOURCE_ID = "jira.activity"
 /** The package name every page names. */
 export const PACKAGE = "@we-the-rebel-alliance/jira-plugin"
 
-/** The three Atlassian reads the source makes, by their vendor tool names. */
+/** The two Atlassian reads this walk makes, by their vendor tool names; the site list is `sites.ts`. */
 const IDENTITY_TOOL = "atlassianUserInfo"
-const SITES_TOOL = "getAccessibleAtlassianResources"
 const SEARCH_TOOL = "searchJiraIssuesUsingJql"
 
 /** A work item is listed once it was updated this long ago, when Jira's search index has it. */
@@ -57,20 +59,7 @@ const INVOLVES = "(assignee = currentUser() OR reporter = currentUser() OR watch
 const FIELDS = ["summary", "updated", "assignee", "reporter", "status", "issuetype", "priority"]
 /** An event's url is kept only on Atlassian's own cloud hosts: the source's `urlHosts`. */
 const CLOUD_HOST = /^[a-z0-9][a-z0-9-]*\.atlassian\.net$/
-const CLOUD_ID = /^[A-Za-z0-9-]{1,64}$/
 const ACCOUNT_ID = /^[A-Za-z0-9:_-]{1,128}$/
-
-type Data = Record<string, unknown>
-
-const isRecord = (value: unknown): value is Data => typeof value === "object" && value !== null && !Array.isArray(value)
-const record = (value: unknown): Data => (isRecord(value) ? value : {})
-const text = (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value.trim() : undefined)
-
-/** Atlassian's answers come as `{ data: … }` through some hosts and bare through others. */
-const unwrap = (answer: unknown): Data => {
-  const data = record(answer)
-  return isRecord(data.data) ? (data.data as Data) : data
-}
 
 const fail = (code: "UNAVAILABLE" | "INPUT_INVALID" | "SOURCE_UNKNOWN" | "CURSOR_INVALID" | "OPTIONS_INVALID", what: string, next: string) =>
   new ProviderError(code, what, next)
@@ -108,47 +97,6 @@ function signedInOf(answer: unknown, method = "events_list"): SignedIn {
 }
 
 // ── Sites ───────────────────────────────────────────────────────────────
-
-/** A Jira site the sign-in reaches: its cloud id, and its address for links. */
-interface Site {
-  readonly cloudId: string
-  readonly url?: string
-}
-
-/** The Jira sites from `getAccessibleAtlassianResources`, by cloud id; a site with no Jira product is left out. */
-function sitesOf(answer: unknown): Site[] {
-  const data = unwrap(answer)
-  const list = Array.isArray(answer) ? answer : Array.isArray(data.resources) ? data.resources : Array.isArray(data.sites) ? data.sites : undefined
-  if (list === undefined) throw unreadable(SITES_TOOL)
-  const sites = new Map<string, Site>()
-  for (const item of list) {
-    const entry = record(item)
-    const cloudId = text(entry.cloudId) ?? text(entry.id)
-    if (cloudId === undefined || !CLOUD_ID.test(cloudId)) continue
-    const products = Array.isArray(entry.products) ? entry.products.map((product) => (text(record(product).id) ?? text(product) ?? "").toLowerCase()) : undefined
-    const scopes = Array.isArray(entry.scopes) ? entry.scopes.map((scope) => String(scope).toLowerCase()) : undefined
-    if (products !== undefined && !products.some((product) => product.includes("jira"))) continue
-    if (products === undefined && scopes !== undefined && !scopes.some((scope) => scope.includes("jira"))) continue
-    const url = text(entry.url)?.replace(/\/+$/, "")
-    sites.set(cloudId, { cloudId, ...(url === undefined ? {} : { url }) })
-  }
-  return [...sites.values()].sort((a, b) => (a.cloudId < b.cloudId ? -1 : a.cloudId > b.cloudId ? 1 : 0))
-}
-
-/** The sites this call reads: the alias profile's one site, or all of them. A configured site must be reachable. */
-function readSites(answer: unknown, alias: string, site: string | undefined): Site[] {
-  const sites = sitesOf(answer)
-  if (site === undefined) return sites
-  const found = sites.find((entry) => entry.cloudId === site)
-  if (found === undefined) {
-    throw fail(
-      "OPTIONS_INVALID",
-      `The ${alias} account's site ${JSON.stringify(site)} is not a Jira site this sign-in reaches`,
-      `Correct options.accounts.${alias}.site, or remove it to read every Jira site.`,
-    )
-  }
-  return [found]
-}
 
 // ── Work items ──────────────────────────────────────────────────────────
 
@@ -433,16 +381,19 @@ export async function readActivity(read: Read, alias: string, input: unknown, no
 
 /**
  * `probe`: who is signed in on the alias, and nothing it reads. One `atlassianUserInfo` read, the source's one identity
- * operation; the owner id is `atlassian:` and the account id, the label their display name.
+ * operation; the owner id is `atlassian:` and the account id, the label their display name. Every source of this plugin
+ * reads the same sign-in, so any of its names is accepted and echoed back, and the activity name answers a probe that
+ * named none.
  */
 export async function readProbe(read: Read, alias: string, input: unknown): Promise<ProbeResult> {
   if (input !== undefined && input !== null && !isRecord(input)) {
     throw fail("INPUT_INVALID", "The probe input is not an object", 'Pass an empty object, or only "source".')
   }
   const source = isRecord(input) ? input.source : undefined
-  if (source !== undefined && source !== SOURCE) {
-    throw fail("SOURCE_UNKNOWN", `This plugin lists only the source "${SOURCE}"`, `Leave "source" out, or pass "${SOURCE}".`)
+  if (source !== undefined && (typeof source !== "string" || !SOURCE_NAMES.includes(source))) {
+    throw fail("SOURCE_UNKNOWN", `This plugin has no source ${JSON.stringify(source)}`, `Leave "source" out, or pass "${SOURCE}".`)
   }
+  const named = typeof source === "string" ? source : SOURCE
   const who = signedInOf(await read(IDENTITY_TOOL, {}), "probe")
-  return probeResult({ source: SOURCE, account: alias, owner: who.owner })
+  return probeResult({ source: named, account: alias, owner: who.owner })
 }

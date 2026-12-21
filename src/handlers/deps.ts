@@ -34,3 +34,6 @@ export function readerFor(deps: HandlerDeps, call: MethodCall): Read {
 
 /** A method's input with no fields: `status` takes nothing. */
 export const EMPTY_INPUT = { type: "object", properties: {}, additionalProperties: false } as const
+
+/** A Jira work item's key: a project key of capital letters and digits, a hyphen, and the number. */
+export const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[0-9]+$/

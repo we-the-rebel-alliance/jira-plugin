@@ -268,7 +268,7 @@ describe("the account watcher", () => {
     const agents: AgentLike[] = [{ id: "build", permissions: [] as PermissionRule[] }]
     let rpcHandlers: Record<string, (input: unknown, ctx: unknown) => Promise<unknown>> = {}
     const regCtx: RegisterContext = {
-      options: { access: "all", accounts: { work: {}, personal: {} } },
+      options: { access: "ask-changes", accounts: { work: {}, personal: {} } },
       agent: {
         list: async () => ({ data: agents }),
         get: async () => ({ data: { permissions: agents[0]!.permissions } }),
@@ -332,6 +332,13 @@ describe("the account watcher", () => {
         [grantField]: "host-signed",
       } as never)
       expect(commit.ok, commit.ok ? "" : commit.failure.message).toBe(true)
+      const commentGrant = { consumer: "consumer:test", action: "jira.comment", account: "work", manifestHash: installed.hash }
+      const commentPrev = await act(host, { installed, action: "jira.comment", grant: commentGrant, consumer: "consumer:test", phase: "preview", input: { issue: "OPS-42", body: "Verified through act." } })
+      expect(commentPrev.ok, commentPrev.ok ? "" : commentPrev.failure.message).toBe(true)
+      if (commentPrev.ok && commentPrev.phase === "preview") {
+        const commentCommit = await act(host, { installed, action: "jira.comment", grant: commentGrant, consumer: "consumer:test", phase: "commit", planId: commentPrev.preview.planId, [grantField]: "host-signed" } as never)
+        expect(commentCommit.ok, commentCommit.ok ? "" : commentCommit.failure.message).toBe(true)
+      }
       if (commit.ok && commit.phase === "commit") {
         expect(commit.result).toEqual({ output: { account: "work", revoked: true }, trust: "untrusted" })
       }

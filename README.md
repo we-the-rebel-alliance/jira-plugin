@@ -36,9 +36,10 @@ plugin-contract · MCP · OpenMono docs
 <!-- header:end -->
 
 A Jira connector for OpenCode. A person signs in to one or more Jira accounts, and their agent reads and changes Jira
-work items with Atlassian's own Jira tools, passed through unchanged. The plugin adds three methods of its own: the work
-items that changed for the signed-in person as events with a cursor, the signed-in owner of an account, and the plugin's
-status. Atlassian's MCP server holds every sign-in; the plugin holds no credential.
+work items with Atlassian's own Jira tools, passed through unchanged. The plugin adds its own methods around them: the
+work items that changed for the signed-in person as events with a cursor, two table snapshots for a dashboard, eight
+typed actions with a preview and a commit, the signed-in owner of an account, and the plugin's status. Atlassian's MCP
+server holds every sign-in; the plugin holds no credential.
 
 ## What it does
 
@@ -46,6 +47,9 @@ status. Atlassian's MCP server holds every sign-in; the plugin holds no credenti
   Atlassian's own Jira tools.
 - Create, edit, transition, comment on, attach to, watch and delete work items where the sign-in grants it.
 - List what changed for the signed-in person as events, oldest first, with a cursor bound to the account.
+- Read two table snapshots: the work items assigned to the person, and the boards' sprints, each at most 64 KB.
+- Comment, create, edit, transition, log time, link, watch and delete through typed actions that preview the exact call
+  before they commit it.
 - Serve several Jira accounts at once, each with its own sign-in and its own access rules.
 - Report every alias's state and the one next step, in the `/jira` command and the `status` method.
 
@@ -77,12 +81,14 @@ Show only the scopes the current connection requests, then the scopes the provid
 ## Highlights
 
 - **Atlassian's tools, unchanged.** The plugin passes the vendor's Jira tools through with their own schemas. It adds
-  three methods and no wrapper around a vendor tool.
+  its own methods around them and no wrapper around a vendor tool.
 - **No credential of its own.** Atlassian's MCP server holds the OAuth sign-in, one per alias; the plugin reads no
   token, no header and no credential file.
 - **A pinned six-scope sign-in.** Jira read, write and search only, so Atlassian loads no delete or project-setting
   tool. The manifest still classifies those tools, so a wider sign-in of the person's own stays fenced by the same
   rules.
+- **A preview before a change.** Each typed action's `plan_` method answers the exact call and who it reaches, and its
+  `commit_` method takes only the `planId` the preview answered.
 - **Access per alias.** `all`, `ask-changes` or `read-only` decides what every tool may do, and a rule for one alias
   never reaches another alias's tools.
 - **Events with a cursor.** `events_list` lists one event per work item each time a read finds it updated, oldest first,
@@ -99,8 +105,10 @@ Show only the scopes the current connection requests, then the scopes the provid
 opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.8
 ```
 
-Run `/connect` and choose Jira, then `/jira` for the state and the next step. Ask the agent for a work item by key, or
-call `tools.jira.events_list` for what changed in the last 24 hours.
+Run `/connect` and choose Jira, then `/jira` for the state and the next step. Ask the agent for a work item by key, call
+`tools.jira.events_list` for what changed in the last 24 hours, or read `tools.jira.issues_read` for a table of the work
+items assigned to you. A change goes through its preview first: `tools.jira.plan_comment` answers the exact call, and
+`tools.jira.commit_comment` makes it with the `planId` the preview answered.
 
 ## Documentation
 
@@ -132,8 +140,26 @@ The tables below are generated from the manifest in `package.json`.
 | `accounts_list` | read | none | `atlassianUserInfo` |
 | `probe` | read | optional | `atlassianUserInfo` |
 | `events_list` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` |
+| `issues_read` | read | optional | `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` |
+| `sprints_read` | read | optional | `listJiraBoards`, `listJiraBoardSprints` |
 | `plan_revoke` | read | optional | none |
 | `revoke` | write | optional | none |
+| `plan_comment` | read | optional | `addOrEditJiraIssueComment` |
+| `commit_comment` | send | optional | `getAccessibleAtlassianResources`, `addOrEditJiraIssueComment` |
+| `plan_issue_create` | read | optional | `createJiraIssue` |
+| `commit_issue_create` | write | optional | `getAccessibleAtlassianResources`, `createJiraIssue` |
+| `plan_issue_update` | read | optional | `editJiraIssue` |
+| `commit_issue_update` | write | optional | `getAccessibleAtlassianResources`, `editJiraIssue` |
+| `plan_issue_transition` | read | optional | `transitionJiraIssue` |
+| `commit_issue_transition` | write | optional | `getAccessibleAtlassianResources`, `transitionJiraIssue` |
+| `plan_worklog_add` | read | optional | `addOrEditJiraIssueWorklog` |
+| `commit_worklog_add` | write | optional | `getAccessibleAtlassianResources`, `addOrEditJiraIssueWorklog` |
+| `plan_issue_link` | read | optional | `createJiraIssueLink` |
+| `commit_issue_link` | write | optional | `getAccessibleAtlassianResources`, `createJiraIssueLink` |
+| `plan_issue_watch` | read | optional | `watchJiraIssue` |
+| `commit_issue_watch` | write | optional | `getAccessibleAtlassianResources`, `watchJiraIssue` |
+| `plan_issue_delete` | read | optional | `deleteJiraIssue` |
+| `commit_issue_delete` | delete | optional | `getAccessibleAtlassianResources`, `deleteJiraIssue` |
 | `mcp:atlassianUserInfo` | read | none | `atlassianUserInfo` |
 | `mcp:getAccessibleAtlassianResources` | read | none | `getAccessibleAtlassianResources` |
 | `mcp:getContentFormatGuide` | read | none | `getContentFormatGuide` |
@@ -195,16 +221,26 @@ The tables below are generated from the manifest in `package.json`.
 | Source | Kind | Reads or output | Method | Cost |
 |---|---|---|---|---|
 | `jira.activity` | events | `issue` | `events_list` | free |
+| `jira.issues` | snapshot | `table` | `issues_read` | free |
+| `jira.sprints` | snapshot | `table` | `sprints_read` | free |
 
 ### Actions
 
 | Action | Effect | Preview | Commit |
 |---|---|---|---|
+| `jira.comment` | notify | `plan_comment` | `commit_comment` |
+| `jira.issue-create` | notify | `plan_issue_create` | `commit_issue_create` |
+| `jira.issue-update` | notify | `plan_issue_update` | `commit_issue_update` |
+| `jira.issue-transition` | notify | `plan_issue_transition` | `commit_issue_transition` |
+| `jira.worklog-add` | local | `plan_worklog_add` | `commit_worklog_add` |
+| `jira.issue-link` | local | `plan_issue_link` | `commit_issue_link` |
+| `jira.issue-watch` | local | `plan_issue_watch` | `commit_issue_watch` |
+| `jira.issue-delete` | irreversible | `plan_issue_delete` | `commit_issue_delete` |
 | `jira.revoke` | local | `plan_revoke` | `revoke` |
 
 ### Bus events
 
-`rpc.jira.account`
+`rpc.jira.changed`, `rpc.jira.account`
 <!-- /generated:capabilities -->
 
 </details>

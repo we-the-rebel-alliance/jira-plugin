@@ -85,6 +85,80 @@ Pass the page's cursor back to list what came after it:
 
 Jira's search exposes a work item's latest update only, so several changes between two reads are one event.
 
+## Read a table
+
+Two snapshots answer the contract's `table` output in a snapshot envelope, for a dashboard or a collector. The first
+lists the work items assigned to the person on the account's own site:
+
+```json
+{ "account": "work", "source": "issues" }
+```
+
+```json
+{
+  "account": "work",
+  "data": {
+    "columns": [
+      { "key": "key", "label": "Key" },
+      { "key": "summary", "label": "Summary" },
+      { "key": "status", "label": "Status" },
+      { "key": "type", "label": "Type" },
+      { "key": "priority", "label": "Priority" },
+      { "key": "assignee", "label": "Assignee" },
+      { "key": "reporter", "label": "Reporter" },
+      { "key": "updated", "label": "Updated" },
+      { "key": "url", "label": "URL" }
+    ],
+    "rows": [
+      { "key": "OPS-43", "summary": "Rehearsal passed", "status": "Done", "type": "Story", "priority": "Medium", "assignee": "acc-work-kai", "reporter": "acc-work-ana", "updated": "2026-11-25T10:30:00.000+0000", "url": "https://acme-work.atlassian.net/browse/OPS-43" }
+    ],
+    "truncated": false
+  },
+  "asOf": "2026-11-25T12:00:00.000Z",
+  "trust": "untrusted"
+}
+```
+
+`tools.jira.sprints_read` answers the boards' sprints in the same shape. Both are samples: a truncated table says so,
+and the vendor's JQL and board tools give the rest. The account needs a `site` for either, because neither is a
+discovery read.
+
+## Preview a change
+
+A typed action writes nothing until it is committed. The preview checks the input and answers the exact call, the site
+it writes to and who it reaches:
+
+```json
+{ "account": "work", "issue": "OPS-42", "body": "The migration is ready for review." }
+```
+
+```json
+{
+  "planId": "yEYCezOeMwsXzsnXCF7azg",
+  "method": "commit_comment",
+  "output": {
+    "account": "work",
+    "action": "jira.comment",
+    "site": "cloud-work-1",
+    "call": { "tool": "addOrEditJiraIssueComment", "input": { "issueIdOrKey": "OPS-42", "commentBody": "The migration is ready for review.", "cloudId": "cloud-work-1" } },
+    "input": { "issue": "OPS-42", "body": "The migration is ready for review." },
+    "reaches": "everyone who can see the work item is shown it, and every account the comment mentions is emailed",
+    "trust": "untrusted"
+  },
+  "changes": ["Add a comment to a Jira work item on the Jira site cloud-work-1.", "Everyone who can see the work item is shown it, and every account the comment mentions is emailed."],
+  "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
+  "trust": "untrusted"
+}
+```
+
+`tools.jira.commit_comment` then takes only that `planId`, and answers the vendor's own result marked `untrusted`. A plan
+belongs to one account and expires after fifteen minutes; plan again rather than reuse a `planId`.
+
+The preview names the site the account's profile sets, or the `site` you pass. When neither names one, the preview
+carries no `site`, and the commit takes the only Jira site the account's sign-in reaches; with several sites and none
+named, the commit is refused with `INPUT_INVALID` and a next step that lists them. The commit asserts
+`getAccessibleAtlassianResources` beside the action's own tool, so the site lookup runs inside the action's own grant.
+
 ## Name the owner
 
 `tools.jira.probe` reads the account's `atlassianUserInfo` and nothing else, and returns the owner that `status` then
