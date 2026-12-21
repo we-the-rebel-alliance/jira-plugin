@@ -62,10 +62,10 @@ server holds every sign-in; the plugin holds no credential.
   `we-the-rebel-alliance/plugin-contract` holds, and it reaches no other Atlassian product.
 - **Publishes:** the GitHub Release at tag `v0.0.9`: the plugin tarball
   `we-the-rebel-alliance-jira-plugin-0.0.9.tgz` at version 0.0.9 with capabilities manifest schema v1,
-  `conformance.json` from plugin-contract v0.10.0, and `SHA256SUMS` over both. Nothing is published to npm.
+  `conformance.json` from plugin-contract v0.0.0-beta, and `SHA256SUMS` over both. Nothing is published to npm.
 - **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.6.4, accepted in `>=2.5.1 <2.7.0` and tested on
-  2.6.4); `@we-the-rebel-alliance/plugin-contract` v0.10.0, locked to commit
-  `2b82d278d07186852382fba26b51f974f3529466`; and Atlassian's Jira MCP server at
+  2.6.4); `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta, locked to commit
+  `06404083bb6a9f201e05c95410afefcbee0ca570`; and Atlassian's Jira MCP server at
   `https://mcp.atlassian.com/v2/mcp?tools=all` through OpenCode's MCP transport. It calls no Jira REST API directly.
 - **Run by:** the OpenCode hosts that install it: the host that serves a team and a person's own OpenCode. `deploy`
   does not run it.
@@ -74,7 +74,7 @@ server holds every sign-in; the plugin holds no credential.
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.10.0/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta/docs/reference/presentation.md).
 The host chooses an available account method and verifies the selected account after approval.
 Show only the scopes the current connection requests, then the scopes the provider actually grants.
 

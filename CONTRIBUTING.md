@@ -1,8 +1,8 @@
 # Contributing
 
 This repository is a plugin on
-[plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0, pinned at tag `v0.10.0`, commit
-`2b82d278d07186852382fba26b51f974f3529466`, and follows
+[plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0, pinned at tag `v0.0.0-beta`, commit
+`06404083bb6a9f201e05c95410afefcbee0ca570`, and follows
 [the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md).
 Read the standard and `AGENTS.md` before changing anything; where this file is silent, they decide.
 

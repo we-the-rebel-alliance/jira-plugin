@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Move the contract pin to `plugin-contract` `v0.0.0-beta`, commit `06404083bb6a9f201e05c95410afefcbee0ca570`, over
+  `git+https://`. The pin checks accept an optional prerelease suffix, so a later tag such as `v0.1.0` or `v1.0.0-rc.1`
+  needs no test change.
+
 ## 0.0.9 (2026-12-21)
 
 - Add the `jira.issues` and `jira.sprints` snapshot sources: the work items assigned to the signed-in person, and
