@@ -1,7 +1,9 @@
 import type { Plugin } from "@opencode/plugin"
-import { DECLINED_NEXT_STEP } from "@we-the-rebel-alliance/plugin-contract/register"
+import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
+import { DECLINED_NEXT_STEP, RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
 import { describe, expect, test } from "vitest"
-import { conflictUrl, createProvider, displayUrl, ENDPOINT, ProviderError, sameServer, serverConfig, serverName, type ServerEntry } from "../../src/provider/atlassian.ts"
+import { refusalFor } from "../../src/errors.ts"
+import { conflictUrl, createProvider, displayUrl, ENDPOINT, isRateLimitMessage, parseRetryAfter, ProviderError, retryAfterFromError, sameServer, serverConfig, serverName, type ServerEntry } from "../../src/provider/atlassian.ts"
 import { sitesOf } from "../../src/provider/sites.ts"
 import { FakeJira } from "../support/fake-jira.ts"
 
@@ -241,7 +243,208 @@ describe("calling a vendor tool through an alias's server", () => {
       },
     ]
     const error = await provider(tools, new FakeJira()).call("work", "searchJiraIssuesUsingJql", {}, call()).catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(ProviderError)
+    expect(error).toBeInstanceOf(SourceError)
     expect((error as ProviderError).code).toBe("RATE_LIMITED")
+    expect((error as ProviderError).retryAfterSec).toBeUndefined()
+  })
+
+  test("parses Retry-After from 429 text, multiline messages, structured headers, HTTP dates and ISO timestamps without misparsing", async () => {
+    const tools = [
+      {
+        id: "jira-work_searchJiraIssuesUsingJql",
+        execute: async () => {
+          throw Object.assign(new Error("429 Too Many Requests\nRetry-After: 45"), { _tag: "Tool.Error" })
+        },
+      },
+    ]
+    const fromText = await provider(tools, new FakeJira()).call("work", "searchJiraIssuesUsingJql", {}, call()).catch((cause: unknown) => cause)
+    expect(fromText).toBeInstanceOf(SourceError)
+    expect((fromText as ProviderError).code).toBe("RATE_LIMITED")
+    expect((fromText as ProviderError).retryAfterSec).toBe(45)
+    expect((fromText as ProviderError).next).toContain("45s")
+
+    const structuredTools = [
+      {
+        id: "jira-work_searchJiraIssuesUsingJql",
+        execute: async () => {
+          throw Object.assign(new Error("Vendor overloaded"), {
+            _tag: "Tool.Error",
+            status: 429,
+            headers: new Headers({ "Retry-After": "120" }),
+          })
+        },
+      },
+    ]
+    const fromHeader = await provider(structuredTools, new FakeJira()).call("work", "searchJiraIssuesUsingJql", {}, call()).catch((cause: unknown) => cause)
+    expect(fromHeader).toBeInstanceOf(SourceError)
+    expect((fromHeader as ProviderError).code).toBe("RATE_LIMITED")
+    expect((fromHeader as ProviderError).retryAfterSec).toBe(120)
+
+    // A throwing custom headers.get() never breaks rate-limit classification.
+    const throwingHeaderTools = [
+      {
+        id: "jira-work_searchJiraIssuesUsingJql",
+        execute: async () => {
+          throw Object.assign(new Error("HTTP 429 Too Many Requests"), {
+            _tag: "Tool.Error",
+            headers: {
+              get: () => {
+                throw new Error("boom")
+              },
+            },
+          })
+        },
+      },
+    ]
+    const fromThrowingHeader = await provider(throwingHeaderTools, new FakeJira()).call("work", "searchJiraIssuesUsingJql", {}, call()).catch((cause: unknown) => cause)
+    expect(fromThrowingHeader).toBeInstanceOf(SourceError)
+    expect((fromThrowingHeader as ProviderError).code).toBe("RATE_LIMITED")
+    expect((fromThrowingHeader as ProviderError).retryAfterSec).toBeUndefined()
+
+    // Arbitrary 429 inside an issue key or body line does not false-positive as RATE_LIMITED.
+    const nonRateLimitTools = [
+      {
+        id: "jira-work_searchJiraIssuesUsingJql",
+        execute: async () => {
+          throw Object.assign(new Error("Issue PROJ-429 failed\nSee line 429"), { _tag: "Tool.Error" })
+        },
+      },
+    ]
+    const nonRateLimit = await provider(nonRateLimitTools, new FakeJira()).call("work", "searchJiraIssuesUsingJql", {}, call()).catch((cause: unknown) => cause)
+    expect(nonRateLimit).toBeInstanceOf(ProviderError)
+    expect((nonRateLimit as ProviderError).code).toBe("UNAVAILABLE")
+
+    const now = Date.parse("2026-11-25T12:00:00.000Z")
+    // Valid numeric values (normalizing numeric -0 to 0).
+    expect(parseRetryAfter("0", now)).toBe(0)
+    expect(parseRetryAfter("12", now)).toBe(12)
+    expect(parseRetryAfter("90", now)).toBe(90)
+    expect(parseRetryAfter(12.2, now)).toBe(13)
+    expect(Object.is(parseRetryAfter(-0, now), 0)).toBe(true)
+    expect(Object.is(parseRetryAfter(0, now), 0)).toBe(true)
+
+    // Invalid negative and malformed strings must return undefined (never 0 via lenient Date.parse).
+    expect(parseRetryAfter("-0", now)).toBeUndefined()
+    expect(parseRetryAfter("-5", now)).toBeUndefined()
+    expect(parseRetryAfter("-1", now)).toBeUndefined()
+    expect(parseRetryAfter("-100", now)).toBeUndefined()
+    expect(parseRetryAfter("-2026", now)).toBeUndefined()
+    expect(parseRetryAfter("1.2.3", now)).toBeUndefined()
+    expect(parseRetryAfter("2026-11-25", now)).toBeUndefined()
+
+    // Valid HTTP-dates and full ISO-8601 date-times.
+    expect(parseRetryAfter("Wed, 25 Nov 2026 12:01:30 GMT", now)).toBe(90)
+    expect(parseRetryAfter("Wed, 25 Nov 2026 11:59:00 GMT", now)).toBe(0)
+    expect(parseRetryAfter("25 Nov 2026 12:01:30 GMT", now)).toBe(90)
+    expect(parseRetryAfter("2026-11-25T12:01:30Z", now)).toBe(90)
+    expect(retryAfterFromError({}, "429 Retry-After: 2026-11-25T12:01:30Z", now)).toBe(90)
+    expect(retryAfterFromError({}, "429 Retry-After: 25 Nov 2026 12:01:30 GMT", now)).toBe(90)
+    expect(retryAfterFromError({}, "429 Retry-After: Wed, 25 Nov 2026 12:02:00 GMT.", now)).toBe(120)
+    expect(retryAfterFromError({}, "429 Retry-After: -10", now)).toBeUndefined()
+
+    // Non-second units must never be misparsed as bare seconds.
+    expect(retryAfterFromError({}, "429 Retry-After: 5 minutes", now)).toBeUndefined()
+    expect(retryAfterFromError({}, "429 Retry-After: 2 hours", now)).toBeUndefined()
+    expect(retryAfterFromError({}, "429 Retry-After: 500 ms", now)).toBeUndefined()
+    expect(retryAfterFromError({}, "429 Rate limited; retry after 5 minutes", now)).toBeUndefined()
+    expect(retryAfterFromError({}, "429 Rate limited; retry after 2 hours", now)).toBeUndefined()
+    expect(retryAfterFromError({}, "429 Rate limited; retry after 500 ms", now)).toBeUndefined()
+    expect(retryAfterFromError({}, "429 Rate limited; retry after 1.2.3", now)).toBeUndefined()
+    expect(retryAfterFromError({}, "429 Retry-After: 2026-11-25", now)).toBeUndefined()
+
+    // Structured fields and explicit second units.
+    expect(retryAfterFromError({ data: { retryAfter: 30 } }, "429", now)).toBe(30)
+    expect(retryAfterFromError({}, "Rate limited; retry after 15 seconds", now)).toBe(15)
+    expect(retryAfterFromError({}, "Rate limited; retry after 15s.", now)).toBe(15)
+    expect(retryAfterFromError({}, "429 Retry-After: 45s", now)).toBe(45)
+
+    // Unbounded whitespace must not trigger quadratic backtracking.
+    const hostile = `429 Retry-After: a${" ".repeat(100_000)}b`
+    const started = performance.now()
+    expect(retryAfterFromError({}, hostile, now)).toBeUndefined()
+    expect(performance.now() - started).toBeLessThan(10)
+
+    // Trailing words after seconds units must not be accepted.
+    expect(retryAfterFromError({}, "429 Retry-After: 1000 seconds extra", now)).toBeUndefined()
+    expect(retryAfterFromError({}, "429 Retry-After: 1000 s / min", now)).toBeUndefined()
+    expect(retryAfterFromError({}, "429 Retry-After: 1000 sec foo", now)).toBeUndefined()
+    expect(retryAfterFromError({}, "429 Retry after 1000 seconds extra", now)).toBeUndefined()
+
+    // RFC 9110 §5.6.7: asctime() dates are always GMT regardless of host timezone.
+    expect(parseRetryAfter("Wed Nov 25 12:01:30 2026", now)).toBe(90)
+    expect(parseRetryAfter("Wednesday, 25-Nov-26 12:01:30 GMT", now)).toBe(90)
+
+    // Rolled or out-of-range calendar/clock values must be rejected.
+    expect(parseRetryAfter("Wed, 25 Nov 2026 12:01:99 GMT", now)).toBeUndefined()
+    expect(parseRetryAfter("Wed, 31 Feb 2026 12:01:30 GMT", now)).toBeUndefined()
+    expect(parseRetryAfter("2026-02-31T12:00:00Z", now)).toBeUndefined()
+    expect(parseRetryAfter("2027-02-30T12:00:00Z", now)).toBeUndefined()
+    expect(parseRetryAfter("2026-02-29T12:00:00Z", now)).toBeUndefined()
+    expect(parseRetryAfter("Wed, 25 Nov 2026 24:00:00 GMT", now)).toBeUndefined()
+    expect(parseRetryAfter("2026-11-25T24:00:00Z", now)).toBeUndefined()
+  })
+
+  test("isRateLimitMessage avoids ReDoS and false positives while matching HTTP and JSON 429 errors", () => {
+    for (const input of [
+      `status${" ".repeat(100_000)}x`,
+      `http${" ".repeat(100_000)}x`,
+      `\n${" ".repeat(50)}`.repeat(4_000) + "x",
+    ]) {
+      const started = performance.now()
+      expect(isRateLimitMessage(input)).toBe(false)
+      expect(performance.now() - started).toBeLessThan(10)
+    }
+
+    for (const input of [
+      "429 issues found",
+      "429 issues matched",
+      "exit code 429",
+      "unicode code 429",
+      "Returned status 200\n429 issues",
+      "error: something failed\n429 items returned",
+      "Something went wrong\n  429",
+      "collaborate limit",
+    ]) {
+      expect(isRateLimitMessage(input), input).toBe(false)
+    }
+
+    for (const input of [
+      "429",
+      "429 Too Many Requests",
+      "429: slow down",
+      "429\nRetry-After: 45",
+      "HTTP 429",
+      "HTTP/1.1 429",
+      "http_status=429",
+      "statusCode: 429",
+      "Upstream failed\nHTTP 429",
+      '{"status": 429}',
+      '{"statusCode": 429}',
+      '{"error": {"code": 429}}',
+    ]) {
+      expect(isRateLimitMessage(input), input).toBe(true)
+    }
+  })
+
+  test("refusalFor preserves SourceError retryAfterSec, normalizes unknown codes, and avoids double-prefixing ProviderError messages", () => {
+    const rateLimited = new ProviderError("RATE_LIMITED", "Atlassian's searchJiraIssuesUsingJql is rate-limited", "Wait 30s.", 30)
+    const surfaced = refusalFor(rateLimited, "events_list", "Try again.")
+    expect(surfaced).toBeInstanceOf(SourceError)
+    expect((surfaced as SourceError).code).toBe("RATE_LIMITED")
+    expect((surfaced as SourceError).retryAfterSec).toBe(30)
+
+    const unknownCode = new SourceError({ code: "VENDOR_BOOM", what: "boom", next: "Wait 20s.", retryAfterSec: 20 })
+    const normalized = refusalFor(unknownCode, "events_list", "Try again.")
+    expect(normalized).toBeInstanceOf(SourceError)
+    expect((normalized as SourceError).code).toBe("UNAVAILABLE")
+    expect((normalized as SourceError).retryAfterSec).toBe(20)
+
+    const plain = new ProviderError("UNAVAILABLE", "Atlassian's tool failed", "Run /jira.")
+    const mapped = refusalFor(plain, "events_list", "Try again.")
+    expect(mapped).toBeInstanceOf(RegisterError)
+    expect((mapped as RegisterError).refusal.what).toBe("Atlassian's tool failed")
+    expect((mapped as RegisterError).refusal.message).toBe("UNAVAILABLE: Atlassian's tool failed. Next step: Run /jira.")
   })
 
   test("an MCP server that is not registered is UNAVAILABLE", async () => {

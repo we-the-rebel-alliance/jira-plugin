@@ -201,6 +201,43 @@ describe("the sprints snapshot's board handling", () => {
     expect(error).toBeInstanceOf(RegisterError)
     expect((error as RegisterError).refusal.code).toBe("UNAVAILABLE")
   })
+
+  test("listJiraBoardSprints checks error.what (not next) when skipping unsupported Kanban boards", async () => {
+    const { deps } = handlerDeps()
+    const base = deps.provider
+    const { ProviderError } = await import("../../src/provider/atlassian.ts")
+
+    const nextMentionsKanban = (await import("../../src/handlers/index.ts")).createHandlers({
+      ...deps,
+      provider: {
+        ...base,
+        call: async (alias, tool, input, context) => {
+          if (tool === "listJiraBoardSprints") {
+            throw new ProviderError("UNAVAILABLE", "Atlassian's listJiraBoardSprints failed: 503 Service Unavailable", "Try again unless the board is kanban.")
+          }
+          return base.call(alias, tool, input, context)
+        },
+      },
+    })
+    const error = await nextMentionsKanban.sprints_read.run({ source: "sprints" }, methodCall("work")).catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(RegisterError)
+    expect((error as RegisterError).refusal.code).toBe("UNAVAILABLE")
+
+    const whatMentionsKanban = (await import("../../src/handlers/index.ts")).createHandlers({
+      ...deps,
+      provider: {
+        ...base,
+        call: async (alias, tool, input, context) => {
+          if (tool === "listJiraBoardSprints") {
+            throw new ProviderError("UNAVAILABLE", "Atlassian's listJiraBoardSprints failed: Board does not support sprints", "Try again.")
+          }
+          return base.call(alias, tool, input, context)
+        },
+      },
+    })
+    const skipped = (await whatMentionsKanban.sprints_read.run({ source: "sprints" }, methodCall("work"))) as Snapshot
+    expect(skipped.data.rows).toEqual([])
+  })
 })
 
 describe("the table builder", () => {

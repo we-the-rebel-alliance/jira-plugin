@@ -242,7 +242,7 @@ export async function readSprints(
     } catch (error) {
       // Only skip boards that explicitly report sprints unsupported (e.g. Kanban); upstream or missing-tool errors still fail.
       if (error instanceof ProviderError && error.code === "UNAVAILABLE") {
-        const reason = error.message.replace(/^Atlassian's\s+\S+\s+failed:\s*/i, "")
+        const reason = error.what.replace(/^Atlassian's\s+\S+\s+failed:\s*/i, "")
         if (/(?:does not support sprints|sprints?\s+(?:are|is)\s+not supported|not a scrum board|kanban)/i.test(reason)) continue
       }
       throw error

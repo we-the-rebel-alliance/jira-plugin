@@ -5,18 +5,22 @@
 // item's last update, so several updates between two reads are one event, for the latest. A work item is listed once it
 // was updated at least SETTLE_MS ago, so Jira's search index has caught up.
 //
-// The cursor holds, per site, the (update time, work item id) of the last item listed. JQL dates are read in the
-// signed-in person's Jira time zone and rounded to the minute, so the search names its window in minutes before now
-// (`updated >= "-<n>m"`), opens a little before the cursor and keeps only what comes after the cursor's exact position.
+// The cursor holds, per site, the (update time, work item id) of the last item listed, or the settled end timestamp
+// (`now - SETTLE_MS`) once a read exhausts the site so idle polls do not widen the JQL window indefinitely. JQL dates are
+// read in the signed-in person's Jira time zone and rounded to the minute, so the search names its window in minutes
+// before now (`updated >= "-<n>m"`), opens a little before the cursor and keeps only what comes after the cursor's exact
+// position.
 //
 // Nothing here names a provider endpoint: the read function is the provider client's aliased call.
 import {
+  errorCodeOf,
   eventsListResult,
   fitPage,
   makeEvent,
   parseEventsListInput,
   probeResult,
   screenEvents,
+  SourceError,
   type EventsListResult,
   type EventsOwner,
   type ProbeResult,
@@ -354,7 +358,7 @@ export async function readActivity(read: Read, alias: string, input: unknown, no
   const need = request.limit + 1
   const reads: { site: Site; from: Position; result: SiteRead }[] = []
   const failedSites: { site: Site; from: Position }[] = []
-  const failed: { external_id: string; code: string }[] = []
+  const failed: { external_id: string; code: string; retryAfterSec?: number }[] = []
   for (const entry of sites) {
     const from = state.sites.get(entry.cloudId) ?? { t: state.start, i: "" }
     try {
@@ -363,7 +367,15 @@ export async function readActivity(read: Read, alias: string, input: unknown, no
       // One site the provider cannot answer this time is a failed[] entry: the other sites' events are still delivered,
       // and this site's position stays where it was, so the next read retries it.
       failedSites.push({ site: entry, from })
-      failed.push({ external_id: entry.cloudId, code: error instanceof ProviderError ? error.code : "UNAVAILABLE" })
+      const retryAfterSec =
+        error instanceof SourceError && typeof error.retryAfterSec === "number" && Number.isSafeInteger(error.retryAfterSec) && error.retryAfterSec >= 0
+          ? error.retryAfterSec
+          : undefined
+      failed.push({
+        external_id: entry.cloudId,
+        code: error instanceof SourceError ? (errorCodeOf(error.code) ?? "UNAVAILABLE") : "UNAVAILABLE",
+        ...(retryAfterSec === undefined ? {} : { retryAfterSec }),
+      })
     }
   }
 
@@ -398,6 +410,17 @@ export async function readActivity(read: Read, alias: string, input: unknown, no
     consumed++
   }
   const refused = merged.slice(0, consumed).flatMap((change) => refusedIds.get(change.event.external_id) ?? [])
+  const unconsumedSites = new Set(merged.slice(consumed).map((change) => change.site))
+  // Once a site's read reaches the settled end with no event held back by the page cap or another site's boundary,
+  // advance its watermark to `end` so quiet polls do not widen `updated >= "-<n>m"` forever. Never move backwards or
+  // clear an item id when an event landed on the exact `end` millisecond.
+  for (const entry of reads) {
+    if (!entry.result.exhausted || entry.result.jammed !== undefined) continue
+    if (unconsumedSites.has(entry.site.cloudId)) continue
+    if (entry.result.changes.some((change) => change.at.t >= boundary)) continue
+    const current = positions.get(entry.site.cloudId) ?? entry.from
+    if (end > current.t) positions.set(entry.site.cloudId, { t: end, i: "" })
+  }
   const more = failed.length > 0 || consumed < merged.length || reads.some((entry) => !entry.result.exhausted)
   const cursor = encodeState(binding, { start: state.start, sites: positions })
   return eventsListResult({ source: SOURCE, account: alias, owner: who.owner }, listed.map((change) => change.event), cursor, more, {
