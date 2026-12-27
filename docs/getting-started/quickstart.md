@@ -7,7 +7,7 @@ This page assumes the plugin is installed and the account is signed in. [Install
 `/jira` prints the plugin's version, the OpenCode release, every alias and one next step:
 
 ```text
-Jira 0.0.0-beta.4 on OpenCode 2.6.7 (2.6.7).
+Jira 0.0.0-beta.5 on OpenCode 2.6.7 (2.6.7).
 State: ready.
 - work: ready
 Agents without the access rules: none.
@@ -17,7 +17,7 @@ Next step: nothing to do.
 The `status` method answers the same over RPC:
 
 ```json
-{ "name": "jira", "version": "0.0.0-beta.4", "host": { "version": "2.6.7", "range": "2.6.7", "tested": [] }, "state": "ready", "accounts": [{ "alias": "work", "state": "ready" }], "unguardedAgents": [], "nextStep": null }
+{ "name": "jira", "version": "0.0.0-beta.5", "host": { "version": "2.6.7", "range": "2.6.7", "tested": [] }, "state": "ready", "accounts": [{ "alias": "work", "state": "ready" }], "unguardedAgents": [], "nextStep": null }
 ```
 
 ## Read with the agent
