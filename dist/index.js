@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/jira-plugin 0.0.0-beta.3. Built by scripts/build.mjs; do not edit.
+// @we-the-rebel-alliance/jira-plugin 0.0.0-beta.4. Built by scripts/build.mjs; do not edit.
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -19756,6 +19756,22 @@ var ERROR_CODES = [
 function errorCodeOf(code) {
   return ERROR_CODES.includes(code) ? code : void 0;
 }
+var SourceError = class extends Error {
+  code;
+  what;
+  next;
+  retryAfterSec;
+  gap;
+  constructor(init) {
+    super(`${init.code}: ${init.what.replace(/[.\s]+$/, "")}. Next step: ${init.next}`);
+    this.name = "SourceError";
+    this.code = init.code;
+    this.what = init.what;
+    this.next = init.next;
+    if (init.retryAfterSec !== void 0) this.retryAfterSec = init.retryAfterSec;
+    if (init.gap !== void 0) this.gap = init.gap;
+  }
+};
 var SINCE_PATTERN = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2}))?$/;
 var SOURCE_PATTERN = /^[a-z][a-z0-9-]*$/;
 var SCOPE_KEY_PATTERN = /^[a-z][A-Za-z0-9_-]*$/;
@@ -28724,18 +28740,177 @@ function conflictUrl(url2, expected) {
   if (target.origin === expectedUrl.origin) return displayUrl(url2);
   return pathOf(target) === "" ? target.origin : `${target.origin}/\u2026`;
 }
-var ProviderError = class extends Error {
+var ProviderError = class extends SourceError {
   code;
-  next;
-  constructor(code, what, next) {
-    super(what);
+  constructor(code, what, next, retryAfterSec) {
+    super({ code, what, next, ...retryAfterSec === void 0 ? {} : { retryAfterSec } });
     this.name = "ProviderError";
     this.code = code;
-    this.next = next;
   }
 };
-var RATE_LIMIT = /rate.?limit|too many requests|\b429\b/i;
+var MAX_RATE_LIMIT_SCAN = 4096;
+var RATE_LIMIT_WORD = /\brate[-_ ]?limit|too[ \t]+many[ \t]+requests/i;
+var RATE_LIMIT_STATUS = /\b(?:http(?:\/\d(?:\.\d)?)?(?:[ \t]+status)?|http_status|status(?:[ \t]+code)?|statuscode|error(?:[ \t]+code)?)(?:[ \t]*[:=][ \t]*|[ \t]+)429\b/i;
+var RATE_LIMIT_JSON = /"(?:status(?:code)?|code)"[ \t]*:[ \t]*429\b/i;
+var RATE_LIMIT_LINE = /^[ \t]*429(?:[ \t]*(?:[:—–\r\n-]|$)|[ \t]+too[ \t]+many[ \t]+requests\b)/i;
+var MAX_RETRY_AFTER_CHARS = 256;
+var PLAIN_SECONDS = /^\d+(?:\.\d+)?$/;
+var MONTHS = {
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  may: 4,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11
+};
+var IMF_FIXDATE = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s+(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})\s+(\d{2}):(\d{2}):(\d{2})\s+GMT$/i;
+var RFC850_DATE = /^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s+(\d{1,2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})\s+GMT$/i;
+var ASCTIME_DATE = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{2}):(\d{2}):(\d{2})\s+(\d{4})$/i;
+var DMY_GMT_DATE = /^(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})\s+(\d{2}):(\d{2}):(\d{2})\s+GMT$/i;
+var ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):?(\d{2}))$/i;
+var RETRY_AFTER_PREFIX = /retry[-_ ]after[ \t]*[:=][ \t]*/i;
+var EXPLICIT_SECONDS = /^(\d+(?:\.\d+)?)[ \t]*(?:s|sec|secs|second|seconds)(?=$|[,);]|\.(?!\d))/i;
+var RETRY_AFTER_PHRASE = /\bretry[ \t]+after[ \t]+(\d+(?:\.\d+)?)(?:[ \t]*(?:s|sec|secs|second|seconds)(?=$|[,);]|\.(?!\d))|(?=$|[,);]|\.(?!\d)))/i;
 var HOST_DENIAL = /^Permission\.(?:Blocked|Declined|Corrected)Error$/;
+var normalizeZero = (value) => value === 0 ? 0 : value;
+function isRateLimitMessage(rawMessage) {
+  const sample = rawMessage.slice(0, MAX_RATE_LIMIT_SCAN);
+  return RATE_LIMIT_WORD.test(sample) || RATE_LIMIT_STATUS.test(sample) || RATE_LIMIT_JSON.test(sample) || RATE_LIMIT_LINE.test(sample);
+}
+function strictUtcMs(year, month, day, hour, minute, second, ms = 0) {
+  if (month < 0 || month > 11 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
+    return void 0;
+  }
+  const timestamp2 = Date.UTC(year, month, day, hour, minute, second, ms);
+  if (!Number.isFinite(timestamp2)) return void 0;
+  const check2 = new Date(timestamp2);
+  if (check2.getUTCFullYear() !== year || check2.getUTCMonth() !== month || check2.getUTCDate() !== day || check2.getUTCHours() !== hour || check2.getUTCMinutes() !== minute || check2.getUTCSeconds() !== second) {
+    return void 0;
+  }
+  return timestamp2;
+}
+function parseDateHeader(value) {
+  const imf = IMF_FIXDATE.exec(value) ?? DMY_GMT_DATE.exec(value);
+  if (imf !== null) {
+    const month = MONTHS[(imf[2] ?? "").toLowerCase()];
+    if (month === void 0) return void 0;
+    return strictUtcMs(Number(imf[3]), month, Number(imf[1]), Number(imf[4]), Number(imf[5]), Number(imf[6]));
+  }
+  const rfc850 = RFC850_DATE.exec(value);
+  if (rfc850 !== null) {
+    const month = MONTHS[(rfc850[2] ?? "").toLowerCase()];
+    if (month === void 0) return void 0;
+    const shortYear = Number(rfc850[3]);
+    const year = shortYear >= 50 ? 1900 + shortYear : 2e3 + shortYear;
+    return strictUtcMs(year, month, Number(rfc850[1]), Number(rfc850[4]), Number(rfc850[5]), Number(rfc850[6]));
+  }
+  const asctime = ASCTIME_DATE.exec(value);
+  if (asctime !== null) {
+    const month = MONTHS[(asctime[1] ?? "").toLowerCase()];
+    if (month === void 0) return void 0;
+    return strictUtcMs(Number(asctime[6]), month, Number(asctime[2]), Number(asctime[3]), Number(asctime[4]), Number(asctime[5]));
+  }
+  const iso = ISO_DATE_TIME.exec(value);
+  if (iso !== null) {
+    const frac = iso[7] === void 0 ? 0 : Math.floor(Number(`0.${iso[7]}`) * 1e3);
+    const base = strictUtcMs(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]), Number(iso[4]), Number(iso[5]), Number(iso[6]), frac);
+    if (base === void 0) return void 0;
+    const zone = iso[8] ?? "Z";
+    if (zone.toUpperCase() === "Z") return base;
+    const offsetHours = Number(iso[10]);
+    const offsetMinutes = Number(iso[11]);
+    if (offsetHours > 23 || offsetMinutes > 59) return void 0;
+    const offsetMs = (offsetHours * 60 + offsetMinutes) * 6e4;
+    return iso[9] === "+" ? base - offsetMs : base + offsetMs;
+  }
+  return void 0;
+}
+function trimTrailing(text4) {
+  let end = text4.length;
+  while (end > 0) {
+    const ch = text4.charCodeAt(end - 1);
+    if (ch === 46 || ch === 41 || ch === 32 || ch === 9 || ch === 10 || ch === 13) end--;
+    else break;
+  }
+  return text4.slice(0, end);
+}
+function parseRetryAfter(value, now = Date.now()) {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value < 0) return void 0;
+    const seconds2 = Math.ceil(value);
+    return Number.isSafeInteger(seconds2) ? normalizeZero(seconds2) : void 0;
+  }
+  if (typeof value !== "string") return void 0;
+  const trimmed = value.trim();
+  if (trimmed === "" || trimmed.length > MAX_RETRY_AFTER_CHARS) return void 0;
+  if (PLAIN_SECONDS.test(trimmed)) {
+    const seconds2 = Math.ceil(Number(trimmed));
+    return Number.isSafeInteger(seconds2) && seconds2 >= 0 ? normalizeZero(seconds2) : void 0;
+  }
+  const parsed2 = parseDateHeader(trimmed);
+  if (parsed2 === void 0) return void 0;
+  const seconds = Math.max(0, Math.ceil((parsed2 - now) / 1e3));
+  return Number.isSafeInteger(seconds) ? normalizeZero(seconds) : void 0;
+}
+function retryAfterHeader(headers, now) {
+  if (headers === null || typeof headers !== "object") return void 0;
+  if ("get" in headers && typeof headers.get === "function") {
+    try {
+      return parseRetryAfter(headers.get("retry-after"), now);
+    } catch {
+      return void 0;
+    }
+  }
+  if (!isRecord4(headers)) return void 0;
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === "retry-after") return parseRetryAfter(value, now);
+  }
+  return void 0;
+}
+function retryAfterFromObject(value, now) {
+  if (!isRecord4(value)) return void 0;
+  for (const key of ["retryAfterSec", "retryAfter", "retry_after_sec", "retry_after"]) {
+    const parsed2 = parseRetryAfter(value[key], now);
+    if (parsed2 !== void 0) return parsed2;
+  }
+  return retryAfterHeader(value.headers, now);
+}
+function retryAfterCandidate(rawMessage) {
+  const match = RETRY_AFTER_PREFIX.exec(rawMessage);
+  if (match === null) return void 0;
+  const start = match.index + match[0].length;
+  let slice = rawMessage.slice(start, start + MAX_RETRY_AFTER_CHARS);
+  const stop = slice.search(/[\r\n;]/);
+  if (stop >= 0) slice = slice.slice(0, stop);
+  const cleaned = trimTrailing(slice.trim());
+  return cleaned === "" ? void 0 : cleaned;
+}
+function retryAfterFromError(error2, rawMessage, now = Date.now()) {
+  const direct = retryAfterFromObject(error2, now);
+  if (direct !== void 0) return direct;
+  if (isRecord4(error2) && isRecord4(error2.data)) {
+    const nested = retryAfterFromObject(error2.data, now);
+    if (nested !== void 0) return nested;
+  }
+  const candidate = retryAfterCandidate(rawMessage);
+  if (candidate !== void 0) {
+    const exact = parseRetryAfter(candidate, now);
+    if (exact !== void 0) return exact;
+    const explicit = EXPLICIT_SECONDS.exec(candidate);
+    if (explicit?.[1] !== void 0) return parseRetryAfter(explicit[1], now);
+    return void 0;
+  }
+  const phrase = RETRY_AFTER_PHRASE.exec(rawMessage);
+  if (phrase?.[1] !== void 0) return parseRetryAfter(phrase[1], now);
+  return void 0;
+}
+var rateLimitNext = (retryAfterSec) => retryAfterSec !== void 0 ? `Wait ${retryAfterSec}s, then call it again with the same cursor.` : "Wait a minute, then call it again with the same cursor.";
 function hostDenial(error2) {
   let current = error2;
   for (let depth = 0; depth < 4; depth++) {
@@ -28834,9 +29009,12 @@ function createProvider(ctx, options, mcpAllowance) {
           throw new ProviderError("PERMISSION_DENIED", `OpenCode denied the nested ${tool} call for ${alias}: ${denied}`, DECLINED_NEXT_STEP);
         }
         if (isRecord4(error2) && error2._tag === "Tool.Error" && error2.error === void 0) {
-          const reason = upstreamText(String(error2.message ?? ""));
-          if (RATE_LIMIT.test(reason)) {
-            throw new ProviderError("RATE_LIMITED", `Atlassian's ${tool} is rate-limited: ${reason}`, "Wait a minute, then call it again with the same cursor.");
+          const rawMessage = String(error2.message ?? "");
+          const reason = upstreamText(rawMessage);
+          const isRateLimited = isRateLimitMessage(rawMessage) || error2.status === 429 || isRecord4(error2.data) && error2.data.status === 429;
+          if (isRateLimited) {
+            const retryAfterSec = retryAfterFromError(error2, rawMessage);
+            throw new ProviderError("RATE_LIMITED", `Atlassian's ${tool} is rate-limited: ${reason}`, rateLimitNext(retryAfterSec), retryAfterSec);
           }
           throw new ProviderError("UNAVAILABLE", `Atlassian's ${tool} failed: ${reason}`, "Run /jira, then call it again.");
         }
@@ -28974,7 +29152,17 @@ var ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[0-9]+$/;
 // src/errors.ts
 function refusalFor(error2, method, next) {
   if (error2 instanceof RegisterError) return error2;
-  if (error2 instanceof ProviderError) return new RegisterError(refusal(error2.code, error2.message, error2.next));
+  if (error2 instanceof ProviderError) {
+    if (error2.retryAfterSec !== void 0) return error2;
+    return new RegisterError(refusal(error2.code, error2.what, error2.next));
+  }
+  if (error2 instanceof SourceError) {
+    const code = errorCodeOf(error2.code) ?? "UNAVAILABLE";
+    if (error2.retryAfterSec !== void 0) {
+      return code === error2.code ? error2 : new SourceError({ code, what: error2.what, next: error2.next, retryAfterSec: error2.retryAfterSec, ...error2.gap === void 0 ? {} : { gap: error2.gap } });
+    }
+    return new RegisterError(refusal(code, error2.what, error2.next));
+  }
   return new RegisterError(refusal("UNAVAILABLE", `${method} failed: ${safeReason(error2)}`, next));
 }
 
@@ -29299,7 +29487,12 @@ async function readActivity(read, alias, input, now, site) {
       reads.push({ site: entry, from, result: await siteChanges(read, alias, entry, from, now, end, need) });
     } catch (error2) {
       failedSites.push({ site: entry, from });
-      failed.push({ external_id: entry.cloudId, code: error2 instanceof ProviderError ? error2.code : "UNAVAILABLE" });
+      const retryAfterSec = error2 instanceof SourceError && typeof error2.retryAfterSec === "number" && Number.isSafeInteger(error2.retryAfterSec) && error2.retryAfterSec >= 0 ? error2.retryAfterSec : void 0;
+      failed.push({
+        external_id: entry.cloudId,
+        code: error2 instanceof SourceError ? errorCodeOf(error2.code) ?? "UNAVAILABLE" : "UNAVAILABLE",
+        ...retryAfterSec === void 0 ? {} : { retryAfterSec }
+      });
     }
   }
   const boundary = Math.min(...reads.map((entry) => entry.result.boundary));
@@ -29325,6 +29518,14 @@ async function readActivity(read, alias, input, now, site) {
     consumed++;
   }
   const refused = merged.slice(0, consumed).flatMap((change) => refusedIds.get(change.event.external_id) ?? []);
+  const unconsumedSites = new Set(merged.slice(consumed).map((change) => change.site));
+  for (const entry of reads) {
+    if (!entry.result.exhausted || entry.result.jammed !== void 0) continue;
+    if (unconsumedSites.has(entry.site.cloudId)) continue;
+    if (entry.result.changes.some((change) => change.at.t >= boundary)) continue;
+    const current = positions.get(entry.site.cloudId) ?? entry.from;
+    if (end > current.t) positions.set(entry.site.cloudId, { t: end, i: "" });
+  }
   const more = failed.length > 0 || consumed < merged.length || reads.some((entry) => !entry.result.exhausted);
   const cursor = encodeState(binding, { start: state.start, sites: positions });
   return eventsListResult({ source: SOURCE2, account: alias, owner: who.owner }, listed.map((change) => change.event), cursor, more, {
@@ -30332,7 +30533,7 @@ async function readSprints(read, alias, input, now, profileSite) {
       sprintAnswer = await read(SPRINTS_TOOL, { cloudId, boardId: Number(boardId), state: "all", maxResults: SPRINT_PAGE });
     } catch (error2) {
       if (error2 instanceof ProviderError && error2.code === "UNAVAILABLE") {
-        const reason = error2.message.replace(/^Atlassian's\s+\S+\s+failed:\s*/i, "");
+        const reason = error2.what.replace(/^Atlassian's\s+\S+\s+failed:\s*/i, "");
         if (/(?:does not support sprints|sprints?\s+(?:are|is)\s+not supported|not a scrum board|kanban)/i.test(reason)) continue;
       }
       throw error2;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
+import { SourceError, type EventsListResult } from "@we-the-rebel-alliance/plugin-contract/events"
 import { RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
 import { manifest } from "../../src/manifest.ts"
-import type { EventsListResult } from "@we-the-rebel-alliance/plugin-contract/events"
 import { FakeJira, NOW, type FakeSite } from "../support/fake-jira.ts"
 import { createHandlers } from "../../src/handlers/index.ts"
 import { ProviderError } from "../../src/provider/atlassian.ts"
@@ -178,6 +178,265 @@ describe("the Jira activity page", () => {
     expect(page.events).toEqual([])
     expect(page.more).toBe(false)
     expect(page.cursor.length).toBeGreaterThan(0)
+  })
+
+  test("an idle poll advances the cursor watermark to settled end so later polls do not widen the JQL window", async () => {
+    const decodeCursor = (cursor: string) => JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { f: number; p: Record<string, [number, string]> }
+    const fake = new FakeJira()
+    let currentNow = NOW
+    const { deps } = handlerDeps(fake)
+    const handlers = createHandlers({ ...deps, now: () => currentNow })
+
+    const first = await call(handlers, { source: "jira", since: "2026-11-25T11:30:00.000Z" })
+    expect(first.events).toEqual([])
+    expect(first.more).toBe(false)
+    const settledEnd = NOW - 5 * 60_000
+    expect(decodeCursor(first.cursor).p["cloud-work-1"]).toEqual([settledEnd, ""])
+
+    // Two hours later with no new updates, the search opens from settledEnd (plus 2m margin), not from since.
+    currentNow = NOW + 2 * 3_600_000
+    fake.calls.length = 0
+    const second = await call(handlers, { source: "jira", cursor: first.cursor })
+    expect(second.events).toEqual([])
+    expect(second.more).toBe(false)
+    const search = fake.calls.find((entry) => entry.tool === "searchJiraIssuesUsingJql")
+    expect(String(search?.input.jql)).toContain('updated >= "-127m"')
+    expect(decodeCursor(second.cursor).p["cloud-work-1"]).toEqual([currentNow - 5 * 60_000, ""])
+  })
+
+  test("an idle poll with since inside the settle lag never moves the cursor backwards", async () => {
+    const decodeCursor = (cursor: string) => JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { f: number; p: Record<string, [number, string]> }
+    const { handlers } = handlerDeps()
+    const recentSince = "2026-11-25T11:58:00.000Z"
+    const page = await call(handlers, { source: "jira", since: recentSince })
+    expect(page.events).toEqual([])
+    expect(page.more).toBe(false)
+    expect(decodeCursor(page.cursor).p["cloud-work-1"]).toEqual([Date.parse(recentSince), ""])
+  })
+
+  test("an event on the exact settled end millisecond keeps its id in the cursor and is not duplicated", async () => {
+    const decodeCursor = (cursor: string) => JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { f: number; p: Record<string, [number, string]> }
+    const settledEnd = NOW - 5 * 60_000
+    const fake = new FakeJira()
+    fake.set("work", {
+      person: { accountId: "acc-work-ana", displayName: "Ana Silva" },
+      sites: [
+        {
+          cloudId: "cloud-work-1",
+          url: "https://acme-work.atlassian.net",
+          issues: [
+            {
+              id: "1050",
+              key: "OPS-50",
+              summary: "On settle boundary",
+              updated: new Date(settledEnd).toISOString().replace("Z", "+0000"),
+              status: "To Do",
+              category: "To Do",
+              type: "Task",
+              priority: "Low",
+              assignee: { accountId: "acc-work-ana", displayName: "Ana Silva" },
+              reporter: { accountId: "acc-work-ana", displayName: "Ana Silva" },
+            },
+          ],
+        },
+      ],
+    })
+    const { handlers } = handlerDeps(fake)
+    const first = await call(handlers, { source: "jira" })
+    expect(first.events.map((event) => event.title)).toEqual(["OPS-50: On settle boundary"])
+    expect(first.more).toBe(false)
+    expect(decodeCursor(first.cursor).p["cloud-work-1"]).toEqual([settledEnd, "1050"])
+
+    const second = await call(handlers, { source: "jira", cursor: first.cursor })
+    expect(second.events).toEqual([])
+    expect(second.more).toBe(false)
+  })
+
+  test("an exhausted site does not advance past an event held back by another site's page boundary", async () => {
+    const decodeCursor = (cursor: string) => JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { f: number; p: Record<string, [number, string]> }
+    const fake = new FakeJira()
+    const base = {
+      status: "To Do",
+      category: "To Do",
+      type: "Task",
+      priority: "Low",
+      assignee: { accountId: "acc-work-ana", displayName: "Ana Silva" },
+      reporter: { accountId: "acc-work-ana", displayName: "Ana Silva" },
+    }
+    const site1Issues = Array.from({ length: 120 }, (_, index) => ({
+      ...base,
+      id: String(1000 + index),
+      key: `A-${index}`,
+      summary: `Site 1 item ${index}`,
+      updated: new Date(NOW - 3_600_000 - (120 - index) * 10_000).toISOString().replace("Z", "+0000"),
+    }))
+    const site2Issues = [
+      {
+        ...base,
+        id: "5001",
+        key: "B-1",
+        summary: "Site 2 later item",
+        updated: new Date(NOW - 1_800_000).toISOString().replace("Z", "+0000"),
+      },
+    ]
+    fake.set("work", {
+      person: { accountId: "acc-work-ana", displayName: "Ana Silva" },
+      sites: [
+        { cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", issues: site1Issues },
+        { cloudId: "cloud-work-2", url: "https://ops-work.atlassian.net", issues: site2Issues },
+      ],
+    })
+    const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: {} } })
+    const first = await call(handlers, { source: "jira", limit: 10 })
+    expect(first.more).toBe(true)
+    expect(first.events.every((event) => event.title.startsWith("A-"))).toBe(true)
+    expect(decodeCursor(first.cursor).p["cloud-work-2"]?.[0]).toBeLessThan(NOW - 1_800_000)
+
+    const seen = new Set(first.events.map((event) => event.external_id))
+    let cursor = first.cursor
+    let more = first.more
+    while (more) {
+      const next = await call(handlers, { source: "jira", limit: 50, cursor })
+      for (const event of next.events) {
+        expect(seen.has(event.external_id)).toBe(false)
+        seen.add(event.external_id)
+      }
+      cursor = next.cursor
+      more = next.more
+    }
+    expect(seen.size).toBe(121)
+    expect([...seen].some((id) => id.startsWith("cloud-work-2/5001@"))).toBe(true)
+  })
+
+  test("a site rate-limit surfaces retryAfterSec in failed[] while other sites still list", async () => {
+    const { deps } = handlerDeps(new FakeJira(), { access: "all", accounts: { work: {}, personal: {} } })
+    const base = deps.provider
+    const handlers = createHandlers({
+      ...deps,
+      provider: {
+        ...base,
+        call: async (alias, tool, input, context) => {
+          if (tool === "searchJiraIssuesUsingJql" && input.cloudId === "cloud-work-2") {
+            throw new ProviderError("RATE_LIMITED", "Atlassian's searchJiraIssuesUsingJql is rate-limited", "Wait 45s.", 45)
+          }
+          return base.call(alias, tool, input, context)
+        },
+      },
+    })
+    const page = await call(handlers, { source: "jira" })
+    expect(page.events.map((event) => event.title)).toEqual(["OPS-42: Queue migration notes", "OPS-43: Rehearsal passed"])
+    expect(page.failed).toEqual([{ external_id: "cloud-work-2", code: "RATE_LIMITED", retryAfterSec: 45 }])
+    expect(page.more).toBe(true)
+
+    const unknownHandlers = createHandlers({
+      ...deps,
+      provider: {
+        ...base,
+        call: async (alias, tool, input, context) => {
+          if (tool === "searchJiraIssuesUsingJql" && input.cloudId === "cloud-work-2") {
+            throw new SourceError({ code: "VENDOR_BOOM", what: "boom", next: "Wait.", retryAfterSec: 15 })
+          }
+          return base.call(alias, tool, input, context)
+        },
+      },
+    })
+    const normalizedPage = await call(unknownHandlers, { source: "jira" })
+    expect(normalizedPage.failed).toEqual([{ external_id: "cloud-work-2", code: "UNAVAILABLE", retryAfterSec: 15 }])
+  })
+
+  test("an account-level rate limit with retryAfterSec surfaces a SourceError", async () => {
+    const { deps } = handlerDeps()
+    const base = deps.provider
+    const handlers = createHandlers({
+      ...deps,
+      provider: {
+        ...base,
+        call: async (alias, tool, input, context) => {
+          if (tool === "atlassianUserInfo") {
+            throw new ProviderError("RATE_LIMITED", "Atlassian's atlassianUserInfo is rate-limited", "Wait 30s.", 30)
+          }
+          return base.call(alias, tool, input, context)
+        },
+      },
+    })
+    const error = await call(handlers, { source: "jira" }).catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(SourceError)
+    expect((error as SourceError).code).toBe("RATE_LIMITED")
+    expect((error as SourceError).retryAfterSec).toBe(30)
+  })
+
+  test("an explicit 90-day since paginates across multiple pages and restarts without duplicates or gaps", async () => {
+    const ninetyDaysMs = 90 * 24 * 3_600_000
+    const sinceIso = new Date(NOW - ninetyDaysMs).toISOString()
+    const total = 250
+    const base = {
+      status: "In Progress",
+      category: "In Progress",
+      type: "Task",
+      priority: "Medium",
+      assignee: { accountId: "acc-work-ana", displayName: "Ana Silva" },
+      reporter: { accountId: "acc-work-kai", displayName: "Kai Mensah" },
+    }
+    const issues = [
+      // Outside the 90-day window: must never appear.
+      {
+        ...base,
+        id: "900",
+        key: "OPS-OLD",
+        summary: "Too old",
+        updated: new Date(NOW - 95 * 24 * 3_600_000).toISOString().replace("Z", "+0000"),
+      },
+      ...Array.from({ length: total }, (_, index) => {
+        // Put pairs on the same millisecond every 10th issue to stress boundary paging.
+        const step = Math.floor(index / 2) * 2
+        const offset = ninetyDaysMs - (step + 1) * 30 * 60_000
+        return {
+          ...base,
+          id: String(2000 + index),
+          key: `OPS-${String(index).padStart(3, "0")}`,
+          summary: `Backfill item ${index}`,
+          updated: new Date(NOW - offset).toISOString().replace("Z", "+0000"),
+        }
+      }),
+    ]
+    const fake = new FakeJira()
+    fake.set("work", {
+      person: { accountId: "acc-work-ana", displayName: "Ana Silva" },
+      sites: [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", issues }],
+    })
+
+    const collected: string[] = []
+    let cursor: string | undefined
+    let more = true
+    let pages = 0
+    while (more) {
+      // Fresh handler table per page simulates a full restart carrying only the cursor.
+      const { handlers } = handlerDeps(fake)
+      const page = await call(handlers, cursor === undefined ? { source: "jira", since: sinceIso, limit: 60 } : { source: "jira", cursor, limit: 60 })
+      if (pages === 0) {
+        const firstSearch = fake.calls.find((entry) => entry.tool === "searchJiraIssuesUsingJql")
+        expect(String(firstSearch?.input.jql)).toContain('updated >= "-129602m"')
+      }
+      collected.push(...page.events.map((event) => event.external_id))
+      cursor = page.cursor
+      more = page.more
+      pages++
+      expect(pages).toBeLessThan(15)
+    }
+
+    expect(pages).toBeGreaterThan(2)
+    expect(collected).toHaveLength(total)
+    expect(new Set(collected).size).toBe(total)
+    expect(collected.some((id) => id.startsWith("cloud-work-1/900@"))).toBe(false)
+
+    // Subsequent idle poll uses the settled watermark, not the 90-day since window.
+    fake.calls.length = 0
+    const { handlers } = handlerDeps(fake)
+    const idle = await call(handlers, { source: "jira", cursor })
+    expect(idle.events).toEqual([])
+    expect(idle.more).toBe(false)
+    const idleSearch = fake.calls.find((entry) => entry.tool === "searchJiraIssuesUsingJql")
+    expect(String(idleSearch?.input.jql)).toContain('updated >= "-7m"')
   })
 
   test("a cursor issued for work is CURSOR_INVALID under personal", async () => {

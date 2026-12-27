@@ -105,7 +105,7 @@
                 "hash": "sha256:7f19f9c24f9e2262511045018ce8700208d0e17417ba6122367ae86e9883d376"
               }
             ],
-            "cursor": "eyJ2IjoyLCJzIjoiamlyYSIsImIiOiJkNjJmNGRkMmIxNjhjYTkxIiwiZiI6MTc5NTUyMTYwMDAwMCwicCI6eyJjbG91ZC13b3JrLTEiOlsxNzk1NjAyNjAwMDAwLCIxMDQzIl19fQ",
+            "cursor": "eyJ2IjoyLCJzIjoiamlyYSIsImIiOiJkNjJmNGRkMmIxNjhjYTkxIiwiZiI6MTc5NTUyMTYwMDAwMCwicCI6eyJjbG91ZC13b3JrLTEiOlsxNzk1NjA3NzAwMDAwLCIiXX19",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/jira-plugin",
@@ -127,7 +127,7 @@
               "label": "Ana Silva"
             },
             "events": [],
-            "cursor": "eyJ2IjoyLCJzIjoiamlyYSIsImIiOiJkNjJmNGRkMmIxNjhjYTkxIiwiZiI6MTc5NTYwNjIwMDAwMCwicCI6eyJjbG91ZC13b3JrLTEiOlsxNzk1NjA2MjAwMDAwLCIiXX19",
+            "cursor": "eyJ2IjoyLCJzIjoiamlyYSIsImIiOiJkNjJmNGRkMmIxNjhjYTkxIiwiZiI6MTc5NTYwNjIwMDAwMCwicCI6eyJjbG91ZC13b3JrLTEiOlsxNzk1NjA3NzAwMDAwLCIiXX19",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/jira-plugin",
@@ -180,7 +180,7 @@
                 "hash": "sha256:3f934e6cb5f41e8dd6baae8f39df04aa4ca4250db84e5704054e0cbbf9997913"
               }
             ],
-            "cursor": "eyJ2IjoyLCJzIjoiamlyYSIsImIiOiJkYTkyNjYxZDI0MDhlZTgzIiwiZiI6MTc5NTUyMTYwMDAwMCwicCI6eyJjbG91ZC1wZXJzb25hbC0xIjpbMTc5NTU0MzIwMDAwMCwiNzAwNyJdfX0",
+            "cursor": "eyJ2IjoyLCJzIjoiamlyYSIsImIiOiJkYTkyNjYxZDI0MDhlZTgzIiwiZiI6MTc5NTUyMTYwMDAwMCwicCI6eyJjbG91ZC1wZXJzb25hbC0xIjpbMTc5NTYwNzcwMDAwMCwiIl19fQ",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/jira-plugin",
@@ -392,7 +392,7 @@
     ],
     "status": {
       "name": "jira",
-      "version": "0.0.0-beta.3",
+      "version": "0.0.0-beta.4",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",

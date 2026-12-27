@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.0-beta.4 (2026-12-27)
+
+- **Idle cursor watermark:** `events_list` advances each exhausted site's cursor watermark to the settled end time
+  (`now - 5m`) when no event is held back by a page cap or another site's boundary, preventing idle polls from widening
+  the JQL `updated >= "-<n>m"` window indefinitely. A `since` inside the settle lag never moves the cursor backwards,
+  and an event on the exact settled millisecond keeps its id.
+- **Rate-limit handling:** `429` and `Retry-After` responses (seconds, HTTP-dates, ISO-8601 date-times, multiline
+  messages and structured fields) map to `SourceError` with `code: "RATE_LIMITED"` and whole-second `retryAfterSec`.
+  Site-level rate limits forward `retryAfterSec` over RPC in `events_list` `failed[]` while other sites still list.
+  Top-level refusals keep `retryAfterSec` for in-process callers and state the wait in `next`; `plugin-contract`
+  v0.0.0-beta.3 does not yet carry top-level `retryAfterSec` over RPC.
+- **90-day backfill tests:** keeps the 24-hour default when neither `cursor` nor `since` is passed, and adds tests
+  proving explicit 90-day `since` windows paginate across multiple pages and restarts without duplicates or gaps.
+
 ## 0.0.0-beta.3 (2026-12-27)
 
 - **Contract:** moves to `plugin-contract` v0.0.0-beta.3, commit `adf52f959f68bab604d8a28c457f7d60a1517986`.

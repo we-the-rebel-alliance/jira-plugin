@@ -7,7 +7,7 @@
 import { randomUUID } from "node:crypto"
 import type { Plugin } from "@opencode/plugin"
 import { serverOf, toolAction } from "@we-the-rebel-alliance/plugin-contract/access"
-import type { ErrorCode } from "@we-the-rebel-alliance/plugin-contract/events"
+import { SourceError, type ErrorCode } from "@we-the-rebel-alliance/plugin-contract/events"
 import { DECLINED_NEXT_STEP } from "@we-the-rebel-alliance/plugin-contract/register"
 import { safeReason, upstreamText } from "../redact.ts"
 import type { McpActionAllowance } from "@we-the-rebel-alliance/plugin-contract/register"
@@ -82,14 +82,12 @@ export function conflictUrl(url: string, expected: string): string {
 }
 
 /** A flight of the failure that stops a read; the handler maps it to the contract's refusal. */
-export class ProviderError extends Error {
-  readonly code: ErrorCode
-  readonly next: string
-  constructor(code: ErrorCode, what: string, next: string) {
-    super(what)
+export class ProviderError extends SourceError {
+  override readonly code: ErrorCode
+  constructor(code: ErrorCode, what: string, next: string, retryAfterSec?: number) {
+    super({ code, what, next, ...(retryAfterSec === undefined ? {} : { retryAfterSec }) })
     this.name = "ProviderError"
     this.code = code
-    this.next = next
   }
 }
 
@@ -122,8 +120,203 @@ export interface Provider {
   available(alias: string, tool: string): Promise<void>
 }
 
-const RATE_LIMIT = /rate.?limit|too many requests|\b429\b/i
+const MAX_RATE_LIMIT_SCAN = 4096
+const RATE_LIMIT_WORD = /\brate[-_ ]?limit|too[ \t]+many[ \t]+requests/i
+const RATE_LIMIT_STATUS =
+  /\b(?:http(?:\/\d(?:\.\d)?)?(?:[ \t]+status)?|http_status|status(?:[ \t]+code)?|statuscode|error(?:[ \t]+code)?)(?:[ \t]*[:=][ \t]*|[ \t]+)429\b/i
+const RATE_LIMIT_JSON = /"(?:status(?:code)?|code)"[ \t]*:[ \t]*429\b/i
+const RATE_LIMIT_LINE = /^[ \t]*429(?:[ \t]*(?:[:—–\r\n-]|$)|[ \t]+too[ \t]+many[ \t]+requests\b)/i
+const MAX_RETRY_AFTER_CHARS = 256
+const PLAIN_SECONDS = /^\d+(?:\.\d+)?$/
+const MONTHS: Readonly<Record<string, number>> = {
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  may: 4,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11,
+}
+const IMF_FIXDATE =
+  /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s+(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})\s+(\d{2}):(\d{2}):(\d{2})\s+GMT$/i
+const RFC850_DATE =
+  /^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s+(\d{1,2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})\s+GMT$/i
+const ASCTIME_DATE =
+  /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{2}):(\d{2}):(\d{2})\s+(\d{4})$/i
+const DMY_GMT_DATE =
+  /^(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})\s+(\d{2}):(\d{2}):(\d{2})\s+GMT$/i
+const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):?(\d{2}))$/i
+const RETRY_AFTER_PREFIX = /retry[-_ ]after[ \t]*[:=][ \t]*/i
+const EXPLICIT_SECONDS = /^(\d+(?:\.\d+)?)[ \t]*(?:s|sec|secs|second|seconds)(?=$|[,);]|\.(?!\d))/i
+const RETRY_AFTER_PHRASE =
+  /\bretry[ \t]+after[ \t]+(\d+(?:\.\d+)?)(?:[ \t]*(?:s|sec|secs|second|seconds)(?=$|[,);]|\.(?!\d))|(?=$|[,);]|\.(?!\d)))/i
 const HOST_DENIAL = /^Permission\.(?:Blocked|Declined|Corrected)Error$/
+
+const normalizeZero = (value: number) => (value === 0 ? 0 : value)
+
+/** True when `rawMessage` carries a rate-limit error signal, bounded to avoid slow scans on large upstream text. */
+export function isRateLimitMessage(rawMessage: string): boolean {
+  const sample = rawMessage.slice(0, MAX_RATE_LIMIT_SCAN)
+  return RATE_LIMIT_WORD.test(sample) || RATE_LIMIT_STATUS.test(sample) || RATE_LIMIT_JSON.test(sample) || RATE_LIMIT_LINE.test(sample)
+}
+
+/** Build a UTC epoch ms timestamp only when all calendar and clock fields are in range and do not roll over. */
+function strictUtcMs(year: number, month: number, day: number, hour: number, minute: number, second: number, ms = 0): number | undefined {
+  if (month < 0 || month > 11 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
+    return undefined
+  }
+  const timestamp = Date.UTC(year, month, day, hour, minute, second, ms)
+  if (!Number.isFinite(timestamp)) return undefined
+  const check = new Date(timestamp)
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month ||
+    check.getUTCDate() !== day ||
+    check.getUTCHours() !== hour ||
+    check.getUTCMinutes() !== minute ||
+    check.getUTCSeconds() !== second
+  ) {
+    return undefined
+  }
+  return timestamp
+}
+
+/** Parse a validated HTTP-date (all RFC 9110 forms in GMT) or ISO-8601 date-time into UTC epoch milliseconds. */
+function parseDateHeader(value: string): number | undefined {
+  const imf = IMF_FIXDATE.exec(value) ?? DMY_GMT_DATE.exec(value)
+  if (imf !== null) {
+    const month = MONTHS[(imf[2] ?? "").toLowerCase()]
+    if (month === undefined) return undefined
+    return strictUtcMs(Number(imf[3]), month, Number(imf[1]), Number(imf[4]), Number(imf[5]), Number(imf[6]))
+  }
+  const rfc850 = RFC850_DATE.exec(value)
+  if (rfc850 !== null) {
+    const month = MONTHS[(rfc850[2] ?? "").toLowerCase()]
+    if (month === undefined) return undefined
+    const shortYear = Number(rfc850[3])
+    const year = shortYear >= 50 ? 1900 + shortYear : 2000 + shortYear
+    return strictUtcMs(year, month, Number(rfc850[1]), Number(rfc850[4]), Number(rfc850[5]), Number(rfc850[6]))
+  }
+  const asctime = ASCTIME_DATE.exec(value)
+  if (asctime !== null) {
+    const month = MONTHS[(asctime[1] ?? "").toLowerCase()]
+    if (month === undefined) return undefined
+    // RFC 9110 §5.6.7: asctime() dates are always GMT regardless of host timezone.
+    return strictUtcMs(Number(asctime[6]), month, Number(asctime[2]), Number(asctime[3]), Number(asctime[4]), Number(asctime[5]))
+  }
+  const iso = ISO_DATE_TIME.exec(value)
+  if (iso !== null) {
+    const frac = iso[7] === undefined ? 0 : Math.floor(Number(`0.${iso[7]}`) * 1000)
+    const base = strictUtcMs(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]), Number(iso[4]), Number(iso[5]), Number(iso[6]), frac)
+    if (base === undefined) return undefined
+    const zone = iso[8] ?? "Z"
+    if (zone.toUpperCase() === "Z") return base
+    const offsetHours = Number(iso[10])
+    const offsetMinutes = Number(iso[11])
+    if (offsetHours > 23 || offsetMinutes > 59) return undefined
+    const offsetMs = (offsetHours * 60 + offsetMinutes) * 60_000
+    return iso[9] === "+" ? base - offsetMs : base + offsetMs
+  }
+  return undefined
+}
+
+/** Strip trailing `.`, `)` and ASCII whitespace in O(n) without a backtracking regex. */
+function trimTrailing(text: string): string {
+  let end = text.length
+  while (end > 0) {
+    const ch = text.charCodeAt(end - 1)
+    if (ch === 46 || ch === 41 || ch === 32 || ch === 9 || ch === 10 || ch === 13) end--
+    else break
+  }
+  return text.slice(0, end)
+}
+
+/** Parse a `Retry-After` delay (seconds), HTTP-date, or ISO-8601 date-time into whole non-negative seconds from `now`. */
+export function parseRetryAfter(value: unknown, now = Date.now()): number | undefined {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value < 0) return undefined
+    const seconds = Math.ceil(value)
+    return Number.isSafeInteger(seconds) ? normalizeZero(seconds) : undefined
+  }
+  if (typeof value !== "string") return undefined
+  const trimmed = value.trim()
+  if (trimmed === "" || trimmed.length > MAX_RETRY_AFTER_CHARS) return undefined
+  if (PLAIN_SECONDS.test(trimmed)) {
+    const seconds = Math.ceil(Number(trimmed))
+    return Number.isSafeInteger(seconds) && seconds >= 0 ? normalizeZero(seconds) : undefined
+  }
+  const parsed = parseDateHeader(trimmed)
+  if (parsed === undefined) return undefined
+  const seconds = Math.max(0, Math.ceil((parsed - now) / 1000))
+  return Number.isSafeInteger(seconds) ? normalizeZero(seconds) : undefined
+}
+
+function retryAfterHeader(headers: unknown, now: number): number | undefined {
+  if (headers === null || typeof headers !== "object") return undefined
+  if ("get" in headers && typeof headers.get === "function") {
+    try {
+      return parseRetryAfter((headers as { get(name: string): unknown }).get("retry-after"), now)
+    } catch {
+      return undefined
+    }
+  }
+  if (!isRecord(headers)) return undefined
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === "retry-after") return parseRetryAfter(value, now)
+  }
+  return undefined
+}
+
+function retryAfterFromObject(value: unknown, now: number): number | undefined {
+  if (!isRecord(value)) return undefined
+  for (const key of ["retryAfterSec", "retryAfter", "retry_after_sec", "retry_after"]) {
+    const parsed = parseRetryAfter(value[key], now)
+    if (parsed !== undefined) return parsed
+  }
+  return retryAfterHeader(value.headers, now)
+}
+
+function retryAfterCandidate(rawMessage: string): string | undefined {
+  const match = RETRY_AFTER_PREFIX.exec(rawMessage)
+  if (match === null) return undefined
+  const start = match.index + match[0].length
+  let slice = rawMessage.slice(start, start + MAX_RETRY_AFTER_CHARS)
+  const stop = slice.search(/[\r\n;]/)
+  if (stop >= 0) slice = slice.slice(0, stop)
+  const cleaned = trimTrailing(slice.trim())
+  return cleaned === "" ? undefined : cleaned
+}
+
+/** Extract `Retry-After` seconds from a rate-limit error object or its message text. */
+export function retryAfterFromError(error: unknown, rawMessage: string, now = Date.now()): number | undefined {
+  const direct = retryAfterFromObject(error, now)
+  if (direct !== undefined) return direct
+  if (isRecord(error) && isRecord(error.data)) {
+    const nested = retryAfterFromObject(error.data, now)
+    if (nested !== undefined) return nested
+  }
+  const candidate = retryAfterCandidate(rawMessage)
+  if (candidate !== undefined) {
+    const exact = parseRetryAfter(candidate, now)
+    if (exact !== undefined) return exact
+    const explicit = EXPLICIT_SECONDS.exec(candidate)
+    if (explicit?.[1] !== undefined) return parseRetryAfter(explicit[1], now)
+    return undefined
+  }
+  const phrase = RETRY_AFTER_PHRASE.exec(rawMessage)
+  if (phrase?.[1] !== undefined) return parseRetryAfter(phrase[1], now)
+  return undefined
+}
+
+const rateLimitNext = (retryAfterSec: number | undefined) =>
+  retryAfterSec !== undefined
+    ? `Wait ${retryAfterSec}s, then call it again with the same cursor.`
+    : "Wait a minute, then call it again with the same cursor."
 
 /** The host's permission denial inside a nested tool error, with its reason, or undefined for any other failure. */
 function hostDenial(error: unknown): string | undefined {
@@ -238,9 +431,12 @@ export function createProvider(ctx: Pick<Plugin.Context, "tool" | "mcp">, option
         }
         // OpenCode's Tool.Error for a call the vendor refused (MCP isError) has no cause; host permission denial was handled above.
         if (isRecord(error) && error._tag === "Tool.Error" && error.error === undefined) {
-          const reason = upstreamText(String(error.message ?? ""))
-          if (RATE_LIMIT.test(reason)) {
-            throw new ProviderError("RATE_LIMITED", `Atlassian's ${tool} is rate-limited: ${reason}`, "Wait a minute, then call it again with the same cursor.")
+          const rawMessage = String(error.message ?? "")
+          const reason = upstreamText(rawMessage)
+          const isRateLimited = isRateLimitMessage(rawMessage) || error.status === 429 || (isRecord(error.data) && error.data.status === 429)
+          if (isRateLimited) {
+            const retryAfterSec = retryAfterFromError(error, rawMessage)
+            throw new ProviderError("RATE_LIMITED", `Atlassian's ${tool} is rate-limited: ${reason}`, rateLimitNext(retryAfterSec), retryAfterSec)
           }
           throw new ProviderError("UNAVAILABLE", `Atlassian's ${tool} failed: ${reason}`, "Run /jira, then call it again.")
         }

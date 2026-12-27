@@ -111,7 +111,7 @@ describe("the README", () => {
   })
 
   test("names the beta tag a consumer pins", () => {
-    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.3")
+    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.4")
   })
 
   test("every install line in the README and the docs names the package's version", () => {
@@ -151,8 +151,8 @@ describe("the manifest", () => {
     packages?: Record<string, { version?: string; resolved?: string } | undefined>
   }
 
-  test("is on version 0.0.0-beta.3, private, and publishes nothing to npm", () => {
-    expect(manifest.version).toBe("0.0.0-beta.3")
+  test("is on version 0.0.0-beta.4, private, and publishes nothing to npm", () => {
+    expect(manifest.version).toBe("0.0.0-beta.4")
     expect(manifest.private).toBe(true)
   })
 
