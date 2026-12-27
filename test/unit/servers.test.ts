@@ -91,9 +91,23 @@ describe("the site profile", () => {
   })
 })
 
-test("the connection screen describes only the requested Atlassian scopes", () => {
+test("the connection sidecar stays host-owned, neutral and describes only the requested Atlassian scopes", () => {
   const file = new URL("../../presentation.v1.json", import.meta.url)
-  const { connection } = JSON.parse(readFileSync(file, "utf8"))
+  const presentation = JSON.parse(readFileSync(file, "utf8")) as {
+    schemaVersion: number
+    provider: { id: string; label: string }
+    connection: { accountLabel: string; instructions: string; setup?: unknown; scopeDescriptions: Record<string, string> }
+  }
+  expect(presentation.schemaVersion).toBe(1)
+  expect(presentation.provider).toEqual({ id: "jira", label: "Jira" })
+  expect(presentation.connection.setup).toBeUndefined()
+  expect(presentation.connection.instructions).not.toMatch(/<[a-z/][^>]*>/iu)
+  expect(presentation.connection.instructions).not.toMatch(/https?:\/\//u)
   const scopes = OAUTH_SCOPE.split(" ")
-  expect(Object.keys(connection.scopeDescriptions).sort()).toEqual(scopes.sort())
+  expect(Object.keys(presentation.connection.scopeDescriptions).sort()).toEqual(scopes.sort())
+  for (const scope of scopes) {
+    const description = presentation.connection.scopeDescriptions[scope] ?? ""
+    expect(description.trim().length, `${scope} has no useful description`).toBeGreaterThan(8)
+    expect(description, `${scope} carries markup`).not.toMatch(/<[^>]+>/u)
+  }
 })

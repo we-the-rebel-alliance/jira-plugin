@@ -1,30 +1,38 @@
 ---
 name: jira-write
-description: >
-  Before a Jira change: plan and commit one of the eight typed actions, or use the account's
-  pass-through tools for attach, sprint and version work.
+description: "Before a Jira change: preview and commit one of the eight typed actions. Use for Jira writes, not Linear, GitHub or Notion; revoke is refused."
 ---
 # Changes in Jira
 
-Two kinds of change reach Jira. Eight typed actions are the plugin's own: `plan_comment`, `plan_issue_create`,
-`plan_issue_update`, `plan_issue_transition`, `plan_worklog_add`, `plan_issue_link`, `plan_issue_watch` and
-`plan_issue_delete`, each committed by the `commit_` method its preview names with the `planId` the preview answered. A
-preview writes nothing, so plan first and read its `changes` and `reaches` before you commit.
+Eight typed actions are the preview-and-commit path for these changes: `tools.jira.plan_comment`, `tools.jira.plan_issue_create`,
+`tools.jira.plan_issue_update`, `tools.jira.plan_issue_transition`, `tools.jira.plan_worklog_add`,
+`tools.jira.plan_issue_link`, `tools.jira.plan_issue_watch` and `tools.jira.plan_issue_delete`, each committed by the
+`commit_` method its preview names with only the `planId` the preview answered. A preview writes nothing, so plan first
+and read its `changes`, the resolved site, the call and who it reaches before you commit.
 
-Every other change is the vendor's own pass-through tool on the account's MCP server: the plugin declares the tool's
-class and the access rule, but the tool's schema and its call belong to the vendor. The alias selects the server, so the
-`work` account's tools and the `personal` account's tools never mix.
+For the eight action-backed vendor tools, the vendor's own tool asks every time; the action shows more before you decide.
+Other raw non-read pass-through tools follow their class: `write` runs under `all` and asks under `ask-changes`, while
+`delete`, `admin` and `export` ask under `all` too; attachment upload is `write` and attachment download is `export`.
+Prefer the typed actions for the eight covered changes. A preview refuses with `UNAVAILABLE` before reading Jira when
+the pinned sign-in does not grant the action's tool, such as `deleteJiraIssue` for `plan_issue_delete`; do not look for
+a workaround.
 
 ## Before the call
 
 Make a change only when the person asked for it. Plan a typed action, read the site, the call and who it reaches from
-its preview, then commit it. For a pass-through tool, write one sentence in your reply naming what the call does and
-**whom it reaches**, then make the call in the same turn. That sentence is chat text, not a question: under
-`ask-changes` the permission prompt or the grant is the person's yes, and under `read-only` the call is denied.
+its preview, then commit it. The preview checks the action's tool is available, reads `atlassianUserInfo` and
+`getAccessibleAtlassianResources` to check the concrete Jira site, bind the signed-in account and name the `site` and
+`binding`; it never writes. The commit takes only `{ planId }` and never `account`; it rechecks the profile, signed-in
+account and site membership before it writes, then emits `changed` for each source the action declares, if any. If
+anything changed since the preview, the commit refuses and you plan again. If the host denies the nested Jira call, the
+commit answers `PERMISSION_DENIED` and makes no change; stop and tell the person.
 
-A plan belongs to one account and expires after fifteen minutes: plan again rather than reuse a `planId`. A preview
-names the site it will write to, or says the commit takes the only site the account's sign-in reaches; with several
-sites and none named, plan again with `site`.
+If the person declines a change, do not commit it and do not look for another route. Plan again only if they ask for a
+different change.
+
+A plan belongs to one account and expires after fifteen minutes: plan again rather than reuse a `planId`. Several
+reachable sites and none named is refused at the preview with `INPUT_INVALID` and a next step listing them; plan again
+with `site`. A changed plan, target, project or input needs a fresh preview.
 
 Jira emails people. A project's notification scheme decides, and the safe assumption is that watchers, the assignee, the
 reporter and every account the text mentions are emailed. Say who, before the call. An item is a permanent record: an
@@ -37,27 +45,25 @@ when a search matches more than one, or the transition when an item has several.
 
 - **create:** a new item the whole project sees, and its notifications email the assignee, reporter and watchers.
 - **edit:** fields change for everyone who can see the item, the old values stay in its history, and a mention emails
-  that person.
+  that person. Changing a work item's project changes its key and who can see it: do that only when the person names
+  the destination project and confirms the change.
 - **transition:** a status change every board and report shows; it may set the sprint or the backlog, and a project
   automation may run.
 - **comment:** everyone on the item sees it, and **every account it mentions is emailed**; an edit notifies again.
 - **worklog:** logged time changes time-tracking totals and reports, and the project sees the hours and the comment.
-- **link / remote link:** a link visible on both items, and the watchers of both are notified; an internal-only target
-  leaks its address.
-- **attach:** a local file leaves the machine, and everyone who can see the item can download it.
-- **watch:** changes only the person's own notification state.
-- **sprint / version / board:** a board-wide or project-wide change, and a release or an archive is a milestone every
-  report sees.
-- **convert hierarchy:** the type and parent change, so every board and filter keyed on type changes, and watchers are
-  emailed.
-- **delete:** permanent and not offered by the pinned sign-in. If the tool is absent, say the sign-in does not grant it;
-  do not look for a workaround.
+- **link:** a link visible on both items, and the watchers of both are notified.
+- **watch:** changes only the person's own notification state; pass `unwatch: true` to stop watching.
+- **delete:** permanent and not offered by the pinned sign-in: its preview refuses with `UNAVAILABLE` before any Jira
+  read unless an adopted entry's wider sign-in grants `deleteJiraIssue`. Say the sign-in does not grant it; do not look
+  for a workaround.
 
 ## Access
 
-`ask-changes` asks for every write, send, delete, admin and export call and action; `read-only` denies them. The rule is
-per alias: a grant or rule for one account never reaches another's tools. A typed action's commit is a change like any
-other, so it follows the same level, and its preview is a read.
+Every typed action commit carries `effect: "ask"`, so it asks for confirmation even under `all`; `ask-changes` asks
+for every change, and `read-only` denies every commit. The rule is per alias: a grant or rule for one account never
+reaches another's tools. A typed action's preview is a read and its commit is a change.
 
-The pinned sign-in does not grant `deleteJiraIssue`, so `plan_issue_delete` plans a delete its commit cannot make:
-answer `UNAVAILABLE` and say the sign-in does not grant it, and do not look for a workaround.
+The pinned sign-in does not grant `deleteJiraIssue`, nor the project and screen administration tools; a wider adopted
+sign-in follows those tools' classes. If one is absent, say the sign-in does not grant it, and do not look for a
+workaround. This plugin cannot revoke a Jira sign-in: OpenCode owns the connection, so `tools.jira.plan_revoke` and
+`tools.jira.revoke` refuse; tell the person to remove the credential in OpenCode itself.

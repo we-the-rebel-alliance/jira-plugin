@@ -8,15 +8,21 @@ Start with `/jira`. It prints every alias's state and the one next step, and it 
 `NEEDS_SIGN_IN`: run `/connect`, choose Jira for that alias, then `/jira` and follow its next step. Each alias has its
 own sign-in, so signing in for `work` does not sign in `personal`.
 
+## A Jira sign-in cannot be revoked by the plugin
+
+`UNAVAILABLE` from `plan_revoke` or `revoke`: OpenCode holds the MCP sign-in and version 2.6.7 exposes no credential
+revocation to plugins. The plugin never marks a connection `needs_auth` as a revocation. Sign out or remove that Jira
+credential in OpenCode's own connection settings, then reload OpenCode.
+
 ## A call does not name an account
 
 `ACCOUNT_REQUIRED` or `ACCOUNT_UNKNOWN`: pass `account` as one of the aliases `/jira` lists (`work`, `personal`, and so
-on). A call with two aliases and none named is refused; so is an alias the plugin does not serve.
+on). An account-scoped call with two aliases and none named is refused; so is an alias the plugin does not serve.
 
 ## OpenCode already has a `jira` server entry
 
-`UNAVAILABLE`, with a `jira` or `jira-<alias>` entry: OpenCode already has an MCP server at that name whose URL is not
-Atlassian's, so the plugin adds nothing for that alias and calls nothing. Remove the entry, or set it to
+`UNAVAILABLE`, with a `jira` or `jira-<alias>` entry: OpenCode already has an MCP server at that name that is not
+Atlassian's endpoint, so the plugin adds nothing for that alias and calls nothing. Remove the entry, or set it to
 `https://mcp.atlassian.com/v2/mcp?tools=all`, then reload OpenCode.
 
 An entry at that address is adopted unchanged, with no header read. An entry with another query, such as a plain
@@ -24,8 +30,9 @@ An entry at that address is adopted unchanged, with no header read. An entry wit
 
 ## The cursor is refused
 
-`CURSOR_INVALID`: the cursor belongs to another source, alias or scope, or it is malformed. Read again without a
-cursor, or with `since`, and keep the new cursor with its alias.
+`CURSOR_INVALID`: the cursor belongs to another source, alias, Atlassian sign-in or site scope, or it is malformed.
+After a re-sign-in as another account, or a changed site profile, read again without a cursor or with `since`, and keep
+the new cursor with its alias.
 
 ## The site profile is wrong
 
@@ -39,28 +46,39 @@ reach. The message names the field. [Configuration](../configuration.md) has the
 
 ## A change is refused
 
-`PERMISSION_DENIED`: the person's access level or the agent's rules do not cover the call.
-[Configuration](../configuration.md#access) has the class table. `read-only` refuses every change, and `ask-changes`
-asks before each one.
+`PERMISSION_DENIED`: the person's access level, the agent's rules or a host policy do not cover the call.
+[Configuration](../configuration.md#access) has the class table. `read-only` refuses every change, `ask-changes` asks
+before each one, and every typed commit asks even under `all`. For the eight action-backed vendor tools, the vendor's
+own tool asks every time; the action shows more before you decide. Other raw non-read tools follow their class. A typed commit whose nested vendor call is denied
+answers `PERMISSION_DENIED` and is final: do not retry or look for another tool for the same change.
 
 ## A plan cannot be committed
 
-`PLAN_INVALID` means the stored plan is not the one the preview answered, or it expired after fifteen minutes: plan
-again, then commit the new `planId`. `PLAN_USED` means the plan is already in flight or failed after it started:
-plan again. `ACCOUNT_MISMATCH` means the plan was made for another account: plan again with the account you mean to
-change. `GRANT_INVALID` means the action grant did not verify, or was already spent: ask the person for the change
-again.
+`PLAN_INVALID` means the stored plan is not the one the preview answered, it expired after fifteen minutes, or the
+alias `site` profile changed or the planned site is no longer a Jira site the sign-in reaches: plan again, then commit
+the new `planId`. `PLAN_USED` means the plan is already in flight or failed after it started: plan again.
+`ACCOUNT_MISMATCH` means the plan was made for another account or the signed-in Atlassian account changed: plan again
+with the account you mean to change. `GRANT_INVALID` means the action grant did not verify, or was already spent: ask
+the person for the change again.
+
+## A delete preview is refused
+
+`UNAVAILABLE` from `plan_issue_delete` on a plugin-managed server: the pinned six scopes do not grant `deleteJiraIssue`,
+so the preview refuses before reading Jira. Use your own adopted `mcp.servers.jira` or `mcp.servers.jira-<alias>` entry
+with a sign-in that grants the tool, then reload OpenCode, or do not delete work items with this connector.
 
 ## A snapshot names no site
 
 `OPTIONS_INVALID` from `issues_read` or `sprints_read`: a table read is not a discovery read, so the account needs a
 `site`. Set `options.accounts.<alias>.site` to a cloud id `getAccessibleAtlassianResources` lists, then read it again.
-An action's commit takes the only site the sign-in reaches, and refuses a write with several sites and none named.
+A typed action's preview resolves the profile's site or the only site the sign-in reaches, and refuses with
+`INPUT_INVALID` when several sites are reached and none is named; that refusal lists the cloud ids to pass as `site`.
 
 ## OpenCode is outside the tested range
 
-`HOST_UNTESTED`: the OpenCode release is outside `>=2.5.1 <2.7.0`. Use OpenCode 2.6.4, the tested release, or set
-`allowUntestedHost` to start anyway.
+Another OpenCode version than 2.6.7 is not refused: the plugin starts and `status` reports it as untested. Only a
+missing host function refuses, naming the missing function. `allowUntestedHost` is accepted and has no effect; `tested`
+stays empty until binary verification of 2.6.7 exists.
 
 ## Status and a call disagree
 

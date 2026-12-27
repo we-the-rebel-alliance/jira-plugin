@@ -1,6 +1,6 @@
 // The conformance recording: the whole `fixtures/conformance.json`, computed from the real handlers over the fake
 // Atlassian boundary for two synthetic aliases. `RECORD=1` writes it; every other run deep-equals the committed file and
-// never writes. `plugin-kit check` replays the same file against T0 and the real 2.5.1 host.
+// never writes. `plugin-kit check` replays the same file against T0 and the real 2.6.7 host.
 //
 // The grants section is recorded test data, not a handler answer: the kit's redaction would replace its tokens, so a
 // record keeps the committed section exactly as it is. `scripts/record-grants.mjs` writes it once, with a key that is not
@@ -10,19 +10,19 @@ import { resolveAccount } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
 import { describe, expect, test } from "vitest"
 import { manifest } from "../../src/manifest.ts"
-import { PACKAGE, SOURCE_ID } from "../../src/provider/activity.ts"
 import { FakeJira } from "../support/fake-jira.ts"
 import { handlerDeps, methodCall, TEST_OPTIONS } from "../support/deps.ts"
 
 const path = new URL("../../fixtures/conformance.json", import.meta.url)
+const PACKAGE = (JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { name: string }).name
+const SOURCE_ID = "jira.activity"
 const SINCE = "2026-11-25T11:30:00.000Z"
 
-/** One input per plan method and one per write that is not a commit: T1 replays each of them. */
+/** One input per supported plan method and one per write that is not a commit: T1 replays each of them. */
 const RPC_INPUTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   probe: { source: "jira" },
   issues_read: { source: "issues" },
   sprints_read: { source: "sprints" },
-  plan_revoke: {},
   plan_comment: { issue: "OPS-42", body: "The migration is ready for review." },
   plan_issue_create: { project: "OPS", summary: "Rehearsal notes", type: "Task" },
   plan_issue_update: { issue: "OPS-42", summary: "Queue migration notes, revised" },
@@ -64,14 +64,16 @@ function heldGrants(): unknown {
   }
 }
 
+function handlerOf(target: unknown, method: string): Handler {
+  const handler = (target as Record<string, Handler | undefined>)[method]
+  if (handler === undefined) throw new Error(`no handler ${method}`)
+  return handler
+}
+
 async function computed() {
   const { handlers, deps, profiles } = handlerDeps(new FakeJira(), TEST_OPTIONS)
-  const table = handlers as unknown as Record<string, Handler>
-  const run = (method: string, input: Readonly<Record<string, unknown>>, account = "work", plan?: unknown) => {
-    const handler = table[method]
-    if (handler === undefined) throw new Error(`no handler ${method}`)
-    return handler.run(input, methodCall(account, plan === undefined ? {} : { plan }))
-  }
+  const run = (method: string, input: Readonly<Record<string, unknown>>, account = "work", plan?: unknown) =>
+    handlerOf(handlers, method).run(input, methodCall(account, plan === undefined ? {} : { plan }))
 
   const workPage = await handlers.events_list.run({ source: "jira" }, methodCall("work"))
   const emptyPage = await handlers.events_list.run({ source: "jira", since: SINCE }, methodCall("work"))
@@ -82,23 +84,17 @@ async function computed() {
   await handlers.probe.run({ source: "jira" }, methodCall("personal"))
   const issues = await run("issues_read", RPC_INPUTS["issues_read"] ?? {})
   const sprints = await run("sprints_read", RPC_INPUTS["sprints_read"] ?? {})
-  const revokePreview = (await handlers.plan_revoke.run({}, methodCall("work"))) as { output: unknown; changes: unknown; cost: unknown; trust: unknown }
-  const revokeCommit = await handlers.revoke.run({ planId: "plan_fixture_revoke_1" }, methodCall("work", { plan: revokePreview }))
 
-  const actions: unknown[] = [
-    {
-      id: "jira.revoke",
-      preview: { answer: { output: revokePreview.output, changes: revokePreview.changes, cost: revokePreview.cost, trust: revokePreview.trust } },
-      commit: { answer: revokeCommit },
-    },
-  ]
+  const actions: unknown[] = []
   for (const action of manifest.actions) {
     if (action.id === "jira.revoke") continue
     const input = RPC_INPUTS[action.preview]
     if (input === undefined) throw new Error(`no rpc input for ${action.preview}`)
-    const preview = await run(action.preview, input)
+    // The pinned sign-in excludes the delete tool, so its recorded preview and commit use a wider adopted entry.
+    const target = action.id === "jira.issue-delete" ? handlerDeps(new FakeJira(), TEST_OPTIONS, {}, [], undefined, "adopted").handlers : handlers
+    const preview = await handlerOf(target, action.preview).run(input, methodCall("work"))
     const planId = `plan_fixture_${action.preview}`
-    const commit = await run(action.commit, { planId }, "work", preview)
+    const commit = await handlerOf(target, action.commit).run({ planId }, methodCall("work", { plan: preview }))
     actions.push({ id: action.id, preview: previewOf(preview), commit: { answer: commit } })
   }
 

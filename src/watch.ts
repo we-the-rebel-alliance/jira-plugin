@@ -27,8 +27,9 @@ const defaultPause = (ms: number, signal: AbortSignal) =>
 
 /**
  * Emits `account` when an alias's MCP server changes state: the server's name is the alias's (contract §3), so the
- * event is the person's sign-in nudge. It never emits `changed`: every write is the vendor's own pass-through tool and
- * this plugin cannot see it. A repeated state is not emitted again. Returns a cleanup that stops the subscription.
+ * event is the person's sign-in nudge. It never emits `changed`: the typed action commits emit their own `changed`
+ * nudges, while a direct call to an action-backed vendor tool asks every time. A repeated state is not emitted again. Returns a cleanup
+ * that stops the subscription.
  */
 export function watchAccountStatus(ctx: Pick<Plugin.Context, "event" | "mcp">, emit: AccountEmit, options: WatchOptions) {
   const byServer = new Map([...options.names].map(([alias, name]) => [name, alias]))

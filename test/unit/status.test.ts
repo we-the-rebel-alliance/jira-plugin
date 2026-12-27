@@ -7,7 +7,8 @@ import type { AgentLike, PermissionRule } from "@we-the-rebel-alliance/plugin-co
 import { act, type ActHost } from "@we-the-rebel-alliance/plugin-contract/act"
 import { createAccountTelemetry, type AccountTelemetry, type AccountTelemetryTrace, type StatusAnswer } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { manifestHash } from "@we-the-rebel-alliance/plugin-contract/manifest"
-import { register, type RegisterContext } from "@we-the-rebel-alliance/plugin-contract/register"
+import { createHostExecution, openExecutionJournal } from "@we-the-rebel-alliance/plugin-contract/execution"
+import { createHostRegistration, register, RegisterError, type RegisterContext } from "@we-the-rebel-alliance/plugin-contract/register"
 import { createEventLog } from "@we-the-rebel-alliance/plugin-contract/telemetry"
 import { agentsFromHost, formatStatus } from "../../src/command.ts"
 import { buildStatus } from "../../src/status.ts"
@@ -26,8 +27,13 @@ describe("the status answer", () => {
     const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
     expect(answer).toEqual({
       name: "jira",
-      version: "0.0.9",
-      host: { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] },
+      version: "0.0.0-beta",
+      host: {
+        version: "2.6.7",
+        range: "2.6.7",
+        tested: [],
+        note: "OpenCode 2.6.7 is the supported target for jira, and has not been recorded as tested yet.",
+      },
       state: "ready",
       accounts: [
         { alias: "work", state: "ready", owner: { id: "atlassian:acc-work-ana", label: "Ana Silva" } },
@@ -153,7 +159,7 @@ describe("the /jira text", () => {
     await handlers.probe.run({ source: "jira" }, methodCall("work"))
     const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
     expect(formatStatus(answer)).toBe(
-      ["Jira 0.0.9 on OpenCode 2.6.4 (>=2.5.1 <2.7.0).", "State: needs_sign_in.", "- work: ready", "- personal: needs_sign_in", "Agents without the access rules: none.", "Next step: Sign in to the account that needs it, then read status again."].join("\n"),
+      ["Jira 0.0.0-beta on OpenCode 2.6.7 (2.6.7).", "State: needs_sign_in.", "- work: ready", "- personal: needs_sign_in", "Agents without the access rules: none.", "Next step: Sign in to the account that needs it, then read status again."].join("\n"),
     )
   })
 })
@@ -227,44 +233,42 @@ describe("the account watcher", () => {
     expect(emitted).toEqual([{ account: "work", state: "ready" }])
   })
 
-  test("accounts_list and revoke keep aliases isolated", async () => {
+  test("accounts_list keeps aliases isolated and revoke refuses without changing either owner", async () => {
     const fake = new FakeJira()
-    const revoked: string[] = []
     const { deps } = handlerDeps(fake, undefined, { personal: "needs_auth" })
-    const handlers = createHandlers({
-      ...deps,
-      revokeAccount: async (alias) => {
-        revoked.push(alias)
-      },
-    })
+    const handlers = createHandlers(deps)
     const listed = await handlers.accounts_list.run({}, methodCall("work"))
     expect(listed).toEqual({
       accounts: [{ account: "work", accountId: "acc-work-ana", name: "Ana Silva", active: true }],
       trust: "untrusted",
     })
-    expect(deps.owners.get("work")).toBeDefined()
+    fake.calls.length = 0
+    deps.owners.set("work", { id: "atlassian:acc-work-ana", label: "Ana Silva" })
     deps.owners.set("personal", { id: "atlassian:acc-personal-ana", label: "Ana Silva" })
 
-    const preview = await handlers.plan_revoke.run({}, methodCall("work"))
-    const committed = await handlers.revoke.run({ planId: "plan_revoke_1" }, methodCall("work", { plan: preview }))
-    expect(committed).toEqual({ output: { account: "work", revoked: true }, trust: "untrusted" })
-    expect(revoked).toEqual(["work"])
-    expect(deps.owners.get("work")).toBeUndefined()
+    const previewError = await handlers.plan_revoke.run({}, methodCall("work")).catch((cause: unknown) => cause)
+    expect(previewError).toBeInstanceOf(RegisterError)
+    expect((previewError as RegisterError).refusal.code).toBe("UNAVAILABLE")
+    expect((previewError as RegisterError).refusal.message).toContain("cannot revoke")
+    expect((previewError as RegisterError).refusal.next).toContain("OpenCode")
+
+    const commitError = await handlers.revoke
+      .run({ planId: "plan_revoke_1" }, methodCall("work", { plan: { method: "revoke", output: { account: "work", revoked: false } } }))
+      .catch((cause: unknown) => cause)
+    expect(commitError).toBeInstanceOf(RegisterError)
+    expect((commitError as RegisterError).refusal.code).toBe("UNAVAILABLE")
+    expect((commitError as RegisterError).refusal.message).toContain("OpenCode 2.6.7 exposes no credential revocation")
+    expect(deps.owners.get("work")).toBeDefined()
     expect(deps.owners.get("personal")).toBeDefined()
+    expect(fake.calls).toEqual([])
   })
 
-  test("jira.revoke previews and commits through register and act", async () => {
+  test("jira.revoke refuses through register and act and changes no owner", async () => {
     const fake = new FakeJira()
-    const revoked: string[] = []
     const { deps } = handlerDeps(fake)
     deps.owners.set("work", { id: "atlassian:acc-work-ana", label: "Ana Silva" })
     deps.owners.set("personal", { id: "atlassian:acc-personal-ana", label: "Ana Silva" })
-    const handlers = createHandlers({
-      ...deps,
-      revokeAccount: async (alias) => {
-        revoked.push(alias)
-      },
-    })
+    const handlers = createHandlers(deps)
     const agents: AgentLike[] = [{ id: "build", permissions: [] as PermissionRule[] }]
     let rpcHandlers: Record<string, (input: unknown, ctx: unknown) => Promise<unknown>> = {}
     const regCtx: RegisterContext = {
@@ -284,7 +288,7 @@ describe("the account watcher", () => {
       },
       tool: {
         transform: async (cb) => {
-          cb({ namespace: () => undefined, add: () => undefined })
+          cb({ list: () => [], update: () => undefined, namespace: () => undefined, add: () => undefined })
           return { dispose: async () => undefined }
         },
       },
@@ -295,7 +299,28 @@ describe("the account watcher", () => {
         },
       },
     }
-    const registration = await register(regCtx, manifest, handlers, { telemetry: { version } })
+    const journal = openExecutionJournal({ path: join(mkdtempSync(join(tmpdir(), "jira-register-")), "execution.sqlite") })
+    const execution = createHostExecution({
+      journal,
+      authorize: (request) => ({
+        operationId: `op:test:${request.method}`,
+        package: request.package,
+        principal: { actor: { kind: "agent", id: "build" }, onBehalfOf: { kind: "person", id: "acct_test" } },
+        credential: `credential:${request.account}`,
+        policyVersion: "policy:test:1",
+        authority: { grantRev: 1, scope: "test" },
+        authorityExpiresAt: 41024448e5,
+        targets: { package: request.package, plugin: request.plugin, account: request.account, resource: request.action ?? "plugin" },
+      }),
+    })
+    const registration = await createHostRegistration({
+      execution,
+      authenticateInvocation: (request) => ({
+        sessionID: request.claimedSessionID,
+        agent: "build",
+        consumer: "build",
+      }),
+    }).register(regCtx, manifest, handlers, { telemetry: { version } })
     try {
       const installed = {
         package: "@we-the-rebel-alliance/jira-plugin",
@@ -313,38 +338,95 @@ describe("the account watcher", () => {
             { sessionID: req.sessionID, input: req.input },
             {
               signal: new AbortController().signal,
-              error: (_t: string, msg: string, data: unknown) => Object.assign(new Error(msg), { data }),
+              error: (_t: string, msg: string, data: unknown) => {
+                throw Object.assign(new Error(msg), { data })
+              },
             },
           ),
       }
       const grant = { consumer: "consumer:test", action: "jira.revoke", account: "work", manifestHash: installed.hash }
       const preview = await act(host, { installed, action: "jira.revoke", grant, consumer: "consumer:test", phase: "preview", input: {} })
-      expect(preview.ok, preview.ok ? "" : preview.failure.message).toBe(true)
-      if (!preview.ok || preview.phase !== "preview") return
-      const grantField = ["grant", "Token"].join("")
-      const commit = await act(host, {
-        installed,
-        action: "jira.revoke",
-        grant,
-        consumer: "consumer:test",
-        phase: "commit",
-        planId: preview.preview.planId,
-        [grantField]: "host-signed",
-      } as never)
-      expect(commit.ok, commit.ok ? "" : commit.failure.message).toBe(true)
-      const commentGrant = { consumer: "consumer:test", action: "jira.comment", account: "work", manifestHash: installed.hash }
-      const commentPrev = await act(host, { installed, action: "jira.comment", grant: commentGrant, consumer: "consumer:test", phase: "preview", input: { issue: "OPS-42", body: "Verified through act." } })
-      expect(commentPrev.ok, commentPrev.ok ? "" : commentPrev.failure.message).toBe(true)
-      if (commentPrev.ok && commentPrev.phase === "preview") {
-        const commentCommit = await act(host, { installed, action: "jira.comment", grant: commentGrant, consumer: "consumer:test", phase: "commit", planId: commentPrev.preview.planId, [grantField]: "host-signed" } as never)
-        expect(commentCommit.ok, commentCommit.ok ? "" : commentCommit.failure.message).toBe(true)
+      expect(preview.ok).toBe(false)
+      if (!preview.ok) {
+        expect(preview.failure.code).toBe("UNAVAILABLE")
+        expect(preview.failure.message).toContain("cannot revoke")
       }
-      if (commit.ok && commit.phase === "commit") {
-        expect(commit.result).toEqual({ output: { account: "work", revoked: true }, trust: "untrusted" })
-      }
-      expect(revoked).toEqual(["work"])
-      expect(deps.owners.get("work")).toBeUndefined()
+      expect(deps.owners.get("work")).toBeDefined()
       expect(deps.owners.get("personal")).toBeDefined()
+    } finally {
+      await registration.dispose()
+      journal.close()
+    }
+  })
+})
+
+describe("host gate and forced questions", () => {
+  test("an untested host starts and reports untested status while a missing API refuses with its name", async () => {
+    const { assertHost } = await import("@we-the-rebel-alliance/plugin-contract/register")
+    const started = assertHost({ app: { version: "2.7.0" } } as never, manifest)
+    expect(started.tested).toBe(false)
+    expect(started.note).toContain("OpenCode 2.7.0 is untested")
+    expect(() => assertHost({ app: { version: "2.6.7" }, tool: { transform() {} } } as never, manifest)).toThrow(/UNAVAILABLE: jira needs .*ctx\.agent\.list/)
+  })
+
+  test("an unhosted RPC commit asks through ctx.permission.assert with required metadata and no saved answer", async () => {
+    const { handlers } = handlerDeps(new FakeJira())
+    const agents: AgentLike[] = [{ id: "build", permissions: [] as PermissionRule[] }]
+    let rpcHandlers: Record<string, (input: unknown, ctx: unknown) => Promise<unknown>> = {}
+    const asks: { readonly action: string; readonly metadata?: { readonly required?: unknown; readonly input?: unknown }; readonly save?: unknown }[] = []
+    const regCtx: RegisterContext = {
+      options: { access: "all", accounts: { work: {}, personal: {} } },
+      agent: {
+        list: async () => ({ data: agents }),
+        get: async () => ({ data: { permissions: agents[0]!.permissions } }),
+        transform: async (cb) => {
+          cb({ list: () => agents, update: (_id, fn) => fn(agents[0] as never) })
+          return { dispose: async () => undefined }
+        },
+      },
+      session: { get: async () => ({ agent: "build", permissions: agents[0]!.permissions }) },
+      permission: {
+        assert: async (input: { readonly action: string; readonly metadata?: { readonly required?: unknown; readonly input?: unknown }; readonly save?: unknown }) => {
+          asks.push(input)
+        },
+        hook: async () => ({ dispose: async () => undefined }),
+      },
+      tool: {
+        transform: async (cb) => {
+          cb({ list: () => [], update: () => undefined, namespace: () => undefined, add: () => undefined })
+          return { dispose: async () => undefined }
+        },
+      },
+      rpc: {
+        register: async (_def, table) => {
+          rpcHandlers = table as unknown as typeof rpcHandlers
+          return { events: { emit: async () => undefined }, dispose: async () => undefined }
+        },
+      },
+    }
+    const directory = mkdtempSync(join(tmpdir(), "jira-forced-ask-"))
+    const registration = await register(regCtx, manifest, handlers, { execution: { path: join(directory, "execution.sqlite") } })
+    const call = async (method: string, input: unknown) =>
+      rpcHandlers[method]!(
+        { sessionID: "ses_test", input },
+        {
+          signal: new AbortController().signal,
+          error: (_t: string, msg: string, data: unknown) => {
+            throw Object.assign(new Error(msg), { data })
+          },
+        },
+      )
+    try {
+      const preview = (await call("plan_comment", { account: "work", issue: "OPS-42", body: "A forced question." })) as { readonly planId: string }
+      expect(typeof preview.planId).toBe("string")
+      asks.length = 0
+      const committed = (await call("commit_comment", { planId: preview.planId })) as Record<string, unknown>
+      expect(committed["trust"]).toBe("untrusted")
+      const question = asks.find((ask) => ask.action === "jira.commit_comment")
+      expect(question).toBeDefined()
+      expect(question?.metadata?.required).toBe(true)
+      expect(typeof question?.metadata?.input).toBe("object")
+      expect(question?.save).toBeUndefined()
     } finally {
       await registration.dispose()
     }

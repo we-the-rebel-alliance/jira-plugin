@@ -10,7 +10,7 @@ import { EMPTY_INPUT, type HandlerDeps } from "./deps.ts"
  */
 export function statusHandler(deps: HandlerDeps) {
   return {
-    description: "Read Jira's plugin state, its host range, every account alias and the one next step.",
+    description: "Show Jira plugin health, host support, alias states and one next step; takes no input and reads no Jira content. Use for Jira setup or sign-in, not Linear, GitHub or Notion work.",
     input: EMPTY_INPUT,
     output: STATUS_SCHEMA,
     async run(_input: unknown, call: MethodCall) {

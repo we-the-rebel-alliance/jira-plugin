@@ -3,12 +3,18 @@
 ## What leaves the machine
 
 - Every Jira call goes to Atlassian's MCP server at `https://mcp.atlassian.com/v2/mcp?tools=all`, through OpenCode's
-  own MCP transport. The plugin sends the vendor tool's own input, a JQL query, an issue key, a comment or an
-  attachment the model asked for, and nothing else.
-- The plugin itself makes no HTTP request, reads no local file for a call, and uploads nothing. `events_list` and
-  `probe` read through the same MCP tools as any other call.
-- An attachment download is the vendor's tool: it mints a short-lived signed link and returns a local download command.
-  That content leaves the provider, not this machine's files.
+  own MCP transport. The plugin sends the vendor tool's own input for a permitted read or a typed action: a JQL query,
+  an issue key, a comment, a field value, a worklog, a link or a watch state, and nothing else.
+- The connector is Jira only. A resource `getAccessibleAtlassianResources` lists for another Atlassian product, or one
+  with no Jira product or scope evidence, is ignored and never read. A resource is Jira when a Jira product id
+  (`jira`, `jira-software` or `jira-core`) or a Jira work or user scope, including the agent-interface scopes, is
+  present.
+- The plugin itself makes no HTTP request, reads no local file for a call, and uploads nothing. `events_list`, `probe`,
+  the snapshots and the typed actions read through the same MCP tools as any other call.
+- Attachment upload (`uploadAttachmentToJiraIssue`) and download (`downloadJiraIssueAttachment`) are raw pass-through
+  tools that follow their `write` and `export` classes; under `all` an upload runs by class while a download asks,
+  and both ask under `ask-changes` and are denied under `read-only`. Attachment metadata stays readable through the
+  vendor's read tools.
 - A page's links point only at `*.atlassian.net` hosts. A link elsewhere is dropped from the event.
 
 ## Scopes
@@ -20,17 +26,28 @@ read:me read:account offline_access read:jira:agent-interface write:jira:agent-i
 ```
 
 Atlassian's 401 names no scope, and its protected-resource metadata lists every scope the account may hold, including
-delete and administration groups. Without the pin OpenCode would request all of them, and the grant itself would cover
-deletes and project settings. Pinned, Atlassian does not load the delete or administration tools, and the generated
-access rules are the second lock.
+delete and management groups. Without the pin OpenCode would request all of them, and the grant itself would cover
+deletes and project settings. Pinned, Atlassian does not load the delete or management tools, and the generated
+access rules are the second lock. Tools behind `delete:jira:agent-interface` and `manage:jira:agent-interface` appear
+only on an entry configured with those scopes; neither version requests them by default. Because `deleteJiraIssue` is
+absent, `plan_issue_delete` refuses with `UNAVAILABLE` before any Jira read on a plugin-managed entry and names the
+alias and the missing tool.
 
 The plugin does not change the scopes on an MCP server entry the person configured themselves. If that entry requests
-more, its own grant covers it; the access rules still apply.
+more, its own grant covers it; the access rules still apply. The same preview, commit, binding and access rules fence
+the delete action there, and the preview checks that the vendor tool is listed before it reads Jira.
+
+## Sign-in and revocation
+
+OpenCode holds the Jira MCP sign-in and owns its removal. OpenCode 2.6.7 exposes no credential revocation to plugins, so
+this plugin neither clears a credential nor marks a connection `needs_auth` as a revocation. `plan_revoke` and `revoke`
+refuse with `UNAVAILABLE` and say so; use OpenCode's own sign-out or credential removal, then reload OpenCode.
 
 ## Redaction
 
-- A refusal and a status reason are one line, at most 160 characters for a status reason, with URL query values,
-  `Bearer`/`Basic` credentials, JWTs and token-shaped words replaced by the contract's redactor.
+- A refusal and a status reason are one line, at most 200 characters for a status reason and 300 for an upstream error
+  message, with URL query values, `Bearer`/`Basic` credentials, JWTs and token-shaped words replaced by the contract's
+  redactor.
 - The plugin never reads an MCP entry's headers, so a token there is never copied, logged or shown.
 - A server address in status is its origin and path only; any query other than the known `?tools=all` is dropped
   because a query can hold a signature.
@@ -41,24 +58,42 @@ more, its own grant covers it; the access rules still apply.
 
 ## Typed actions and the pass-through tools
 
-The plugin declares eight typed actions, each with a preview and a commit, and every other change is a pass-through tool
-of Atlassian's own server. The two differ in what the plugin can see:
+The plugin declares eight typed actions plus `jira.revoke`, each with a preview and a commit. Every other change would
+be a raw pass-through tool of Atlassian's own server, and those non-read tools follow their class. The two differ in what the
+plugin can see:
 
-- **A typed action** is the plugin's own method. Its preview checks the input and answers the exact call, writing
-  nothing and calling Atlassian not at all. Its commit takes only the `planId` the preview answered, rebuilds the call
-  from the plan's checked input, and emits `changed` for the sources it writes to. A commit does not read as the
-  account's own user any more than a pass-through tool does, so its effect is the action's: `notify` when the change
-  reaches other people, `local` when it reaches only the person's own state, and `irreversible` when it cannot be undone.
+- **A typed action** is the plugin's own method. Its preview checks the input and that the action's vendor tool is
+  available to the alias before any Jira read, reads `atlassianUserInfo` and `getAccessibleAtlassianResources`, resolves
+  one concrete Jira site, binds the signed-in account, and answers the exact call, writing nothing. Its commit takes
+  only the `planId` the preview answered, refuses a plan whose call, target or input changed after the preview, rechecks
+  the profile, signed-in account and site membership, rebuilds the call from the plan's checked input and site, and
+  emits `changed` for the sources it writes to. If OpenCode's permission rules deny a nested vendor tool call inside a
+  typed commit, the commit answers `PERMISSION_DENIED` and emits no `changed` nudge.
+  Its effects are the action's combined `effects`: `notify` when the change reaches other people, `local` when it
+  reaches only the person's own state, and `irreversible` when it cannot be undone. `reversible` is true only with a
+  separate tested undo action; none is claimed here.
 - **A pass-through `mcp:` tool** is the vendor's own call: its schema and its call belong to that server, and the plugin
-  cannot plan it, preview it or nudge an app after it.
+  cannot plan it, preview it or nudge an app after it. Read pass-through tools stay available under the read rules.
+  Non-read pass-through tools follow their class and the access rules. The eight raw tools a typed action commits carry
+  `effect: "ask"` so every direct call asks; only a commit's own fresh inner call id runs without a second question.
 
 What the plugin controls, for both, is the classification and the access rules:
 
-- `ask-changes` asks before every write, send, delete, admin and export tool and action, per alias.
-- `read-only` denies them, and a non-read RPC method is refused even with a confirmation.
-- A grant or rule for one alias never reaches another alias's tools.
+- every typed commit and `revoke` carries `effect: "ask"`, so it asks even under `all`; `revoke` then refuses;
+- `ask-changes` asks before every permitted write, send, delete, admin and export action, per alias;
+- `read-only` denies them, and a non-read RPC method is refused even with a confirmation;
+- a grant or rule for one alias never reaches another alias's tools.
 
 The weekly report reads only the two table snapshots: the work items assigned to the person and the boards' sprints,
 each capped at 64 KB. Neither reads a description, a comment or a sprint's content.
 
 The write workflow is the skill's: plan the change, say what it reaches, commit it only when the person asked for it.
+
+## Stored plans
+
+Each preview and its result is kept in `opencode/plugin-data/jira/execution.sqlite` inside the person's data folder
+(`$XDG_DATA_HOME`, otherwise `~/.local/share`), readable only by that person's account. It holds the whole preview, with
+message text and names and whatever the question shortens, and no sign-in token or key. A plan can be committed for 15
+minutes, including after a restart, and the commit asks as always; an uncommitted preview is deleted at the next preview
+after its 15 minutes, but a restart or a late commit attempt can keep it for seven more days, a finished one goes after
+seven days, and one whose outcome is unknown stays so nothing is sent twice.

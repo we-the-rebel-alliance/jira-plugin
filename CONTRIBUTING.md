@@ -1,8 +1,8 @@
 # Contributing
 
 This repository is a plugin on
-[plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0, pinned at tag `v0.0.0-beta`, commit
-`06404083bb6a9f201e05c95410afefcbee0ca570`, and follows
+[plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0, pinned at tag `v0.0.0-beta.1`, commit
+`db6f0b6c3d407022e0ec8527df9063589a33fc10`, and follows
 [the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md).
 Read the standard and `AGENTS.md` before changing anything; where this file is silent, they decide.
 
@@ -22,15 +22,15 @@ There are no runtime dependencies: everything the plugin uses is bundled into `d
 |---|---|
 | `npm run lint` | Biome over the repository |
 | `npm run typecheck` | TypeScript, strict, no emit |
-| `npm run bundle` | esbuild to `dist/index.js`, and that it imports only the host module and Node built-ins; `dist/` is committed, so regenerate it and commit the change |
+| `npm run bundle` | esbuild to `dist/index.js`; `dist/` is committed, so regenerate it and commit the change |
 | `npx plugin-kit docs --check` | the generated doc sections match the manifest |
-| `npm test` | unit, conformance (compares `fixtures/conformance.json`) and host tests on the built plugin |
-| `npx plugin-kit check` | conformance T0 and T1 on the real 2.6.4 host, the doc file set, forbidden patterns, no bundled kit |
-| `npm run test:pack` | packs the tarball, asserts its file set, installs it with an isolated HOME and loads it |
+| `npm test` | the presentation check, unit tests, conformance (compares `fixtures/conformance.json`) and host tests on the committed bundle |
+| `npx plugin-kit check` | conformance T0 and T1 on the real 2.6.7 host, the doc file set, forbidden patterns, no bundled kit |
+| `npm run test:pack` | packs the tarball, asserts its file set, checks its imports, installs it with an isolated HOME and loads it |
 | `.venv/bin/mkdocs build --strict` | the docs site, with the pinned `docs/requirements.txt`; CI's `docs` job runs the same command |
 
-`npm run check` runs all of them in that order. The host-binding checks run one repository at a time on a shared
-machine.
+`npm run check` runs every check above except the MkDocs build. The host-binding checks run one repository at a time on
+a shared machine.
 
 ## The docs site
 
@@ -72,6 +72,6 @@ committing: a changed page shape or status answer is a behaviour change.
 
 ## Releases
 
-The maintainers cut releases with `plugin-kit release` on `master`; the tag workflow publishes the `npm pack` tarball
-(`*.tgz`), `conformance.json` and `SHA256SUMS` with the pinned hashes on the GitHub Release. Nothing is published to
-npm. Do not publish from a branch.
+Releases are prepared on `master` and published by an annotated tag `v<version>` on a green commit of `master`, which
+starts `.github/workflows/release.yml` and attaches the `npm pack` tarball (`*.tgz`), `conformance.json` and
+`SHA256SUMS` to the GitHub Release. Nothing is published to npm. `v0.0.0-beta` is a beta release for OpenCode 2.6.7.

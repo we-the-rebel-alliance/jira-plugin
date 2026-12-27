@@ -1,10 +1,32 @@
 # Changelog
 
-## Unreleased
+## 0.0.0-beta (2026-12-27)
 
-- Move the contract pin to `plugin-contract` `v0.0.0-beta`, commit `06404083bb6a9f201e05c95410afefcbee0ca570`, over
-  `git+https://`. The pin checks accept an optional prerelease suffix, so a later tag such as `v0.1.0` or `v1.0.0-rc.1`
-  needs no test change.
+- **Contract:** moves to `plugin-contract` v0.0.0-beta.1, commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`.
+- **Host baseline:** bump the supported OpenCode host from `2.6.6` to `2.6.7`.
+- **Manifest v2:** set version `0.0.0-beta`, capabilities manifest `version: 2`, exact OpenCode `2.6.7` host with
+  `tested` empty pending stock binary proof, and exact `2.6.7` host package pins. Move every action to combined
+  `effects` and explicit `reversible` (with no unsupported undo claim), classify `jira.activity` as `work`, and drop
+  the unsupported `bus` signal from pull-only `jira.sprints`.
+- **Jira-only and site boundaries:** ignore resources for another Atlassian product or without Jira evidence, and check
+  each snapshot's configured site against `getAccessibleAtlassianResources` before reading. `sprints_read` now asserts
+  that operation beside its two board reads.
+- **Action integrity:** a commit refuses `PLAN_INVALID` when a stored plan's call, target or input changed after its
+  preview, including a changed project, and a declined transition reports once without emitting `changed`.
+- **Revocation and raw writes:** add the `jira.revoke` preview and commit that always refuse with `UNAVAILABLE` because
+  OpenCode 2.6.6 owns the connection and exposes no plugin credential revocation. For the eight action-backed vendor
+  tools, the vendor's own tool asks every time; the action shows more before you decide. Other non-read pass-through
+  tools follow their class and access rule (attachment upload is `write` and attachment download is `export`).
+- **Action previews:** every typed action names the work item first (or the project and summary for a new item), and
+  `plan_issue_delete` includes the item's title when it can read it.
+- **Cursor and account binding:** bind every `events_list` cursor to the alias, exact signed-in Atlassian account id
+  and site profile scope, and map a nested host permission denial in a typed commit to `PERMISSION_DENIED` without a
+  `changed` nudge.
+- **Tool descriptions:** trim every tool description to one line of at most 300 characters and the plugin summary to at
+  most 400 characters, naming exact inputs and Jira-only boundaries.
+- **Skills and docs:** add explicit Jira-only refusal guidance, update action scope and project-change guidance, and
+  refresh version, host, schema and release docs for `0.0.0-beta`. The `plugin-contract` dependency is pinned at
+  `v0.0.0-beta` commit `06404083bb6a9f201e05c95410afefcbee0ca570` in git.
 
 ## 0.0.9 (2026-12-21)
 

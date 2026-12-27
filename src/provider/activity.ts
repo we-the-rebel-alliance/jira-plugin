@@ -23,17 +23,16 @@ import {
   type SourceEvent,
 } from "@we-the-rebel-alliance/plugin-contract/events"
 import { decodeBoundCursor, encodeBoundCursor, type CursorBinding } from "@we-the-rebel-alliance/plugin-contract/cursor"
-import { PLUGIN, ProviderError, type Read } from "./atlassian.ts"
+import { IDENTITY_SERVICE, PLUGIN, ProviderError, type Read } from "./atlassian.ts"
 import { CLOUD_ID, readSites, SITES_TOOL, type Site } from "./sites.ts"
 import { ACTIVITY_SOURCE, SOURCE_NAMES } from "../sources.ts"
 import { isRecord, record, text, unwrap, type Data } from "../values.ts"
 import { oneLine } from "../redact.ts"
 
-/** The source's name in `events_list` and in a cursor binding, and its declared id. */
+/** The source's name in `events_list` and in a cursor binding. */
 const SOURCE = ACTIVITY_SOURCE
-export const SOURCE_ID = "jira.activity"
 /** The package name every page names. */
-export const PACKAGE = "@we-the-rebel-alliance/jira-plugin"
+const PACKAGE = "@we-the-rebel-alliance/jira-plugin"
 
 /** The two Atlassian reads this walk makes, by their vendor tool names; the site list is `sites.ts`. */
 const IDENTITY_TOOL = "atlassianUserInfo"
@@ -59,7 +58,22 @@ const INVOLVES = "(assignee = currentUser() OR reporter = currentUser() OR watch
 const FIELDS = ["summary", "updated", "assignee", "reporter", "status", "issuetype", "priority"]
 /** An event's url is kept only on Atlassian's own cloud hosts: the source's `urlHosts`. */
 const CLOUD_HOST = /^[a-z0-9][a-z0-9-]*\.atlassian\.net$/
-const ACCOUNT_ID = /^[A-Za-z0-9:_-]{1,128}$/
+/** The provider subject part of an event id fits after the identity service prefix within the contract's 320 bytes. */
+const SUBJECT_MAX = 320 - `${IDENTITY_SERVICE}:`.length
+
+/** A provider account id, preserved exactly in case and punctuation, without trimming or rewriting it. */
+function providerId(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length === 0 || value.length > SUBJECT_MAX) return undefined
+  if (/\s/u.test(value)) return undefined
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index)
+    if (code < 0x20 || code === 0x7f) return undefined
+  }
+  return value
+}
+
+/** The scheme-qualified provider id, splitting only at the first colon downstream and keeping every subject byte. */
+const qualified = (id: string) => `${IDENTITY_SERVICE}:${id}`
 
 const fail = (code: "UNAVAILABLE" | "INPUT_INVALID" | "SOURCE_UNKNOWN" | "CURSOR_INVALID" | "OPTIONS_INVALID", what: string, next: string) =>
   new ProviderError(code, what, next)
@@ -77,8 +91,9 @@ const unreadable = (tool: string, method = "events_list") =>
 
 // ── Who is signed in ────────────────────────────────────────────────────
 
-/** Who is signed in on an alias: the owner every page and probe names. Nothing else of the answer is read. */
+/** Who is signed in on an alias: the owner every page and probe names, and the raw provider subject. */
 interface SignedIn {
+  readonly accountId: string
   readonly owner: EventsOwner
 }
 
@@ -89,14 +104,17 @@ interface SignedIn {
 function signedInOf(answer: unknown, method = "events_list"): SignedIn {
   const data = unwrap(answer)
   const user = isRecord(data.user) ? (data.user as Data) : data
-  const id = text(user.accountId) ?? text(user.account_id)
-  if (id === undefined || !ACCOUNT_ID.test(id)) throw unreadable(IDENTITY_TOOL, method)
+  const id = providerId(user.accountId) ?? providerId(user.account_id)
+  if (id === undefined) throw unreadable(IDENTITY_TOOL, method)
   const name = text(user.displayName) ?? text(user.name) ?? text(user.nickname)
   const label = oneLine(name ?? id)
-  return { owner: { id: `atlassian:${id}`, label: label === "" ? id : label } }
+  return { accountId: id, owner: { id: qualified(id), label: label === "" ? id : label } }
 }
 
-// ── Sites ───────────────────────────────────────────────────────────────
+/** Read the signed-in provider identity on an alias through `atlassianUserInfo`, preserving the account id exactly. */
+export async function readSignedIn(read: Read, method = "events_list"): Promise<SignedIn> {
+  return signedInOf(await read(IDENTITY_TOOL, {}), method)
+}
 
 // ── Work items ──────────────────────────────────────────────────────────
 
@@ -114,10 +132,10 @@ const isAfter = (a: Position, b: Position) => comparePositions(a, b) > 0
 /** A person Jira names: an account id and a display name; no email address is kept. */
 function actor(role: string, value: unknown) {
   const data = record(value)
-  const id = text(data.accountId) ?? text(data.account_id)
-  if (id === undefined || !ACCOUNT_ID.test(id)) return []
+  const id = providerId(data.accountId) ?? providerId(data.account_id)
+  if (id === undefined) return []
   const name = text(data.displayName) ?? text(data.name)
-  return [{ role, id: `atlassian:${id}`, ...(name === undefined ? {} : { name }) }]
+  return [{ role, id: qualified(id), ...(name === undefined ? {} : { name }) }]
 }
 
 const named = (value: unknown) => text(value) ?? text(record(value).name)
@@ -148,6 +166,8 @@ function issueChange(alias: string, site: Site, item: unknown): Change | undefin
   const facts = [status && `Status: ${status}.`, type && `Type: ${type}.`, priority && `Priority: ${priority}.`].filter(Boolean).join(" ")
   const url = site.url
   const host = url === undefined ? "" : (() => { try { return new URL(url).hostname } catch { return "" } })()
+  const dash = key.lastIndexOf("-")
+  const projectKey = dash > 0 ? key.slice(0, dash) : key
   const event = makeEvent({
     source: SOURCE,
     account: alias,
@@ -160,6 +180,7 @@ function issueChange(alias: string, site: Site, item: unknown): Change | undefin
     text: facts,
     url: CLOUD_HOST.test(host) && /^[A-Z][A-Z0-9_]*-\d+$/.test(key) ? `https://${host}/browse/${key}` : null,
     labels: [...label("type", type), ...label("status", category)],
+    ids: { issueKey: key, projectKey, site: site.cloudId },
   })
   return { site: site.cloudId, at: { t: updated, i: id }, event }
 }
@@ -242,8 +263,16 @@ async function siteChanges(read: Read, alias: string, site: Site, from: Position
 
 // ── The cursor ──────────────────────────────────────────────────────────
 
-/** What a cursor is bound to: this plugin, its one source and the account alias. */
-const bindingOf = (alias: string): CursorBinding => ({ plugin: PLUGIN, source: SOURCE, account: alias })
+/** The site scope in a cursor binding: the profile's site, or `*` when the read covers every site the sign-in reaches. */
+const siteScope = (site: string | undefined) => site ?? "*"
+
+/** What a cursor is bound to: this plugin, its one source, the account alias, the exact signed-in account id and site scope. */
+const bindingOf = (alias: string, accountId: string, site: string | undefined): CursorBinding => ({
+  plugin: PLUGIN,
+  source: SOURCE,
+  account: alias,
+  scope: { accountId, site: siteScope(site) },
+})
 
 /** The cursor's state: where a site seen for the first time starts, and each site's position. */
 interface CursorState {
@@ -254,12 +283,14 @@ interface CursorState {
 const START_AGAIN = "Read again without a cursor, or with since, to start again."
 
 /** The positions a cursor holds for `alias`: CURSOR_INVALID for anything that is not this source's bound cursor for it. */
-function stateOf(cursor: string, alias: string): CursorState {
-  const decoded = decodeBoundCursor(bindingOf(alias), cursor)
+function stateOf(cursor: string, binding: CursorBinding, alias: string): CursorState {
+  const decoded = decodeBoundCursor(binding, cursor)
   if (!decoded.ok) {
     throw fail(
       "CURSOR_INVALID",
-      decoded.reason === "foreign" ? `The cursor belongs to another source, account or scope, not to ${alias}` : "The cursor is not one Jira's events_list issued",
+      decoded.reason === "foreign"
+        ? `The cursor belongs to another source, account, Atlassian sign-in or site scope, not to ${alias}`
+        : "The cursor is not one Jira's events_list issued",
       START_AGAIN,
     )
   }
@@ -279,9 +310,9 @@ function stateOf(cursor: string, alias: string): CursorState {
   return { start, sites }
 }
 
-function encodeState(alias: string, state: CursorState): string {
+function encodeState(binding: CursorBinding, state: CursorState): string {
   const p = Object.fromEntries([...state.sites].sort(([a], [b]) => (a < b ? -1 : 1)).map(([cloudId, at]) => [cloudId, [at.t, at.i]]))
-  return encodeBoundCursor(bindingOf(alias), { f: state.start, p })
+  return encodeBoundCursor(binding, { f: state.start, p })
 }
 
 // ── The listing ─────────────────────────────────────────────────────────
@@ -306,9 +337,10 @@ function eventsRequest(input: unknown) {
  */
 export async function readActivity(read: Read, alias: string, input: unknown, now: number, site: string | undefined): Promise<EventsListResult> {
   const request = eventsRequest(input)
-  const who = signedInOf(await read(IDENTITY_TOOL, {}))
+  const who = await readSignedIn(read)
+  const binding = bindingOf(alias, who.accountId, site)
   const start = request.since ?? now - FIRST_RUN_HOURS * 3_600_000
-  const state: CursorState = request.cursor === undefined ? { start, sites: new Map() } : stateOf(request.cursor, alias)
+  const state: CursorState = request.cursor === undefined ? { start, sites: new Map() } : stateOf(request.cursor, binding, alias)
 
   const sites = readSites(await read(SITES_TOOL, {}), alias, site)
   if (sites.length > MAX_SITES) {
@@ -367,7 +399,7 @@ export async function readActivity(read: Read, alias: string, input: unknown, no
   }
   const refused = merged.slice(0, consumed).flatMap((change) => refusedIds.get(change.event.external_id) ?? [])
   const more = failed.length > 0 || consumed < merged.length || reads.some((entry) => !entry.result.exhausted)
-  const cursor = encodeState(alias, { start: state.start, sites: positions })
+  const cursor = encodeState(binding, { start: state.start, sites: positions })
   return eventsListResult({ source: SOURCE, account: alias, owner: who.owner }, listed.map((change) => change.event), cursor, more, {
     refused,
     failed,
@@ -381,7 +413,8 @@ export async function readActivity(read: Read, alias: string, input: unknown, no
 
 /**
  * `probe`: who is signed in on the alias, and nothing it reads. One `atlassianUserInfo` read, the source's one identity
- * operation; the owner id is `atlassian:` and the account id, the label their display name. Every source of this plugin
+ * operation; the owner id is the `atlassian:` identity service plus the preserved account id, and the label is their
+ * display name. Every source of this plugin
  * reads the same sign-in, so any of its names is accepted and echoed back, and the activity name answers a probe that
  * named none.
  */
@@ -394,6 +427,6 @@ export async function readProbe(read: Read, alias: string, input: unknown): Prom
     throw fail("SOURCE_UNKNOWN", `This plugin has no source ${JSON.stringify(source)}`, `Leave "source" out, or pass "${SOURCE}".`)
   }
   const named = typeof source === "string" ? source : SOURCE
-  const who = signedInOf(await read(IDENTITY_TOOL, {}), "probe")
+  const who = await readSignedIn(read, "probe")
   return probeResult({ source: named, account: alias, owner: who.owner })
 }

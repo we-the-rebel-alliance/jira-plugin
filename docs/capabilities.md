@@ -12,25 +12,25 @@ Every method, source, action and bus event the manifest declares.
 | `probe` | read | optional | `atlassianUserInfo` |
 | `events_list` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` |
 | `issues_read` | read | optional | `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` |
-| `sprints_read` | read | optional | `listJiraBoards`, `listJiraBoardSprints` |
+| `sprints_read` | read | optional | `getAccessibleAtlassianResources`, `listJiraBoards`, `listJiraBoardSprints` |
 | `plan_revoke` | read | optional | none |
 | `revoke` | write | optional | none |
-| `plan_comment` | read | optional | `addOrEditJiraIssueComment` |
-| `commit_comment` | send | optional | `getAccessibleAtlassianResources`, `addOrEditJiraIssueComment` |
-| `plan_issue_create` | read | optional | `createJiraIssue` |
-| `commit_issue_create` | write | optional | `getAccessibleAtlassianResources`, `createJiraIssue` |
-| `plan_issue_update` | read | optional | `editJiraIssue` |
-| `commit_issue_update` | write | optional | `getAccessibleAtlassianResources`, `editJiraIssue` |
-| `plan_issue_transition` | read | optional | `transitionJiraIssue` |
-| `commit_issue_transition` | write | optional | `getAccessibleAtlassianResources`, `transitionJiraIssue` |
-| `plan_worklog_add` | read | optional | `addOrEditJiraIssueWorklog` |
-| `commit_worklog_add` | write | optional | `getAccessibleAtlassianResources`, `addOrEditJiraIssueWorklog` |
-| `plan_issue_link` | read | optional | `createJiraIssueLink` |
-| `commit_issue_link` | write | optional | `getAccessibleAtlassianResources`, `createJiraIssueLink` |
-| `plan_issue_watch` | read | optional | `watchJiraIssue` |
-| `commit_issue_watch` | write | optional | `getAccessibleAtlassianResources`, `watchJiraIssue` |
-| `plan_issue_delete` | read | optional | `deleteJiraIssue` |
-| `commit_issue_delete` | delete | optional | `getAccessibleAtlassianResources`, `deleteJiraIssue` |
+| `plan_comment` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources` |
+| `commit_comment` | send | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `addOrEditJiraIssueComment` |
+| `plan_issue_create` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources` |
+| `commit_issue_create` | write | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `createJiraIssue` |
+| `plan_issue_update` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources` |
+| `commit_issue_update` | write | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `editJiraIssue` |
+| `plan_issue_transition` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources` |
+| `commit_issue_transition` | write | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `transitionJiraIssue` |
+| `plan_worklog_add` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources` |
+| `commit_worklog_add` | write | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `addOrEditJiraIssueWorklog` |
+| `plan_issue_link` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources` |
+| `commit_issue_link` | write | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `createJiraIssueLink` |
+| `plan_issue_watch` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources` |
+| `commit_issue_watch` | write | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `watchJiraIssue` |
+| `plan_issue_delete` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `getJiraIssue` |
+| `commit_issue_delete` | delete | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `deleteJiraIssue` |
 | `mcp:atlassianUserInfo` | read | none | `atlassianUserInfo` |
 | `mcp:getAccessibleAtlassianResources` | read | none | `getAccessibleAtlassianResources` |
 | `mcp:getContentFormatGuide` | read | none | `getContentFormatGuide` |
@@ -89,24 +89,24 @@ Every method, source, action and bus event the manifest declares.
 
 ### Sources
 
-| Source | Kind | Reads or output | Method | Cost |
-|---|---|---|---|---|
-| `jira.activity` | events | `issue` | `events_list` | free |
-| `jira.issues` | snapshot | `table` | `issues_read` | free |
-| `jira.sprints` | snapshot | `table` | `sprints_read` | free |
+| Source | Kind | Reads or output | Method | Category | Private | Operations | Cost |
+|---|---|---|---|---|---|---|---|
+| `jira.activity` | events | `issue` | `events_list` | work | true | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` | free |
+| `jira.issues` | snapshot | `table` | `issues_read` | work | true | `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` | free |
+| `jira.sprints` | snapshot | `table` | `sprints_read` | work | true | `getAccessibleAtlassianResources`, `listJiraBoards`, `listJiraBoardSprints` | free |
 
 ### Actions
 
-| Action | Effect | Preview | Commit |
+| Action | Effects | Preview | Commit |
 |---|---|---|---|
 | `jira.comment` | notify | `plan_comment` | `commit_comment` |
 | `jira.issue-create` | notify | `plan_issue_create` | `commit_issue_create` |
 | `jira.issue-update` | notify | `plan_issue_update` | `commit_issue_update` |
 | `jira.issue-transition` | notify | `plan_issue_transition` | `commit_issue_transition` |
-| `jira.worklog-add` | local | `plan_worklog_add` | `commit_worklog_add` |
-| `jira.issue-link` | local | `plan_issue_link` | `commit_issue_link` |
+| `jira.worklog-add` | notify | `plan_worklog_add` | `commit_worklog_add` |
+| `jira.issue-link` | notify | `plan_issue_link` | `commit_issue_link` |
 | `jira.issue-watch` | local | `plan_issue_watch` | `commit_issue_watch` |
-| `jira.issue-delete` | irreversible | `plan_issue_delete` | `commit_issue_delete` |
+| `jira.issue-delete` | notify, irreversible | `plan_issue_delete` | `commit_issue_delete` |
 | `jira.revoke` | local | `plan_revoke` | `revoke` |
 
 ### Bus events
@@ -118,9 +118,15 @@ Every method, source, action and bus event the manifest declares.
 
 ### `status`
 
-The plugin's identity, version, the OpenCode range it was tested on, every alias's state, the agents whose rules no
-longer give the generated rules their effect, and one next step. It reads each alias's MCP server state and the owner a
-probe last read; it never calls Atlassian for content.
+The plugin's identity, version, exact supported OpenCode release (with `tested` empty until binary proof exists), every
+alias's state, the agents whose rules no longer give the generated rules their effect, and one next step. It reads each
+alias's MCP server state and the owner a probe last read; it never calls Atlassian for content.
+
+### `accounts_list`
+
+Every connected Jira account alias with its Atlassian account id, display name and `active: true`, from one
+`atlassianUserInfo` read per alias; it updates the owner cache status shows. A conflicting, signed-out or unreachable
+alias is omitted, and `status` reports its state. It takes no input and answers `{ accounts, trust: "untrusted" }`.
 
 ### `probe`
 
@@ -129,14 +135,20 @@ One `atlassianUserInfo` read through the alias's server, and nothing else: the a
 
 ### `events_list`
 
-One page of Jira activity for the account, oldest first, with a cursor bound to the plugin, the source and the alias. A
-work item is listed once per read that finds it updated, not once per change: Jira's search exposes only the latest
-update. The event carries the key and summary, the update time, the status, type and priority, the assignee and
-reporter, and a link on the item's `*.atlassian.net` site; never a description, comment or field value. A page is at
-most 64 KB.
+One page of Jira activity for the account, oldest first, with a cursor bound to the plugin, the source, the alias, the
+exact signed-in Atlassian account id and the site profile scope. A cursor from another alias, a stale re-sign-in as
+another account, or another site profile is refused with `CURSOR_INVALID`. A work item is listed once per read that
+finds it updated, not once per change: Jira's search exposes only the latest update. The event carries the key and
+summary, the update time, the status, type and priority, the assignee and reporter, and a link on the item's
+`*.atlassian.net` site; never a description, comment or field value. A page is at most 64 KB.
 
 The `site` profile field narrows `events_list` to one cloud id. Without it, the read covers every Jira site the sign-in
-reaches, up to eight; more than eight is refused with a next step naming the `site` option.
+reaches, up to eight; more than eight is refused with a next step naming the `site` option. A resource that lists
+another Atlassian product, or has no Jira product or scope evidence, is ignored; Jira evidence is a Jira product id or
+a Jira work or user scope, including the agent-interface scopes. The source has no filter scope and no
+snapshot params: its absent filter means whole-source consent within its declared operations, cadence and 64 KB page.
+Its `bus` signal is emitted after the plugin's own comment, edit and transition commits; raw pass-through writes emit
+no nudge.
 
 ### `issues_read` and `jira.issues`
 
@@ -145,16 +157,21 @@ contract's `table` output in a snapshot envelope: `{ account, data, asOf, trust 
 status, type, priority, assignee, reporter, update time and link, and the link is kept only on the item's
 `*.atlassian.net` host. It reads one Jira page of at most 100 work items, and the table stops at 64 KB with
 `truncated: true`, so it is a sample, never a total. The read asserts two vendor operations,
-`getAccessibleAtlassianResources` and `searchJiraIssuesUsingJql`. It answers the `jira.issues` source, which declares `kind: snapshot`, `output: table`,
-`category: work`, the `bus` signal, `private: true`, `cost: free` and a 64 KB ceiling.
+`getAccessibleAtlassianResources` and `searchJiraIssuesUsingJql`, and checks that the configured site is a Jira
+resource the sign-in reaches before any search. It answers the `jira.issues` source, which declares `kind: snapshot`,
+`output: table`, `category: work`, the `bus` signal, `private: true`, `cost: free`, no filter scope or params (whole
+source consent) and a 64 KB ceiling.
 
 ### `sprints_read` and `jira.sprints`
 
 The sprints of the boards the account can see on its own site, in every state, as the contract's `table` output in the
 same snapshot envelope. The columns are the board and its id, the sprint and its id, its state, its start, its end and
-its completion time. It reads up to ten boards once each, and the table stops at 64 KB with `truncated: true`. The read
-asserts two vendor operations, `listJiraBoards` and `listJiraBoardSprints`. It answers the `jira.sprints` source, which
-declares the same shape as `jira.issues` and a 64 KB ceiling.
+its completion time. It reads up to ten boards once each, asking `listJiraBoardSprints` for every state with a bounded
+page, and the table stops at 64 KB with `truncated: true`. The read asserts three vendor operations,
+`getAccessibleAtlassianResources`, `listJiraBoards` and `listJiraBoardSprints`, and checks the account's own site is a
+Jira resource the sign-in reaches before listing boards; boards and sprints stay scoped to that alias and its site. It
+answers the `jira.sprints` source, which declares the same shape as `jira.issues`, no filter scope or params (whole
+source consent), no signal (pull only) and a 64 KB ceiling.
 
 Both snapshots take the account's `site`; none is a discovery read, so a request names one and the read never guesses.
 Neither reads a work item's description or a sprint's content. The table stays inside the contract's own bounds, at most
@@ -167,36 +184,50 @@ a Kanban board, which holds no sprints, rather than fail the whole snapshot.
 
 Each action is typed fields, previewed and then committed: `plan_<action>` writes nothing and answers the exact call the
 commit sends, and `commit_<action>` takes only the `planId` the preview answered. The commit rebuilds the call from the
-plan's checked input and sends it through the provider, then emits `changed` for the sources it writes to, so an app
-re-reads them.
+plan's checked input and refuses `PLAN_INVALID` when the stored call, target or input no longer matches (including a
+changed project), then emits `changed` for the sources it writes to, so an app re-reads them.
 
-| Action | What it changes | Who it reaches |
-|---|---|---|
-| `jira.comment` | a work item's comment | everyone who can see the item, and every account the comment mentions |
-| `jira.issue-create` | a new work item | the whole project, and its assignee, reporter and watchers |
-| `jira.issue-update` | a work item's fields | everyone who can see the item, and its history keeps the old values |
-| `jira.issue-transition` | a work item's status | every board and report, and any automation the transition runs |
-| `jira.worklog-add` | a work item's logged time | the person's own time tracking, and the project's time reports |
-| `jira.issue-link` | a link between two work items | both work items, and the watchers of both |
-| `jira.issue-watch` | the person's watch state | the person alone, and the action is reversible |
-| `jira.issue-delete` | a work item | the whole project, and the delete cannot be undone |
+| Action | Effects | What it changes | Who it reaches |
+|---|---|---|---|
+| `jira.comment` | `notify` | a work item's comment | everyone who can see the item, and every account the comment mentions |
+| `jira.issue-create` | `notify` | a new work item | the whole project, and its assignee, reporter and watchers |
+| `jira.issue-update` | `notify` | a work item's fields | everyone who can see the item, and its history keeps the old values |
+| `jira.issue-transition` | `notify` | a work item's status | every board and report, and any automation the transition runs |
+| `jira.worklog-add` | `notify` | a work item's logged time | the person's own time tracking, and the project's time reports |
+| `jira.issue-link` | `notify` | a link between two work items | both work items, and the watchers of both are notified |
+| `jira.issue-watch` | `local` | the person's watch state | the person alone; no separate undo action is declared, so `reversible` is false |
+| `jira.issue-delete` | `notify`, `irreversible` | a work item | the whole project, and the delete cannot be undone |
+| `jira.revoke` | `local` | nothing: the plugin cannot revoke a host-held sign-in and refuses with `UNAVAILABLE` | the work alias alone; no credential or status is changed, so `reversible` is false |
 
-A preview never calls Atlassian: it checks the input, names the site and the call, and answers the plan. A commit takes
-the site the plan names, or the only Jira site the account's sign-in reaches; several sites and no choice is refused
-with a next step, never guessed. The commit asserts `getAccessibleAtlassianResources` beside the action's own tool, so the
-one-site lookup runs inside the action's own grant, and a malformed `site` in the plan is refused with `PLAN_INVALID`,
-never quietly replaced by the only site.
+A preview checks the input and that the action's vendor tool is available to the alias before any Jira read, reads
+`atlassianUserInfo` and `getAccessibleAtlassianResources`, resolves one concrete site (the `site` input, the alias
+profile's site, or the only Jira site the sign-in reaches), binds that membership and the signed-in provider account,
+and answers the plan with `site` and `binding`; it never calls a write tool. Several sites and no choice is refused at
+the preview with `INPUT_INVALID` and a next step listing them, never guessed. A commit rechecks the profile, signed-in
+account and site membership with those same read operations inside its own grant, then asserts its own write tool; a
+malformed or missing `site` in the plan is refused with `PLAN_INVALID`, never quietly replaced by the only site. A
+changed profile or lost site membership is `PLAN_INVALID`, and a changed signed-in account is `ACCOUNT_MISMATCH`. Each
+commit method declares `effect: "ask"`, so it asks even under `all`. If the person declines a change, no commit runs; a
+failed or declined provider call reports its refusal once and emits no `changed` nudge. If OpenCode's permission rules
+deny a nested vendor call inside a typed commit, the commit answers `PERMISSION_DENIED` once and emits no `changed`
+nudge.
 
 Every input is checked again at the commit: a blank or over-long text, a list over its limit, a field entry with no
 value, a `parent` that is not a work item key, or an `unwatch` that is not a boolean is refused with `INPUT_INVALID`.
 
 Three actions declare the sources they write to, `appliesTo.sources: ["jira.activity", "jira.issues"]`, and their commit
 emits `changed` for each: a comment, an edit and a transition all appear in both a collector's page and a dashboard's
-table. The other five declare no source and emit no `changed`, so a dashboard reads them on its own cadence. The `jira.comment` commit answers Atlassian's own comment id when it names one, and
-every commit answers the vendor's own result marked `untrusted`.
+table. The other five typed actions and the revoke pair declare no source and emit no `changed`, so a dashboard reads
+them on its own cadence. The `jira.comment` commit answers Atlassian's own comment id when it names one, and every
+commit answers the vendor's own result marked `untrusted`.
 
-The pinned sign-in does not grant `deleteJiraIssue`, so `jira.issue-delete` answers `UNAVAILABLE` on a pinned sign-in:
-the action is declared so a wider sign-in of the person's own stays fenced by the same preview and commit.
+The pinned sign-in does not grant `deleteJiraIssue`. On a plugin-managed entry, `plan_issue_delete` refuses with
+`UNAVAILABLE` before any Jira read and names the alias and the missing tool; the action stays declared so an adopted
+entry with a wider sign-in of the person's own stays fenced by the same preview, commit, binding and access rules.
+
+The `jira.revoke` action always refuses with `UNAVAILABLE`: OpenCode owns the host sign-in and version 2.6.7 exposes
+no credential revocation to plugins. It never marks a connection `needs_auth` or changes a cached owner; sign out or
+remove the credential in OpenCode's own connection settings.
 
 ### The pass-through MCP tools
 
@@ -205,31 +236,31 @@ can treat them correctly, but it registers no tool and no handler for them: the 
 their calls. The alias selects the server, so a rule or grant for `work` never reaches `personal`'s tools.
 
 - **read:** search and read work items, boards, sprints, dashboards, filters, projects, versions, statuses, users,
-  comments, changelogs, worklogs, link types, remote links and attachment metadata.
-- **write:** create and edit items, links and remote links, transition an item, log work, attach a file, watch an item,
-  convert a hierarchy, manage sprints and versions, create a board, and write an entity property.
-- **send:** `addOrEditJiraIssueComment` delivers text other people read.
-- **delete:** `deleteJiraComment`, `deleteJiraIssue` and `deleteJiraIssueAttachment` remove a resource by name.
-- **admin:** `createJiraProject`, `updateJiraProject` and `updateJiraScreen` change project or screen settings for
-  everyone.
-- **export:** `downloadJiraIssueAttachment` mints a short-lived signed link and returns a local download command, so
-  content leaves the provider.
+  comments, changelogs, worklogs, link types, remote links and attachment metadata. These stay under the read rules.
+- **write, send, delete, admin and export:** for the eight action-backed raw tools, the vendor's own tool asks every time; the action shows more before you decide. Every other raw non-read tool follows its class and access rule. Attachment upload (`uploadAttachmentToJiraIssue`) is `write` and download (`downloadJiraIssueAttachment`) is `export`.
 
-The pinned sign-in scope grants Jira read, write and search only. Atlassian therefore does not load the three
-`manage_jira` reads (`getJiraScreen`, `getJiraWorkflowEditorLink`, `getJiraWorkflows`) or the delete and administration
-tools; the manifest still declares them, so a wider sign-in of the person's own stays fenced by the same rules. A tool
-the server does not list answers `UNAVAILABLE` with a next step.
+The pinned sign-in scope grants Jira agent-interface read, write and search. Atlassian therefore does not load the three
+`manage_jira` reads (`getJiraScreen`, `getJiraWorkflowEditorLink`, `getJiraWorkflows`) or the delete and management
+tools; the manifest still declares them, so a wider sign-in of the person's own stays governed by the same rules. Tools
+behind `delete:jira:agent-interface` and `manage:jira:agent-interface` appear only on an entry configured with those
+scopes; neither version requests them by default. A tool the server does not list answers `UNAVAILABLE` with a next
+step.
 
 ### The `jira.activity` source
 
-One events source, read by `events_list`. It declares the three vendor operations its read asserts
-(`atlassianUserInfo`, `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql`), no scope, a suggested cadence of
-five minutes, `private: true`, `cost: free`, a 64 KB page, and links only on `*.atlassian.net`.
+One events source, read by `events_list`. It declares `category: work`, the `atlassian` identity service (the
+independent provider namespace for Atlassian account ids), the three vendor operations its read asserts
+(`atlassianUserInfo`, `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql`), no filter scope and no params
+(whole-source consent), a suggested cadence of five minutes, the `bus` signal, `private: true`, `cost: free`, a 64 KB
+page, and links only on `*.atlassian.net`. Owner and actor ids keep the `atlassian:` service prefix and preserve the
+provider account id exactly, including case and punctuation. The `bus` nudge comes only from the plugin's own writes
+described in `appliesTo`; raw pass-through writes emit no nudge or event.
 
 ### The bus events
 
 The plugin emits `account` when an alias's MCP server changes state, with `{ account, state }` where state is `ready`,
 `needs_sign_in` or `error`. It emits `changed` after one of its own commits, with `{ capability, account, reason }` and
 `reason: "write"`, naming each source the action's `appliesTo` declares: an app that reads `jira.activity` or
-`jira.issues` re-reads it after a comment, an edit or a transition. An action with no `appliesTo` emits no `changed`, and
-a write through a pass-through `mcp:` tool is the vendor's own call, which the plugin cannot see.
+`jira.issues` re-reads it after a comment, an edit or a transition. An action with no `appliesTo` emits no `changed`.
+Raw pass-through non-read tools emit no nudge or event. `jira.sprints` advertises no signal and
+is pull only.

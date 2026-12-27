@@ -1,6 +1,8 @@
 import type { Plugin } from "@opencode/plugin"
+import { DECLINED_NEXT_STEP } from "@we-the-rebel-alliance/plugin-contract/register"
 import { describe, expect, test } from "vitest"
 import { conflictUrl, createProvider, displayUrl, ENDPOINT, ProviderError, sameServer, serverConfig, serverName, type ServerEntry } from "../../src/provider/atlassian.ts"
+import { sitesOf } from "../../src/provider/sites.ts"
 import { FakeJira } from "../support/fake-jira.ts"
 
 const servers = (entry?: ServerEntry) =>
@@ -57,6 +59,55 @@ describe("adopting or refusing a user's own server entry", () => {
   })
 })
 
+describe("Jira-only sites and issue lookup", () => {
+  test("keeps Jira sites by product or actual Jira scope, and skips another product or an ambiguous resource", () => {
+    const answer = {
+      data: {
+        resources: [
+          { id: "cloud-jira", url: "https://acme-work.atlassian.net", products: [{ id: "jira" }] },
+          { id: "cloud-software", url: "https://acme-software.atlassian.net", products: [{ id: "jira-software" }] },
+          { id: "cloud-scopes", url: "https://acme-scopes.atlassian.net", scopes: ["read:jira:agent-interface"] },
+          { id: "cloud-work-scope", url: "https://acme-work-scope.atlassian.net", scopes: ["read:jira-work", "write:jira-work"] },
+          { id: "cloud-user-scope", url: "https://acme-user-scope.atlassian.net", scopes: ["read:jira-user"] },
+          { id: "cloud-confluence", url: "https://acme-confluence.atlassian.net", products: [{ id: "confluence" }] },
+          { id: "cloud-jsm", url: "https://acme-jsm.atlassian.net", products: [{ id: "jira-servicedesk" }] },
+          { id: "cloud-empty", products: [] },
+          { id: "cloud-unknown" },
+          { id: "cloud-confluence-scope", scopes: ["read:confluence-content.all"] },
+          { id: "cloud-jsm-scope", scopes: ["read:jira-servicedesk"] },
+        ],
+      },
+    }
+    expect(sitesOf(answer).map((site) => site.cloudId)).toEqual([
+      "cloud-jira",
+      "cloud-scopes",
+      "cloud-software",
+      "cloud-user-scope",
+      "cloud-work-scope",
+    ])
+  })
+
+  test("reads a bare array or { data: [...] } resource list and requires positive Jira evidence", () => {
+    const resources = [
+      { id: "cloud-work", url: "https://acme-work.atlassian.net", scopes: ["read:jira-work"] },
+      { id: "cloud-ambiguous", url: "https://acme-other.atlassian.net", products: [], scopes: [] },
+    ]
+    expect(sitesOf(resources).map((site) => site.cloudId)).toEqual(["cloud-work"])
+    expect(sitesOf({ data: resources }).map((site) => site.cloudId)).toEqual(["cloud-work"])
+  })
+
+  test("issue lookup returns a synthetic Jira-only item from that alias and refuses another account's site", async () => {
+    const fake = new FakeJira()
+    const ctx = { tool: { list: async () => fake.executors() }, mcp: { list: async () => fake.mcpList() } } as unknown as Pick<Plugin.Context, "tool" | "mcp">
+    const providerUnderTest = createProvider(ctx, { aliases: ["work", "personal"], servers: servers() })
+    await expect(providerUnderTest.call("work", "getJiraIssue", { cloudId: "cloud-work-1", issueIdOrKey: "OPS-42" }, call())).resolves.toMatchObject({
+      data: { key: "OPS-42", fields: { summary: "Queue migration notes", description: "Internal notes stay out of events and tables." } },
+    })
+    await expect(providerUnderTest.call("personal", "getJiraIssue", { cloudId: "cloud-work-1", issueIdOrKey: "OPS-42" }, call())).rejects.toThrow(/no site cloud-work-1/)
+    await expect(providerUnderTest.call("work", "getJiraIssue", { cloudId: "cloud-work-1", issueIdOrKey: "HOME-7" }, call())).rejects.toThrow(/no issue HOME-7/)
+  })
+})
+
 describe("calling a vendor tool through an alias's server", () => {
   test("work and personal map to their own server's executor", async () => {
     const seen: string[] = []
@@ -83,6 +134,74 @@ describe("calling a vendor tool through an alias's server", () => {
     expect(error).toBeInstanceOf(ProviderError)
     expect((error as ProviderError).code).toBe("UNAVAILABLE")
     expect((error as ProviderError).message).toContain("does not list getJiraIssue")
+  })
+
+  test("available accepts a listed tool and refuses one the server does not list without calling it", async () => {
+    let called = 0
+    const tools = [
+      {
+        id: "jira-work_getJiraIssue",
+        execute: async () => {
+          called++
+          return { output: {} }
+        },
+      },
+    ]
+    const providerUnderTest = provider(tools, new FakeJira())
+    await expect(providerUnderTest.available("work", "getJiraIssue")).resolves.toBeUndefined()
+    const error = await providerUnderTest.available("work", "deleteJiraIssue").catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(ProviderError)
+    expect((error as ProviderError).code).toBe("UNAVAILABLE")
+    expect((error as ProviderError).message).toContain("does not list deleteJiraIssue")
+    expect(called).toBe(0)
+  })
+
+  test("a nested host permission denial is PERMISSION_DENIED with the declined next step", async () => {
+    const tools = [
+      {
+        id: "jira-work_addOrEditJiraIssueComment",
+        execute: async () => {
+          throw Object.assign(new Error("Permission denied: jira-work_addOrEditJiraIssueComment"), {
+            _tag: "Tool.Error",
+            error: { _tag: "Permission.BlockedError", message: "Permission denied: jira-work_addOrEditJiraIssueComment" },
+          })
+        },
+      },
+    ]
+    const error = await provider(tools, new FakeJira())
+      .call("work", "addOrEditJiraIssueComment", { issueIdOrKey: "OPS-42" }, call())
+      .catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(ProviderError)
+    expect((error as ProviderError).code).toBe("PERMISSION_DENIED")
+    expect((error as ProviderError).next).toBe(DECLINED_NEXT_STEP)
+    expect((error as ProviderError).message).toContain("nested addOrEditJiraIssueComment")
+  })
+
+  test("a nested corrected permission denial is also PERMISSION_DENIED", async () => {
+    const tools = [
+      {
+        id: "jira-work_searchJiraIssuesUsingJql",
+        execute: async () => {
+          throw Object.assign(new Error("The user rejected the call"), {
+            _tag: "Tool.Error",
+            error: { _tag: "Permission.CorrectedError", feedback: "The user rejected the call" },
+          })
+        },
+      },
+    ]
+    const error = await provider(tools, new FakeJira())
+      .call("work", "searchJiraIssuesUsingJql", {}, call())
+      .catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(ProviderError)
+    expect((error as ProviderError).code).toBe("PERMISSION_DENIED")
+    expect((error as ProviderError).message).toContain("The user rejected the call")
+  })
+
+  test("a project administration tool absent from the pinned sign-in is refused UNAVAILABLE", async () => {
+    const error = await provider([], new FakeJira()).call("work", "updateJiraProject", {}, call()).catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(ProviderError)
+    expect((error as ProviderError).code).toBe("UNAVAILABLE")
+    expect((error as ProviderError).message).toContain("does not list updateJiraProject")
   })
 
   test("a server that needs a sign-in is NEEDS_SIGN_IN", async () => {

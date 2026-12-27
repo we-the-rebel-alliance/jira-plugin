@@ -1,12 +1,16 @@
 import { describe, expect, test } from "vitest"
 import { RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
+import { manifest } from "../../src/manifest.ts"
 import type { EventsListResult } from "@we-the-rebel-alliance/plugin-contract/events"
 import { FakeJira, NOW, type FakeSite } from "../support/fake-jira.ts"
 import { createHandlers } from "../../src/handlers/index.ts"
 import { ProviderError } from "../../src/provider/atlassian.ts"
 import { handlerDeps, methodCall, TEST_OPTIONS } from "../support/deps.ts"
 
-const events = (answer: unknown) => answer as EventsListResult & { events: { external_id: string; title: string; labels: string[]; url: string | null }[] }
+const events = (answer: unknown) =>
+  answer as EventsListResult & {
+    events: { external_id: string; title: string; labels: string[]; url: string | null; actors?: { role: string; id: string; name?: string }[] }[]
+  }
 
 async function call(handler: ReturnType<typeof handlerDeps>["handlers"], input: Record<string, unknown>, account = "work") {
   return events(await handler.events_list.run(input, methodCall(account)))
@@ -28,6 +32,7 @@ describe("the Jira activity page", () => {
     expect(page.trust).toBe("untrusted")
     expect(page.events.map((event) => event.external_id)).toEqual(["cloud-work-1/1042@2026-11-25T09:00:00.000Z", "cloud-work-1/1043@2026-11-25T10:30:00.000Z"])
     expect(page.events.map((event) => event.title)).toEqual(["OPS-42: Queue migration notes", "OPS-43: Rehearsal passed"])
+    expect(JSON.stringify(page.events)).not.toContain("Internal notes stay out of events and tables.")
     expect(page.events[0]?.url).toBe("https://acme-work.atlassian.net/browse/OPS-42")
     expect(page.events[0]?.labels).toEqual(["type:task", "status:in-progress"])
     expect(page.more).toBe(false)
@@ -44,6 +49,31 @@ describe("the Jira activity page", () => {
       "cloud-work-2/1044@2026-11-25T10:00:00.000Z",
       "cloud-work-1/1043@2026-11-25T10:30:00.000Z",
     ])
+  })
+
+  test("a site that lists another Atlassian product is skipped, never searched", async () => {
+    const fake = new FakeJira()
+    const work = (fake as unknown as { accounts: Record<string, { sites: FakeSite[] }> }).accounts["work"]
+    if (work === undefined) throw new Error("the fake has no work account")
+    work.sites = [
+      ...work.sites,
+      { cloudId: "cloud-confluence", url: "https://acme-confluence.atlassian.net", products: ["confluence"], issues: [] },
+    ]
+    const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: {}, personal: {} } })
+    const page = await call(handlers, { source: "jira" })
+    expect(page.events.map((event) => event.title)).toEqual(["OPS-42: Queue migration notes", "OPS-44: Handover", "OPS-43: Rehearsal passed"])
+    expect(fake.calls.filter((entry) => entry.tool === "searchJiraIssuesUsingJql").map((entry) => entry.input.cloudId)).toEqual(["cloud-work-1", "cloud-work-2"])
+  })
+
+  test("a configured site that is not a Jira resource the sign-in reaches is OPTIONS_INVALID", async () => {
+    const fake = new FakeJira()
+    const work = (fake as unknown as { accounts: Record<string, { sites: FakeSite[] }> }).accounts["work"]
+    if (work === undefined) throw new Error("the fake has no work account")
+    work.sites = [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", products: ["confluence"], issues: [] }]
+    const { handlers } = handlerDeps(fake)
+    const error = await refusal(call(handlers, { source: "jira" }))
+    expect(error.refusal.code).toBe("OPTIONS_INVALID")
+    expect(fake.calls.filter((entry) => entry.tool === "searchJiraIssuesUsingJql")).toEqual([])
   })
 
   test("one site's failure becomes a failed entry while the other sites still list", async () => {
@@ -73,6 +103,55 @@ describe("the Jira activity page", () => {
     expect(page.account).toBe("personal")
     expect(page.owner).toEqual({ id: "atlassian:acc-personal-ana", label: "Ana Silva" })
     expect(page.events.map((event) => event.title)).toEqual(["HOME-7: Weekend"])
+  })
+
+  test("preserves the provider account id exactly in the owner and actor ids", async () => {
+    const id = "5B10:AbC.def-1+Z@Example"
+    const other = "Other:Rep.2"
+    const fake = new FakeJira()
+    fake.set("work", {
+      person: { accountId: id, displayName: "Ana Silva" },
+      sites: [
+        {
+          cloudId: "cloud-work-1",
+          url: "https://acme-work.atlassian.net",
+          issues: [
+            {
+              id: "1",
+              key: "OPS-1",
+              summary: "Punctuation",
+              updated: "2026-11-25T10:00:00.000+0000",
+              status: "To Do",
+              category: "To Do",
+              type: "Task",
+              priority: "Low",
+              assignee: { accountId: other, displayName: "Other Person" },
+              reporter: { accountId: id, displayName: "Ana Silva" },
+            },
+          ],
+        },
+      ],
+    })
+    const { handlers } = handlerDeps(fake)
+    const page = await call(handlers, { source: "jira" })
+    expect(page.owner).toEqual({ id: `atlassian:${id}`, label: "Ana Silva" })
+    const actors = page.events[0]?.actors ?? []
+    expect(actors).toEqual([
+      { role: "assignee", id: `atlassian:${other}` },
+      { role: "reporter", id: `atlassian:${id}` },
+    ])
+  })
+
+  test("refuses a provider account id with whitespace rather than trimming it", async () => {
+    const fake = new FakeJira()
+    fake.set("work", {
+      person: { accountId: " acc-work-ana ", displayName: "Ana Silva" },
+      sites: [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", issues: [] }],
+    })
+    const { handlers } = handlerDeps(fake)
+    const error = await refusal(call(handlers, { source: "jira" }))
+    expect(error.refusal.code).toBe("UNAVAILABLE")
+    expect(error.refusal.message).toContain("atlassianUserInfo")
   })
 
   test("a cursor lists what came after it, and nothing twice", async () => {
@@ -107,6 +186,33 @@ describe("the Jira activity page", () => {
     const error = await refusal(call(handlers, { source: "jira", cursor: work.cursor }, "personal"))
     expect(error.refusal.code).toBe("CURSOR_INVALID")
     expect(error.message).toContain("Next step: ")
+  })
+
+  test("a stale cursor after a re-sign-in as another Atlassian account is CURSOR_INVALID", async () => {
+    const fake = new FakeJira()
+    const { handlers } = handlerDeps(fake)
+    const first = await call(handlers, { source: "jira" }, "work")
+    expect(first.events.length).toBeGreaterThan(0)
+    fake.set("work", {
+      person: { accountId: "acc-work-other", displayName: "Other Person" },
+      sites: [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", issues: [] }],
+    })
+    fake.calls.length = 0
+    const error = await refusal(call(handlers, { source: "jira", cursor: first.cursor }, "work"))
+    expect(error.refusal.code).toBe("CURSOR_INVALID")
+    expect(error.refusal.message).toContain("Atlassian sign-in")
+    expect(fake.calls.map((entry) => entry.tool)).toEqual(["atlassianUserInfo"])
+  })
+
+  test("a cursor issued under one site profile is CURSOR_INVALID under another", async () => {
+    const fake = new FakeJira()
+    const first = await call(handlerDeps(fake).handlers, { source: "jira" }, "work")
+    fake.calls.length = 0
+    const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: { site: "cloud-work-2" }, personal: {} } })
+    const error = await refusal(call(handlers, { source: "jira", cursor: first.cursor }, "work"))
+    expect(error.refusal.code).toBe("CURSOR_INVALID")
+    expect(error.refusal.message).toContain("site scope")
+    expect(fake.calls.map((entry) => entry.tool)).toEqual(["atlassianUserInfo"])
   })
 
   test("an unknown source is SOURCE_UNKNOWN", async () => {
@@ -217,5 +323,75 @@ describe("the Jira activity page", () => {
 describe("the profile the fixture records", () => {
   test("is the one the conformance test uses", () => {
     expect(TEST_OPTIONS).toEqual({ access: "all", accounts: { work: { site: "cloud-work-1" }, personal: {} } })
+  })
+})
+
+describe("event mappings", () => {
+  test("events_list emits issue events with issueKey, projectKey and site ids", async () => {
+    const { handlers } = handlerDeps()
+    const page = (await handlers.events_list.run({ source: "jira" }, methodCall("work"))) as {
+      events: { kind: string; ids?: Record<string, unknown> }[]
+    }
+    expect(page.events.length).toBeGreaterThan(0)
+    for (const event of page.events) {
+      expect(event.kind).toBe("issue")
+      expect(event.ids).toEqual({ issueKey: expect.stringMatching(/^[A-Z][A-Z0-9_]*-\d+$/), projectKey: expect.any(String), site: expect.any(String) })
+    }
+    const first = page.events[0]
+    expect(first?.ids).toEqual({ issueKey: "OPS-42", projectKey: "OPS", site: "cloud-work-1" })
+  })
+
+  test("every appliesTo.events mapping names emitted kinds and ids the action input declares", async () => {
+    const { handlers } = handlerDeps()
+    const page = (await handlers.events_list.run({ source: "jira" }, methodCall("work"))) as {
+      events: { kind: string; ids?: Record<string, unknown> }[]
+    }
+    let mapped = 0
+    for (const action of manifest.actions) {
+      const declared = new Set(Object.keys(action.input?.properties ?? {}))
+      for (const binding of action.appliesTo?.events ?? []) {
+        mapped += 1
+        const kinds: string[] = []
+        if (typeof binding.kind === "string") kinds.push(binding.kind)
+        else if (Array.isArray(binding.kind)) kinds.push(...binding.kind)
+        if (Array.isArray(binding.kinds)) kinds.push(...binding.kinds)
+        expect(kinds).toContain("issue")
+        for (const [field, source] of Object.entries(binding.input)) {
+          expect(declared.has(field), `${action.id} maps declared field ${field}`).toBe(true)
+          if (source.startsWith("ids.")) {
+            const key = source.slice("ids.".length)
+            for (const event of page.events.filter((item) => kinds.includes(item.kind))) {
+              expect(event.ids && Object.hasOwn(event.ids, key), `${action.id}: event carries ids.${key}`).toBe(true)
+            }
+          }
+        }
+        if (binding.promptField !== undefined) expect(Object.hasOwn(binding.input, binding.promptField)).toBe(false)
+      }
+    }
+    expect(mapped).toBeGreaterThanOrEqual(6)
+    const comment = manifest.actions.find((action) => action.id === "jira.comment")
+    expect(comment?.appliesTo?.events).toEqual([
+      { kind: "issue", input: { issue: "ids.issueKey", site: "ids.site" }, promptField: "body" },
+    ])
+  })
+
+  test("unhosted status, events and probe claim no verified issuer, person, project or grant", async () => {
+    const { handlers } = handlerDeps()
+    const forbidden = new Set(["issuer", "issuer_verified", "principal", "person", "project", "project_id", "grant", "grants", "verified"])
+    const page = await handlers.events_list.run({ source: "jira" }, methodCall("work"))
+    const status = await handlers.status.run({}, methodCall("work"))
+    const probe = await handlers.probe.run({ source: "jira" }, methodCall("work"))
+    const walk = (held: unknown, path: string): void => {
+      if (Array.isArray(held)) {
+        for (const [index, item] of held.entries()) walk(item, `${path}[${index}]`)
+        return
+      }
+      if (typeof held !== "object" || held === null) return
+      for (const [key, value] of Object.entries(held as Record<string, unknown>)) {
+        expect(forbidden.has(key), `${path}.${key} claims verified authority`).toBe(false)
+        walk(value, `${path}.${key}`)
+      }
+    }
+    walk({ page, status, probe }, "")
   })
 })

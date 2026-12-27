@@ -4,19 +4,25 @@
 // One vendor MCP server per alias (`jira`, `jira-work`, …): the alias selects the server, and OpenCode keys that
 // server's OAuth separately. A call names the vendor tool (such as `searchJiraIssuesUsingJql`) and the provider
 // derives the host's tool id from the server name with the contract's `toolAction`, never by hand.
+import { randomUUID } from "node:crypto"
 import type { Plugin } from "@opencode/plugin"
 import { serverOf, toolAction } from "@we-the-rebel-alliance/plugin-contract/access"
 import type { ErrorCode } from "@we-the-rebel-alliance/plugin-contract/events"
+import { DECLINED_NEXT_STEP } from "@we-the-rebel-alliance/plugin-contract/register"
 import { safeReason, upstreamText } from "../redact.ts"
+import type { McpActionAllowance } from "@we-the-rebel-alliance/plugin-contract/register"
+import { isRecord } from "../values.ts"
 
 /** The plugin's name, as contract §3 derives it, and the vendor's endpoint. */
 export const PLUGIN = "jira"
+/** The provider identity namespace of Atlassian account ids, independent of the Jira product. */
+export const IDENTITY_SERVICE = "atlassian"
 export const ENDPOINT = "https://mcp.atlassian.com/v2/mcp?tools=all"
 /**
  * The scopes the sign-in asks for: the plugin's second deny list. Atlassian's 401 names no scope and its protected
- * resource metadata lists every scope it offers, including delete and administration; without this pin OpenCode would
- * request all of them, and the grant itself would cover deletes and project settings. Pinned, the sign-in is Jira read,
- * write and search, and Atlassian loads no delete or project-setting tool at all.
+ * resource metadata lists every scope it offers, including delete and management; without this pin OpenCode would
+ * request all of them, and the grant itself would cover deletes and project settings. Pinned, the sign-in is Jira
+ * agent-interface read, write and search, and Atlassian loads no delete or management tool at all.
  */
 export const OAUTH_SCOPE =
   "read:me read:account offline_access read:jira:agent-interface write:jira:agent-interface search:jira:agent-interface"
@@ -112,11 +118,32 @@ export type Read = (tool: string, input: Readonly<Record<string, unknown>>) => P
 export interface Provider {
   /** Read one vendor tool through the alias's MCP server, with the caller's session and signal. */
   call(alias: string, tool: string, input: Readonly<Record<string, unknown>>, context: ExecutorContext): Promise<unknown>
+  /** Assert the alias can call the vendor tool now without running it; throws the same coded refusal `call` would when unavailable. */
+  available(alias: string, tool: string): Promise<void>
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
-
 const RATE_LIMIT = /rate.?limit|too many requests|\b429\b/i
+const HOST_DENIAL = /^Permission\.(?:Blocked|Declined|Corrected)Error$/
+
+/** The host's permission denial inside a nested tool error, with its reason, or undefined for any other failure. */
+function hostDenial(error: unknown): string | undefined {
+  let current: unknown = error
+  for (let depth = 0; depth < 4; depth++) {
+    if (!isRecord(current)) return undefined
+    const tag = current._tag
+    if (typeof tag === "string" && HOST_DENIAL.test(tag)) {
+      const message = typeof current.message === "string" ? current.message : typeof current.feedback === "string" ? current.feedback : ""
+      const reason = upstreamText(message)
+      return reason === "" ? "permission denied" : reason
+    }
+    if (tag === "Tool.Error" && isRecord(current.error)) {
+      current = current.error
+      continue
+    }
+    return undefined
+  }
+  return undefined
+}
 
 /** The server name of an alias, through the contract's one derivation. */
 export function serverName(alias: string, aliases: readonly string[]): string {
@@ -142,7 +169,7 @@ function resultJson(result: unknown, tool: string): unknown {
   }
 }
 
-export function createProvider(ctx: Pick<Plugin.Context, "tool" | "mcp">, options: ProviderOptions): Provider {
+export function createProvider(ctx: Pick<Plugin.Context, "tool" | "mcp">, options: ProviderOptions, mcpAllowance?: McpActionAllowance): Provider {
   const state = async (alias: string) => {
     const name = serverName(alias, options.aliases)
     const servers = await ctx.mcp.list().catch(() => undefined)
@@ -181,21 +208,35 @@ export function createProvider(ctx: Pick<Plugin.Context, "tool" | "mcp">, option
     return new ProviderError("UNAVAILABLE", `The ${name} MCP server ${why}`, "Run /jira, follow its next step, then call it again.")
   }
 
+  const executorFor = async (alias: string, tool: string) => {
+    const name = serverName(alias, options.aliases)
+    if (options.servers.get(name)?.kind === "conflict") throw await cannotCall(alias, tool)
+    const id = toolAction(name, tool)
+    const executor = (await ctx.tool.list()).find((entry) => entry.id === id)
+    if (executor === undefined) throw await cannotCall(alias, tool)
+    return { name, executor }
+  }
+
   return {
+    async available(alias, tool) {
+      await executorFor(alias, tool)
+    },
     async call(alias, tool, input, context) {
       context.signal.throwIfAborted()
-      const name = serverName(alias, options.aliases)
-      if (options.servers.get(name)?.kind === "conflict") throw await cannotCall(alias, tool)
-      const id = toolAction(name, tool)
-      const executor = (await ctx.tool.list()).find((entry) => entry.id === id)
-      if (executor === undefined) throw await cannotCall(alias, tool)
+      const { name, executor } = await executorFor(alias, tool)
+      const innerId = `call_${randomUUID()}`
+      const release = mcpAllowance?.dispatch(innerId, toolAction(name, tool))
       let result: Awaited<ReturnType<ToolExecutor["execute"]>>
       try {
-        result = await executor.execute(input as never, context)
+        result = await executor.execute(input as never, { ...context, id: innerId } as ExecutorContext)
       } catch (error) {
         if (context.signal.aborted) throw error
         if (error instanceof Error && error.message.startsWith(`MCP server "${name}" `)) throw await cannotCall(alias, tool)
-        // OpenCode's Tool.Error for a call the vendor refused (MCP isError) has no cause; a refused permission check has one.
+        const denied = hostDenial(error)
+        if (denied !== undefined) {
+          throw new ProviderError("PERMISSION_DENIED", `OpenCode denied the nested ${tool} call for ${alias}: ${denied}`, DECLINED_NEXT_STEP)
+        }
+        // OpenCode's Tool.Error for a call the vendor refused (MCP isError) has no cause; host permission denial was handled above.
         if (isRecord(error) && error._tag === "Tool.Error" && error.error === undefined) {
           const reason = upstreamText(String(error.message ?? ""))
           if (RATE_LIMIT.test(reason)) {
@@ -204,6 +245,8 @@ export function createProvider(ctx: Pick<Plugin.Context, "tool" | "mcp">, option
           throw new ProviderError("UNAVAILABLE", `Atlassian's ${tool} failed: ${reason}`, "Run /jira, then call it again.")
         }
         throw error
+      } finally {
+        release?.()
       }
       return resultJson(result, tool)
     },
