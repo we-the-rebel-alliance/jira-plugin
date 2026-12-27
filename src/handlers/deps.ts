@@ -4,6 +4,7 @@ import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { ExecutorContext, Provider, Read, ServerEntry } from "../provider/atlassian.ts"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
 import type { OwnerCache } from "../owners.ts"
+import type { DynamicAccountsController } from "./accounts-manage.ts"
 
 /** What the handler table is built from, all resolved in setup. Nothing is filled after `register` returns. */
 export interface HandlerDeps {
@@ -22,6 +23,8 @@ export interface HandlerDeps {
   readonly mcp: Pick<Plugin.Context["mcp"], "list">
   /** Why registering the accounts was not complete; status names it. */
   readonly problems: () => readonly string[]
+  /** Optional runtime dynamic account add/remove hooks backed by `createDynamicAccountsManager`. */
+  readonly dynamicAccounts?: DynamicAccountsController
   /** The clock; tests fix it. */
   readonly now: () => number
 }

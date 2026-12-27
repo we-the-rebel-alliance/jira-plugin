@@ -334,7 +334,7 @@ describe("the Jira shared action allowance", () => {
         else expect(method.effect, `${name} strict non-action raw tool asks`).toBe("ask")
         continue
       }
-      if (method.commits !== undefined || name === "revoke") expect(method.effect, `${name} asks`).toBe("ask")
+      if (method.commits !== undefined || name === "revoke" || name === "accounts_add" || name === "accounts_remove") expect(method.effect, `${name} asks`).toBe("ask")
       else expect(method.effect, `${name} has no unexpected effect`).toBeUndefined()
     }
   })

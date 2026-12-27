@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/jira-plugin",
-  "version": "0.0.0-beta.5",
+  "version": "0.0.0-beta.6",
   "private": true,
   "description": "Jira work items, JQL searches, comments, logged time, boards, sprints, versions, filters and activity through Atlassian's MCP server",
   "keywords": [
@@ -48,7 +48,7 @@
     "@opencode/plugin": "2.6.7",
     "@opencode/sdk": "2.6.7",
     "@types/node": "24.19.2",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.3",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.4",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "vitest": "5.1.1",
@@ -123,6 +123,28 @@
           "type": "boolean",
           "default": false,
           "description": "Accepted and has no effect. The plugin starts on other OpenCode versions, and status reports them as untested."
+        },
+        "oauth": {
+          "type": "object",
+          "description": "OAuth client options for external redirect sign-in.",
+          "additionalProperties": false,
+          "properties": {
+            "clientId": {
+              "type": "string",
+              "minLength": 1,
+              "format": "uri",
+              "description": "HTTPS Client ID Metadata Document URL (<app>/oauth/client.json). Omit for dynamic registration."
+            },
+            "redirectUri": {
+              "type": "string",
+              "minLength": 1,
+              "format": "uri",
+              "description": "HTTPS redirect URI (<app>/connected) with no explicit port."
+            }
+          },
+          "required": [
+            "redirectUri"
+          ]
         }
       },
       "additionalProperties": false
@@ -138,6 +160,22 @@
         "operations": [
           "atlassianUserInfo"
         ]
+      },
+      "accounts_add": {
+        "class": "admin",
+        "accounts": "none",
+        "operations": [
+          "accounts.add"
+        ],
+        "effect": "ask"
+      },
+      "accounts_remove": {
+        "class": "admin",
+        "accounts": "none",
+        "operations": [
+          "accounts.remove"
+        ],
+        "effect": "ask"
       },
       "probe": {
         "class": "read",

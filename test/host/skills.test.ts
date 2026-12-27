@@ -29,25 +29,34 @@ interface Host {
   close(): Promise<void>
 }
 
-test("the real OpenCode 2.6.7 host registers every skills/<name>/SKILL.md after load", { timeout: 120_000 }, async () => {
-  const entry = resolve({ directory: root }).server
-  assert.ok(entry !== undefined, "the package has no server entry")
-  const module = (await load(entry)) as { readonly default?: Plugin.Plugin }
-  const definition = module.default
-  assert.ok(definition !== undefined, "the server entry exports no Plugin.define value")
+function withMcpState(context: Plugin.Context, status: "connected" | "needs_auth"): Plugin.Context {
+  return new Proxy(context, {
+    get(target, property) {
+      if (property === "mcp") {
+        return new Proxy(target.mcp, {
+          get(mcp, field) {
+            if (field === "list") return async () => ({ data: [{ name: "jira", status: { status } }] })
+            const value = Reflect.get(mcp, field)
+            return typeof value === "function" ? value.bind(mcp) : value
+          },
+        })
+      }
+      if (property === "rpc") return Reflect.get(target, property)
+      const value = Reflect.get(target, property)
+      return typeof value === "function" ? value.bind(target) : value
+    },
+  })
+}
 
-  const ids = readdirSync(join(root, "skills"), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort()
-  assert.ok(ids.length > 0, "the package ships no skill")
-
-  // An empty project: OpenCode discovers `<project>/skills/` itself, so using the repository root here would let
-  // the test pass without `registerSkills`. The skills must come from the plugin's transform alone.
+async function runHostWithState(definition: Plugin.Plugin, status: "connected" | "needs_auth", ids: readonly string[]) {
   const project = mkdtempSync(join(tmpdir(), "plugin-skill-project-"))
+  const plugin: Plugin.Plugin = {
+    id: definition.id,
+    setup: (context) => definition.setup(withMcpState(context, status)),
+  }
   try {
     const host = (await OpenCode.create({
-      plugins: [definition],
+      plugins: [plugin],
       config: { directory: project },
       app: { name: "opencode", version: "2.6.7" },
       log: { level: "error", emit: () => undefined },
@@ -64,6 +73,12 @@ test("the real OpenCode 2.6.7 host registers every skills/<name>/SKILL.md after 
         timeoutMs: 20_000,
       })
       const answer = await host.skill.list({ location: { directory: project } })
+      if (status === "needs_auth") {
+        for (const id of ids) {
+          assert.equal(answer.data.find((candidate) => candidate.id === id), undefined, `the host registered ${id} while disconnected`)
+        }
+        return
+      }
       for (const id of ids) {
         const skill = answer.data.find((candidate) => candidate.id === id)
         assert.ok(skill !== undefined, `the host did not register the ${id} skill`)
@@ -86,4 +101,21 @@ test("the real OpenCode 2.6.7 host registers every skills/<name>/SKILL.md after 
   } finally {
     rmSync(project, { recursive: true, force: true })
   }
+}
+
+test("the real OpenCode 2.6.7 host keeps skills quiet when disconnected and registers them once connected", { timeout: 120_000 }, async () => {
+  const entry = resolve({ directory: root }).server
+  assert.ok(entry !== undefined, "the package has no server entry")
+  const module = (await load(entry)) as { readonly default?: Plugin.Plugin }
+  const definition = module.default
+  assert.ok(definition !== undefined, "the server entry exports no Plugin.define value")
+
+  const ids = readdirSync(join(root, "skills"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+  assert.ok(ids.length > 0, "the package ships no skill")
+
+  await runHostWithState(definition, "needs_auth", ids)
+  await runHostWithState(definition, "connected", ids)
 })

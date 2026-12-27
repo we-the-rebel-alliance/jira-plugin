@@ -8,6 +8,7 @@ The plugin's options, generated from `capabilities.options`.
 | `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods and the account's MCP tools may do. |
 | `accounts` | object | none | One profile per account alias. |
 | `allowUntestedHost` | boolean | `false` | Accepted and has no effect. The plugin starts on other OpenCode versions, and status reports them as untested. |
+| `oauth` | object | none | OAuth client options for external redirect sign-in. |
 <!-- /generated:configuration -->
 
 ## Example
@@ -16,7 +17,7 @@ The plugin's options, generated from `capabilities.options`.
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.5",
+      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.6",
       "options": {
         "access": "ask-changes",
         "accounts": { "work": { "site": "2f1c9a3e-4b2d-4c1a-9f7e-8d6b5a4c3e21" }, "personal": {} }

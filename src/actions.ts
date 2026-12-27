@@ -6,7 +6,7 @@
 // the action writes to. Every call runs through the provider, which is the only place a vendor tool is named.
 import type { JsonSchema } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { COMMIT_INPUT, refusal, RegisterError, type MethodCall, type MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
-import { siteOf as siteOfOption } from "./accounts.ts"
+import { siteOfAccount } from "./accounts.ts"
 import { ISSUE_KEY, type HandlerDeps, readerFor } from "./handlers/deps.ts"
 import { isRecord, record, text } from "./values.ts"
 import { refusalFor } from "./errors.ts"
@@ -579,7 +579,7 @@ function requestedSite(deps: HandlerDeps, call: MethodCall, input: Readonly<Reco
     }
     requested = raw.trim()
   }
-  const configured = siteOfOption(deps.options, call.account)
+  const configured = siteOfAccount(deps.options, deps.profiles, call.account)
   if (configured !== undefined && !CLOUD_ID.test(configured)) {
     throw no("OPTIONS_INVALID", `the ${call.account} account's site ${JSON.stringify(configured)} is not a Jira cloud id`, `Correct options.accounts.${call.account}.site to the cloud id getAccessibleAtlassianResources lists.`)
   }
@@ -724,7 +724,7 @@ export function commitHandler(deps: HandlerDeps, action: TypedAction): MethodHan
         const { site, binding, built } = planned(action, call, call.plan)
         await ensureToolAvailable(deps, call.account, action, built.call.tool)
         const read = readerFor(deps, call)
-        const profileNow = siteOfOption(deps.options, call.account)
+        const profileNow = siteOfAccount(deps.options, deps.profiles, call.account)
         if (profileNow !== binding.profileSite) {
           throw no("PLAN_INVALID", `the ${call.account} account's site profile changed after the preview`, "Plan the change again, then commit the new planId.")
         }

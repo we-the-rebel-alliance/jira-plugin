@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.0-beta.6] - 2026-12-27
+
+- **Contract:** moves to `plugin-contract` v0.0.0-beta.4, commit `df67af905f984eb7d88ec2eae63bedfa25e61bc2`.
+- **OAuth client options:** adds `options.oauth` (`redirectUri` and optional `clientId`), validates it through `oauthClientOptions`, and merges `redirect_uri` from `openCodeOAuthConfig` with the pinned Atlassian scopes. Any supplied `clientId` is accepted and ignored so Atlassian MCP always uses dynamic client registration. Client secrets and fixed callback ports are refused.
+- **Quiet skills until connected:** gates `jira` and `jira-write` skill registration with `createQuietSurface` and `hasConnectedAccount`, updating on account state changes and disposing on teardown.
+- **Dynamic accounts:** manages runtime accounts with `createDynamicAccountsManager` under `ctx.storage` key `accounts.dynamic.v1`, passes live `getAccounts` to `register`, refreshes dynamic server names and site profiles without a restart, keeps `owner.id` and bound cursors intact, and exposes `accounts_add` and `accounts_remove` on the primary `jira` RPC door using strict contract schemas.
+- **Rate-limit metadata:** returns `RegisterError` refusals with `retryAfterSec` preserved through `refusal` for both in-process callers and RPC `failed` errors.
+- **Owner cache lifecycle:** clears the cached in-memory owner for an alias when it leaves `ready` or is removed dynamically.
+
 ## 0.0.0-beta.5 (2026-12-27)
 
 - **Issue transition prompt field:** `jira.issue-transition` declares `promptField: "status"` on its `issue` event

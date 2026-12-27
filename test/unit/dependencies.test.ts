@@ -49,15 +49,18 @@ describe("the lockfile", () => {
     expect(below, "the lockfile resolves cross-spawn below 7.1.2").toEqual([])
   })
 
-  test("resolves plugin-contract over git+https at the tag package.json pins", () => {
+  test("resolves plugin-contract over git+https at the ref package.json pins", () => {
     const pkg = JSON.parse(read("package.json")) as { devDependencies?: Record<string, string> }
-    const tag = /#v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/u.exec(pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"] ?? "")?.[1]
-    expect(tag).toBeDefined()
+    const spec = pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"] ?? ""
+    const tag = /#v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/u.exec(spec)?.[1]
+    const commit = /#([0-9a-f]{40})$/u.exec(spec)?.[1]
+    expect(tag ?? commit).toBeDefined()
     const lock = JSON.parse(read("package-lock.json")) as {
       packages?: Record<string, { version?: string; resolved?: string }>
     }
     const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
-    expect(entry?.version).toBe(tag)
+    if (tag !== undefined) expect(entry?.version).toBe(tag)
+    if (commit !== undefined) expect(entry?.resolved).toBe(`git+https://github.com/we-the-rebel-alliance/plugin-contract.git#${commit}`)
     expect(entry?.resolved).toMatch(/^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#[0-9a-f]{40}$/u)
     expect(entry?.resolved).not.toContain("git+ssh://")
   })

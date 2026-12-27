@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { resolveAccount } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
 import { describe, expect, test } from "vitest"
+import { createHandlers } from "../../src/handlers/index.ts"
 import { manifest } from "../../src/manifest.ts"
 import { FakeJira } from "../support/fake-jira.ts"
 import { handlerDeps, methodCall, TEST_OPTIONS } from "../support/deps.ts"
@@ -21,6 +22,8 @@ const SINCE = "2026-11-25T11:30:00.000Z"
 /** One input per supported plan method and one per write that is not a commit: T1 replays each of them. */
 const RPC_INPUTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   probe: { source: "jira" },
+  accounts_add: { alias: "a0123456789ab", profile: { site: "cloud-dyn-1" }, label: "Dynamic Jira" },
+  accounts_remove: { alias: "a0123456789ab" },
   issues_read: { source: "issues" },
   sprints_read: { source: "sprints" },
   plan_comment: { issue: "OPS-42", body: "The migration is ready for review." },
@@ -102,6 +105,28 @@ async function computed() {
   const unknown = resolveAccount(profiles, { account: "nobodyhere" })
   const crossed = await handlers.events_list.run({ source: "jira", cursor: (workPage as { cursor: string }).cursor }, methodCall("personal")).catch((error: unknown) => error)
   if (!(crossed instanceof RegisterError)) throw new Error("the crossed cursor did not refuse with a RegisterError")
+  const workOwnerId = (workPage as { owner: { id: string } }).owner.id
+  const personalOwnerId = (personalPage as { owner: { id: string } }).owner.id
+  const workIds = new Set((workPage as { events: { external_id: string }[] }).events.map((event) => event.external_id))
+  const personalIds = new Set((personalPage as { events: { external_id: string }[] }).events.map((event) => event.external_id))
+  const isolated = workOwnerId !== personalOwnerId && [...workIds].every((id) => !personalIds.has(id))
+  if (!isolated) throw new Error("work and personal event pages were not isolated")
+  const swappedHandlers = createHandlers({
+    ...deps,
+    provider: {
+      ...deps.provider,
+      call: async (alias, tool, input, context) => {
+        if (tool === "atlassianUserInfo") {
+          return { account_id: "acc-work-swapped", name: "Swapped Account" }
+        }
+        return deps.provider.call(alias, tool, input, context)
+      },
+    },
+  })
+  const swapped = await swappedHandlers.events_list
+    .run({ source: "jira", cursor: (workPage as { cursor: string }).cursor }, methodCall("work"))
+    .catch((error: unknown) => error)
+  if (!(swapped instanceof RegisterError)) throw new Error("the owner-swapped cursor did not refuse with a RegisterError")
   const status = await handlers.status.run({}, methodCall("work"))
 
   return {
@@ -114,6 +139,19 @@ async function computed() {
       required: { method: "events_list", code: refusedCode(required) },
       unknown: { method: "events_list", account: "nobodyhere", code: refusedCode(unknown) },
       cursors: [{ method: "events_list", account: "work", other: "personal", code: crossed.refusal.code }],
+      ownerSwap: {
+        method: "events_list",
+        account: "work",
+        previousOwner: workOwnerId,
+        nextOwner: "atlassian:acc-work-swapped",
+        code: swapped.refusal.code,
+      },
+      isolation: {
+        method: "events_list",
+        first: "work",
+        second: "personal",
+        isolated: true,
+      },
     },
     sources: {
       [SOURCE_ID]: {

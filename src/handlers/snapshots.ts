@@ -1,7 +1,7 @@
 import type { JsonSchema } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { outputValidator } from "@we-the-rebel-alliance/plugin-contract/outputs"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
-import { siteOf as siteOfOption } from "../accounts.ts"
+import { siteOfAccount } from "../accounts.ts"
 import { refusalFor } from "../errors.ts"
 import { readIssues, readSprints, type Snapshot } from "../provider/snapshots.ts"
 import { ISSUES_SOURCE, SPRINTS_SOURCE } from "../sources.ts"
@@ -45,7 +45,7 @@ const SPRINTS_DESCRIPTION =
 /** Shared answering: the provider read, and its refusal as the contract's code. */
 async function answer(deps: HandlerDeps, call: MethodCall, input: Readonly<Record<string, unknown>>, read: typeof readIssues) {
   try {
-    const snapshot: Snapshot = await read(readerFor(deps, call), call.account, input, deps.now(), siteOfOption(deps.options, call.account))
+    const snapshot: Snapshot = await read(readerFor(deps, call), call.account, input, deps.now(), siteOfAccount(deps.options, deps.profiles, call.account))
     return snapshot
   } catch (error) {
     throw refusalFor(error, "the snapshot read", "Set the account's site, then read it again.")

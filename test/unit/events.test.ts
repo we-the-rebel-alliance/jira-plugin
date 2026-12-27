@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { SourceError, type EventsListResult } from "@we-the-rebel-alliance/plugin-contract/events"
-import { RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
+import { refusalOf, RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
 import { manifest } from "../../src/manifest.ts"
 import { FakeJira, NOW, type FakeSite } from "../support/fake-jira.ts"
 import { createHandlers } from "../../src/handlers/index.ts"
@@ -344,7 +344,7 @@ describe("the Jira activity page", () => {
     expect(normalizedPage.failed).toEqual([{ external_id: "cloud-work-2", code: "UNAVAILABLE", retryAfterSec: 15 }])
   })
 
-  test("an account-level rate limit with retryAfterSec surfaces a SourceError", async () => {
+  test("an account-level rate limit with retryAfterSec surfaces a RegisterError carrying retryAfterSec", async () => {
     const { deps } = handlerDeps()
     const base = deps.provider
     const handlers = createHandlers({
@@ -360,9 +360,10 @@ describe("the Jira activity page", () => {
       },
     })
     const error = await call(handlers, { source: "jira" }).catch((cause: unknown) => cause)
-    expect(error).toBeInstanceOf(SourceError)
-    expect((error as SourceError).code).toBe("RATE_LIMITED")
-    expect((error as SourceError).retryAfterSec).toBe(30)
+    expect(error).toBeInstanceOf(RegisterError)
+    expect((error as RegisterError).refusal.code).toBe("RATE_LIMITED")
+    expect((error as RegisterError).refusal.retryAfterSec).toBe(30)
+    expect(refusalOf(error)?.retryAfterSec).toBe(30)
   })
 
   test("an explicit 90-day since paginates across multiple pages and restarts without duplicates or gaps", async () => {
