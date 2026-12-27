@@ -46,7 +46,7 @@ describe("the host the docs name", () => {
   test("every example status names the supported release and the manifest's range", () => {
     const examples: string[] = []
     for (const path of pages()) {
-      for (const match of read(path).matchAll(/Jira \d+\.\d+\.\d+(?:-beta)? on OpenCode (\d+\.\d+\.\d+) \(([^)]+)\)/gu)) {
+      for (const match of read(path).matchAll(/Jira \d+\.\d+\.\d+(?:-beta(?:\.\d+)?)? on OpenCode (\d+\.\d+\.\d+) \(([^)]+)\)/gu)) {
         examples.push(`${path}: ${match[1]} (${match[2]})`)
         expect(match[1], `${path} shows a host the manifest does not accept`).toBe(range)
         expect(match[2], `${path} shows a range the manifest does not accept`).toBe(range)

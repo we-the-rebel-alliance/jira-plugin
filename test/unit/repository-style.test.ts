@@ -111,7 +111,7 @@ describe("the README", () => {
   })
 
   test("names the beta tag a consumer pins", () => {
-    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta")
+    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.1")
   })
 
   test("every install line in the README and the docs names the package's version", () => {
@@ -119,7 +119,7 @@ describe("the README", () => {
     const expected = `v${pkg.version}`
     const pins: string[] = []
     for (const path of ["README.md", ...markdownFiles("docs")]) {
-      for (const match of read(path).matchAll(/github:we-the-rebel-alliance\/jira-plugin#((?:beta-)?v\d+\.\d+\.\d+(?:-(?:beta|rc\.\d+))?)/gu)) {
+      for (const match of read(path).matchAll(/github:we-the-rebel-alliance\/jira-plugin#((?:beta-)?v\d+\.\d+\.\d+(?:-(?:beta(?:\.\d+)?|rc\.\d+))?)/gu)) {
         pins.push(`${path}: ${match[1]}`)
       }
     }
@@ -151,8 +151,8 @@ describe("the manifest", () => {
     packages?: Record<string, { version?: string; resolved?: string } | undefined>
   }
 
-  test("is on version 0.0.0-beta, private, and publishes nothing to npm", () => {
-    expect(manifest.version).toBe("0.0.0-beta")
+  test("is on version 0.0.0-beta.1, private, and publishes nothing to npm", () => {
+    expect(manifest.version).toBe("0.0.0-beta.1")
     expect(manifest.private).toBe(true)
   })
 
@@ -163,13 +163,13 @@ describe("the manifest", () => {
     for (const name of ["@opencode/client", "@opencode/plugin", "@opencode/sdk"]) expect(manifest.devDependencies[name], `${name} is not 2.6.7`).toBe("2.6.7")
   })
 
-  test("pins plugin-contract at tag v0.0.0-beta.1, resolved over git+https to commit db6f0b6c", () => {
+  test("pins plugin-contract at tag v0.0.0-beta.2, resolved over git+https to commit e6eb2d07", () => {
     expect(manifest.devDependencies["@we-the-rebel-alliance/plugin-contract"]).toBe(
-      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.1",
+      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.2",
     )
     const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
-    expect(entry?.version).toBe("0.0.0-beta.1")
-    expect(entry?.resolved).toBe("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#db6f0b6c3d407022e0ec8527df9063589a33fc10")
+    expect(entry?.version).toBe("0.0.0-beta.2")
+    expect(entry?.resolved).toBe("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#e6eb2d0715665d27fbe5f921171c5de224d2c3bd")
   })
 
   test("resolves no dependency over git+ssh, so an install needs no SSH key", () => {
