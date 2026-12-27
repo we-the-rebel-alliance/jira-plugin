@@ -1,6 +1,6 @@
 import type { Plugin } from "@opencode/plugin"
 import { describe, expect, test, vi } from "vitest"
-import { mkdtempSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { AgentLike, PermissionRule } from "@we-the-rebel-alliance/plugin-contract/access"
@@ -27,7 +27,7 @@ describe("the status answer", () => {
     const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
     expect(answer).toEqual({
       name: "jira",
-      version: "0.0.0-beta.1",
+      version: "0.0.0-beta.2",
       host: {
         version: "2.6.7",
         range: "2.6.7",
@@ -159,7 +159,7 @@ describe("the /jira text", () => {
     await handlers.probe.run({ source: "jira" }, methodCall("work"))
     const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
     expect(formatStatus(answer)).toBe(
-      ["Jira 0.0.0-beta.1 on OpenCode 2.6.7 (2.6.7).", "State: needs_sign_in.", "- work: ready", "- personal: needs_sign_in", "Agents without the access rules: none.", "Next step: Sign in to the account that needs it, then read status again."].join("\n"),
+      ["Jira 0.0.0-beta.2 on OpenCode 2.6.7 (2.6.7).", "State: needs_sign_in.", "- work: ready", "- personal: needs_sign_in", "Agents without the access rules: none.", "Next step: Sign in to the account that needs it, then read status again."].join("\n"),
     )
   })
 })
@@ -430,5 +430,59 @@ describe("host gate and forced questions", () => {
     } finally {
       await registration.dispose()
     }
+  })
+
+  test("a connecting server is error with retry guidance, writes no account event, and src never points to /connect", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "jira-status-pending-")), "events.jsonl")
+    const accountEvents = createAccountTelemetry(manifest, { version, path })
+    const fake = new FakeJira()
+    const { deps } = handlerDeps(fake, undefined, {}, [], accountEvents)
+    const handlers = createHandlers({
+      ...deps,
+      mcp: { list: async () => fake.mcpList({ work: "pending", personal: "connected" }) } as unknown as Pick<Plugin.Context["mcp"], "list">,
+    })
+    const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
+    expect(answer.state).toBe("error")
+    expect(answer.nextStep).toBe("Ask again in a few seconds.")
+    expect(answer.accounts.find((account) => account.alias === "work")).toMatchObject({
+      state: "error",
+      reason: "the server is still connecting",
+    })
+    expect(createEventLog({ path }).read().filter((event) => event.data.account === "work")).toEqual([])
+
+    // A reconnect writes no second sign-in: ready, connecting and ready again is one event.
+    let state: "connected" | "pending" = "connected"
+    const again = createHandlers({
+      ...deps,
+      mcp: { list: async () => fake.mcpList({ work: state, personal: "connected" }) } as unknown as Pick<Plugin.Context["mcp"], "list">,
+    })
+    for (const next of ["connected", "pending", "connected"] as const) {
+      state = next
+      await again.status.run({}, methodCall("work"))
+    }
+    expect(createEventLog({ path }).read().filter((event) => event.data.account === "work")).toHaveLength(1)
+
+    const emitted: unknown[] = []
+    const ctx = {
+      mcp: { list: async () => fake.mcpList({ work: "pending" }) },
+      event: {
+        subscribe: async function* () {
+          yield { type: "mcp.status.changed", data: { server: "jira-work" } }
+        },
+      },
+    } as unknown as Pick<Plugin.Context, "event" | "mcp">
+    const watcher = watchAccountStatus(ctx, async (_event, data) => void emitted.push(data), { names: new Map([["work", "jira-work"]]) })
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    await watcher.stop()
+    expect(emitted).toEqual([])
+
+    const srcRoot = join(import.meta.dirname, "..", "..", "src")
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = join(dir, entry.name)
+        return entry.isDirectory() ? walk(full) : entry.name.endsWith(".ts") ? [full] : []
+      })
+    const offenders = walk(srcRoot).filter((file) => readFileSync(file, "utf8").includes("/connect"))
+    expect(offenders).toEqual([])
   })
 })

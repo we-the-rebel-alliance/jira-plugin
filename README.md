@@ -63,8 +63,8 @@ owner and alias list of an account, and the plugin's status. Raw pass-through to
   the connection. It is not for the plugin contract, conformance or `plugin-kit`, which
   `we-the-rebel-alliance/plugin-contract` holds, and it reaches no other Atlassian product or non-Jira tracker such as
   Linear, GitHub or Notion.
-- **Publishes:** the GitHub Release at tag `v0.0.0-beta.1`: the plugin tarball
-  `we-the-rebel-alliance-jira-plugin-0.0.0-beta.1.tgz` at version 0.0.0-beta.1 with capabilities manifest schema v2,
+- **Publishes:** the GitHub Release at tag `v0.0.0-beta.2`: the plugin tarball
+  `we-the-rebel-alliance-jira-plugin-0.0.0-beta.2.tgz` at version 0.0.0-beta.2 with capabilities manifest schema v2,
   `conformance.json` from plugin-contract v0.0.0-beta.2, and `SHA256SUMS` over both. Nothing is published to npm.
 - **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.6.7), with OpenCode 2.6.7 the supported beta target,
   `tested` empty pending release qualification, and other versions starting and reporting untested status, refusing
@@ -110,10 +110,10 @@ Show only the scopes the current connection requests, then the scopes the provid
 
 ```sh
 # Install the plugin, then restart OpenCode.
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.1
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.2
 ```
 
-Run `/connect` and choose Jira, then `/jira` for the state and the next step. Ask the agent for a work item by key, call
+Open `/mcps`, choose `jira` (or `jira-<alias>`) and sign in, or run `opencode mcp auth jira`. In an app that has no `/mcps`, open its list of MCP servers in the settings and sign in there. Then run `/jira` for the state and the next step. Ask the agent for a work item by key, call
 `tools.jira.events_list` for what changed in the last 24 hours, or read `tools.jira.issues_read` for a table of the work
 items assigned to you (a snapshot needs the alias's `site` cloud id). A change goes through its preview first:
 `tools.jira.plan_comment` answers the exact call and checked site, and `tools.jira.commit_comment` makes it with the
@@ -298,7 +298,7 @@ tests, `plugin-kit check` and the pack test. The host-binding steps take one rep
 
 ## Release
 
-`v0.0.0-beta.1` is a beta release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
+`v0.0.0-beta.2` is a beta release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
 `release.yml`. Nothing is published to npm: a consumer pins the tag, and the committed `dist/` is what the tag installs.
 
 ## Licence

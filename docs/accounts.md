@@ -15,9 +15,9 @@ Accounts are held by the **mcp** mechanism: the vendor's MCP server holds them.
 
 | Alias | MCP server | Sign-in |
 |---|---|---|
-| `default` | `jira` | `/connect`, Jira |
-| `work` | `jira-work` | `/connect`, Jira (work) |
-| `personal` | `jira-personal` | `/connect`, Jira (personal) |
+| `default` | `jira` | `/mcps`, `jira` |
+| `work` | `jira-work` | `/mcps`, `jira-work` |
+| `personal` | `jira-personal` | `/mcps`, `jira-personal` |
 
 The derivation is the contract's: `<name>` for `default`, `<name>-<alias>` otherwise. Every alias is a separate OAuth
 sign-in; one alias's token never reads another's sites or reaches another's pass-through tools.

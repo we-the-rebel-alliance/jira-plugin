@@ -21,8 +21,10 @@ export async function buildStatus(
   const { signals, problem } = await accountSignals(deps.mcp, deps.aliases, deps.names, deps.servers, deps.owners)
   const problems = [...deps.problems(), ...(problem === undefined ? [] : [problem])].map((entry) => safeReason(entry, 200))
   const accounts = accountStatuses(deps.profiles, signals)
-  deps.accountEvents.record(accounts, trace)
-  return statusAnswer({
+  const isConnecting = (account: (typeof accounts)[number]): boolean => account.state === "error" && account.reason === "the server is still connecting"
+  // A server that is connecting says nothing about the account, so the recorder keeps the state it last saw.
+  deps.accountEvents.record(accounts.filter((account) => !isConnecting(account)), trace)
+  const answer = statusAnswer({
     manifest: deps.manifest,
     version: deps.version,
     hostVersion: deps.hostVersion,
@@ -30,4 +32,8 @@ export async function buildStatus(
     problems,
     unguardedAgents,
   })
+  if (accounts.some(isConnecting) && problems.length === 0 && unguardedAgents.ok) {
+    return { ...answer, state: "error", nextStep: "Ask again in a few seconds." }
+  }
+  return answer
 }

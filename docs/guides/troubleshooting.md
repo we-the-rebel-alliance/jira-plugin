@@ -5,7 +5,7 @@ Start with `/jira`. It prints every alias's state and the one next step, and it 
 
 ## The alias is not signed in
 
-`NEEDS_SIGN_IN`: run `/connect`, choose Jira for that alias, then `/jira` and follow its next step. Each alias has its
+`NEEDS_SIGN_IN`: open `/mcps`, choose that alias's server (`jira` or `jira-<alias>`) and sign in, or run `opencode mcp auth <server>`, then `/jira` and follow its next step. Each alias has its
 own sign-in, so signing in for `work` does not sign in `personal`.
 
 ## A Jira sign-in cannot be revoked by the plugin

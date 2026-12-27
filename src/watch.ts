@@ -53,6 +53,7 @@ export function watchAccountStatus(ctx: Pick<Plugin.Context, "event" | "mcp">, e
           }
           const entry = list.data.find((server) => server.name === event.data.server)
           if (entry === undefined) continue
+          if (entry.status.status === "pending") continue
           const state = signalOf(entry.status).state
           if (last.get(alias) === state) continue
           last.set(alias, state)

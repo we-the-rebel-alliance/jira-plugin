@@ -195,7 +195,7 @@ export function createProvider(ctx: Pick<Plugin.Context, "tool" | "mcp">, option
       return new ProviderError("UNAVAILABLE", `The ${name} MCP server is not registered`, "Reload OpenCode, then run /jira.")
     }
     if (found.status === "needs_auth") {
-      return new ProviderError("NEEDS_SIGN_IN", `The ${name} MCP server needs a sign-in before ${tool} can run`, `Run /connect and choose Jira (${alias}), then call it again.`)
+      return new ProviderError("NEEDS_SIGN_IN", `The ${name} MCP server needs a sign-in before ${tool} can run`, `Open /mcps, choose ${name} and sign in, or run: opencode mcp auth ${name}`)
     }
     if (found.status === "connected") {
       return new ProviderError(

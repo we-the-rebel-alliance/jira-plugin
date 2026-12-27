@@ -10,14 +10,14 @@
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.1
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.2
 ```
 
 Or name it in the OpenCode configuration:
 
 ```json
 {
-  "plugins": [{ "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.1" }]
+  "plugins": [{ "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.2" }]
 }
 ```
 
@@ -25,8 +25,8 @@ Pin the tag. A consumer installs the committed `dist/`, so a tag needs no build 
 
 ## Sign in
 
-With no `accounts` option the plugin serves one account, the `default` alias, whose MCP server is `jira`. Run
-`/connect` and choose Jira, then `/jira` for the state and the next step.
+With no `accounts` option the plugin serves one account, the `default` alias, whose MCP server is `jira`. Open
+`/mcps`, choose `jira` and sign in, or run `opencode mcp auth jira`, then `/jira` for the state and the next step.
 
 The sign-in asks for six scopes, Jira agent-interface read, write and search:
 
@@ -51,7 +51,7 @@ Name each account alias in `options.accounts`:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.1",
+      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.2",
       "options": {
         "access": "ask-changes",
         "accounts": {
@@ -64,8 +64,8 @@ Name each account alias in `options.accounts`:
 }
 ```
 
-The alias `work` is the MCP server `jira-work`, and `personal` is `jira-personal`. Each has its own sign-in: run
-`/connect` once per alias. The `site` field is optional and is a Jira site's cloud id; it narrows `events_list` and
+The alias `work` is the MCP server `jira-work`, and `personal` is `jira-personal`. Each has its own sign-in: open
+`/mcps`, choose that server and sign in (or run `opencode mcp auth <server>`) once per alias. The `site` field is optional and is a Jira site's cloud id; it narrows `events_list` and
 typed action previews and commits, both snapshots require it, and a typed action preview or commit checks the site
 against the Jira resources the sign-in reaches. [Accounts](../accounts.md) has the rules for aliases, sites and an
 entry the person already has.
@@ -82,5 +82,5 @@ Run `/jira` in a session. It prints the plugin's version, the OpenCode release, 
 The `status` method gives the same answer over RPC.
 
 - `ready`: the alias's server is signed in and its tools are loaded.
-- `needs_sign_in`: run `/connect` for that alias.
+- `needs_sign_in`: open `/mcps`, choose that alias's server (`jira` or `jira-<alias>`) and sign in, or run `opencode mcp auth <server>`.
 - `error`: the reason names the address the plugin found; see [Troubleshooting](../guides/troubleshooting.md).
