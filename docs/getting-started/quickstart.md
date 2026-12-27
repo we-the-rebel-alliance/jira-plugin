@@ -7,7 +7,7 @@ This page assumes the plugin is installed and the account is signed in. [Install
 `/jira` prints the plugin's version, the OpenCode release, every alias and one next step:
 
 ```text
-Jira 0.0.9 on OpenCode 2.6.4 (>=2.5.1 <2.7.0).
+Jira 0.0.0-beta on OpenCode 2.6.7 (2.6.7).
 State: ready.
 - work: ready
 Agents without the access rules: none.
@@ -17,7 +17,7 @@ Next step: nothing to do.
 The `status` method answers the same over RPC:
 
 ```json
-{ "name": "jira", "version": "0.0.9", "host": { "version": "2.6.4", "range": ">=2.5.1 <2.7.0", "tested": ["2.6.4", "2.5.1"] }, "state": "ready", "accounts": [{ "alias": "work", "state": "ready" }], "unguardedAgents": [], "nextStep": null }
+{ "name": "jira", "version": "0.0.0-beta", "host": { "version": "2.6.7", "range": "2.6.7", "tested": [] }, "state": "ready", "accounts": [{ "alias": "work", "state": "ready" }], "unguardedAgents": [], "nextStep": null }
 ```
 
 ## Read with the agent
@@ -140,6 +140,7 @@ it writes to and who it reaches:
     "account": "work",
     "action": "jira.comment",
     "site": "cloud-work-1",
+    "binding": { "accountId": "acc-work-ana", "profileSite": "cloud-work-1" },
     "call": { "tool": "addOrEditJiraIssueComment", "input": { "issueIdOrKey": "OPS-42", "commentBody": "The migration is ready for review.", "cloudId": "cloud-work-1" } },
     "input": { "issue": "OPS-42", "body": "The migration is ready for review." },
     "reaches": "everyone who can see the work item is shown it, and every account the comment mentions is emailed",
@@ -154,10 +155,12 @@ it writes to and who it reaches:
 `tools.jira.commit_comment` then takes only that `planId`, and answers the vendor's own result marked `untrusted`. A plan
 belongs to one account and expires after fifteen minutes; plan again rather than reuse a `planId`.
 
-The preview names the site the account's profile sets, or the `site` you pass. When neither names one, the preview
-carries no `site`, and the commit takes the only Jira site the account's sign-in reaches; with several sites and none
-named, the commit is refused with `INPUT_INVALID` and a next step that lists them. The commit asserts
-`getAccessibleAtlassianResources` beside the action's own tool, so the site lookup runs inside the action's own grant.
+The preview resolves one concrete site: the `site` you pass, the alias profile's site, or the only Jira site the
+account's sign-in reaches. When several sites are reached and none is named, the preview is refused with `INPUT_INVALID`
+and a next step that lists them. The preview reads `atlassianUserInfo` and `getAccessibleAtlassianResources` to check
+Jira site membership and bind the signed-in account, and answers that `site` and `binding` with nothing written. The
+commit rechecks the profile, the signed-in account and site membership before it writes; a change to any of them
+refuses the stale plan.
 
 ## Name the owner
 

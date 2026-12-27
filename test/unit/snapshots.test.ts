@@ -58,7 +58,7 @@ describe("the issues snapshot", () => {
 })
 
 describe("the sprints snapshot", () => {
-  test("answers every board's sprints, and records the two reads its source declares", async () => {
+  test("answers every board's sprints, and records the site check and the two reads its source declares", async () => {
     const { handlers, fake } = handlerDeps()
     const answer = (await handlers.sprints_read.run({ source: "sprints" }, methodCall("work"))) as Snapshot
     expect(answer.data.columns.map((column) => column.key)).toEqual(["board", "board_id", "sprint", "sprint_id", "state", "start", "end", "completed"])
@@ -66,8 +66,67 @@ describe("the sprints snapshot", () => {
       { board: "Ops board", board_id: "7", sprint: "Sprint 42", sprint_id: "101", state: "active", start: "2026-11-18T00:00:00.000Z", end: "2026-12-02T00:00:00.000Z", completed: null },
       { board: "Ops board", board_id: "7", sprint: "Sprint 41", sprint_id: "100", state: "closed", start: "2026-11-04T00:00:00.000Z", end: "2026-11-18T00:00:00.000Z", completed: "2026-11-17T00:00:00.000Z" },
     ])
-    expect(fake.calls.filter((entry) => entry.tool.startsWith("listJira")).map((entry) => entry.tool)).toEqual(["listJiraBoards", "listJiraBoardSprints"])
-    expect(fake.calls.find((entry) => entry.tool === "listJiraBoardSprints")?.input.boardId).toBe(7)
+    expect(fake.calls.map((entry) => entry.tool)).toEqual(["getAccessibleAtlassianResources", "listJiraBoards", "listJiraBoardSprints"])
+    const sprintsCall = fake.calls.find((entry) => entry.tool === "listJiraBoardSprints")
+    expect(sprintsCall?.input).toEqual({ cloudId: "cloud-work-1", boardId: 7, state: "all", maxResults: 50 })
+  })
+
+  test("scopes boards and sprints to the account's own site, even when two accounts share a board id", async () => {
+    const fake = new FakeJira()
+    fake.set("personal", {
+      person: { accountId: "acc-personal-ana", displayName: "Ana Silva" },
+      sites: [{ cloudId: "cloud-personal-1", url: "https://ana-home.atlassian.net", issues: [] }],
+      boards: [
+        {
+          id: 7,
+          name: "Home board",
+          sprints: [{ id: "700", name: "Home sprint", state: "active", startDate: "2026-11-18T00:00:00.000Z", endDate: "2026-12-02T00:00:00.000Z", completeDate: "" }],
+        },
+      ],
+    })
+    const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: { site: "cloud-work-1" }, personal: { site: "cloud-personal-1" } } })
+    const work = (await handlers.sprints_read.run({ source: "sprints" }, methodCall("work"))) as Snapshot
+    const personal = (await handlers.sprints_read.run({ source: "sprints" }, methodCall("personal"))) as Snapshot
+    expect(work.data.rows.map((row) => row["board"])).toEqual(["Ops board", "Ops board"])
+    expect(personal.data.rows.map((row) => row)).toEqual([
+      { board: "Home board", board_id: "7", sprint: "Home sprint", sprint_id: "700", state: "active", start: "2026-11-18T00:00:00.000Z", end: "2026-12-02T00:00:00.000Z", completed: null },
+    ])
+    const calls = fake.calls.filter((entry) => entry.tool === "listJiraBoards")
+    expect(calls.map((entry) => entry.input.cloudId)).toEqual(["cloud-work-1", "cloud-personal-1"])
+  })
+
+  test("reads past ten boards as a truncated sample without following pages, keeping every sprint state", async () => {
+    const fake = new FakeJira()
+    const account = (fake as unknown as { accounts: Record<string, { person: unknown; sites: FakeSite[]; boards?: unknown[] }> }).accounts["work"]
+    if (account === undefined) throw new Error("the fake has no work account")
+    account.boards = Array.from({ length: 12 }, (_, index) => ({
+      id: index + 1,
+      name: `Board ${index + 1}`,
+      sprints: [{ id: String(index + 1), name: `Sprint ${index + 1}`, state: index === 0 ? "future" : "active", startDate: "", endDate: "", completeDate: "" }],
+    }))
+    const { handlers, fake: same } = handlerDeps(fake)
+    const answer = (await handlers.sprints_read.run({ source: "sprints" }, methodCall("work"))) as Snapshot
+    expect(answer.data.truncated).toBe(true)
+    expect(answer.data.rows.map((row) => row["board_id"])).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"])
+    expect(same.calls.filter((entry) => entry.tool === "listJiraBoardSprints")).toHaveLength(10)
+  })
+})
+
+describe("the site boundary for snapshots", () => {
+  test("a configured site that is another Atlassian product is refused before any Jira read", async () => {
+    const fake = new FakeJira()
+    const ana = { accountId: "acc-work-ana", displayName: "Ana Silva" }
+    fake.set("work", {
+      person: ana,
+      sites: [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", products: ["confluence"], issues: [] }],
+    })
+    const { handlers } = handlerDeps(fake)
+    for (const [method, handler] of [["issues_read", handlers.issues_read], ["sprints_read", handlers.sprints_read]] as const) {
+      const error = await refusal(handler.run({ source: method === "issues_read" ? "issues" : "sprints" }, methodCall("work")))
+      expect(error.refusal.code).toBe("OPTIONS_INVALID")
+      expect(error.refusal.message).toContain("not a Jira site")
+    }
+    expect(fake.calls.map((entry) => entry.tool)).toEqual(["getAccessibleAtlassianResources", "getAccessibleAtlassianResources"])
   })
 })
 

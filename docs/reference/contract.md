@@ -5,50 +5,57 @@ the same five lines; this page says them in full.
 
 ## For
 
-A person who works in Jira and wants their OpenCode agent to read and change Jira work items in the same session as
-their other work. The agent reaches Jira through Atlassian's own Jira MCP tools, passed through unchanged, under the
-plugin's `all`, `ask-changes` or `read-only` access level.
+A person who works in Jira and wants their OpenCode agent to read Jira work items and change them through typed actions
+in the same session as their other work. The agent reads through Atlassian's own Jira MCP read tools, passed through
+unchanged, under the plugin's `all`, `ask-changes` or `read-only` access level; the eight raw tools a typed action
+commits ask on every direct call, and `read-only` refuses them.
 
 The plugin serves several Jira accounts at once. Each alias has its own MCP server (`jira` or `jira-<alias>`) and its
 own sign-in, and an alias's access rule never reaches another alias. It adds its own methods: `events_list` for the work
 items that changed for the signed-in person, `issues_read` and `sprints_read` for two table snapshots, a preview and a
-commit for each of eight typed actions, `probe` for the signed-in owner, and `status` for the state of each alias.
+commit for each of eight typed actions, a `plan_revoke` and `revoke` pair that always refuses because OpenCode owns
+the sign-in, `probe` and `accounts_list` for the signed-in owner and connected aliases, and `status` for the state of
+each alias. Snapshots require the alias's `site` cloud id; action previews resolve one concrete Jira site and bind the
+signed-in account, and commits recheck both and the profile.
 
 ## Not for
 
 - **Jira itself and its sign-in.** Atlassian runs the Jira MCP server and holds the OAuth grant. OpenCode holds the
-  connection and asks the person to sign in; the plugin holds no credential.
+  connection and asks the person to sign in; the plugin holds no credential, cannot revoke the host sign-in and refuses
+  `revoke` with `UNAVAILABLE`.
 - **The plugin contract, conformance and `plugin-kit`.** `we-the-rebel-alliance/plugin-contract` holds the manifest
   schema, the access and account rules, the conformance suite and the kit.
-- **Another Atlassian product.** The connector reads Jira only and reaches no Confluence, Bitbucket or other product.
+- **Another Atlassian product.** The connector reads Jira only and reaches no Confluence, Bitbucket, Jira Service
+  Management or other product. A site the resource read lists for another product is ignored.
 - **A Jira REST client.** Every call runs through OpenCode's MCP transport; the plugin makes no HTTP request itself.
 
 ## Publishes
 
-A release is the GitHub Release at tag `v<version>` on a `master` commit whose CI passed. The release at `v0.0.9`
-carries:
+A release is the GitHub Release at an annotated tag `v<version>` on a `master` commit whose CI passed.
+`v0.0.0-beta` is a beta release for OpenCode 2.6.7; it carries:
 
-- `we-the-rebel-alliance-jira-plugin-0.0.9.tgz`, the `npm pack` of the plugin at version 0.0.9, with capabilities
-  manifest schema v1. It holds the committed `dist/index.js`, the skills, the assets and the licence files.
-- `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.0.0-beta.
+- `we-the-rebel-alliance-jira-plugin-0.0.0-beta.tgz`, the `npm pack` of the plugin at version 0.0.0-beta, with
+  capabilities manifest schema v2. It holds the committed `dist/index.js`, the skills, the assets and the licence files.
+- `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.0.0-beta.1.
 - `SHA256SUMS`, the SHA-256 hashes of the tarball and `conformance.json`.
 
-Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.9`; the committed
-`dist/` is what the tag installs, so an install builds nothing.
+Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta`; the
+committed `dist/` is what the tag installs, so an install builds nothing.
 
 ## Consumes
 
-- **OpenCode's public plugin API.** `@opencode/plugin` 2.6.4 is the tested host, and the manifest accepts
-  `>=2.5.1 <2.7.0`, so every other release in that range starts untested. `@opencode/client` and `@opencode/sdk` 2.6.4
-  are development dependencies. Every package is
-  pinned in `package-lock.json`.
+- **OpenCode's public plugin API.** `@opencode/plugin` 2.6.7 is the supported target (`tested` stays empty until
+  binary qualification). Another OpenCode version is not refused: the plugin starts and `status` reports it as untested.
+  Only a missing host function refuses, naming it. `@opencode/client` and `@opencode/sdk` 2.6.7
+  are development dependencies. Every package is pinned in `package-lock.json`.
 - **`@we-the-rebel-alliance/plugin-contract`.** The plugin takes the contract's manifest, access, accounts, cursor,
-  events and register modules at tag `v0.0.0-beta`, locked in `package-lock.json` to commit
-  `06404083bb6a9f201e05c95410afefcbee0ca570`. The runtime modules are bundled into `dist/index.js`; the conformance
-  suite and `plugin-kit` are development-only.
+  events, outputs and register modules at tag `v0.0.0-beta.1`, locked in `package-lock.json` to commit
+  `db6f0b6c3d407022e0ec8527df9063589a33fc10`. The runtime modules are bundled
+  into `dist/index.js`; the conformance suite and `plugin-kit` are development-only.
 - **Atlassian's Jira MCP server.** The one endpoint is `https://mcp.atlassian.com/v2/mcp?tools=all`, reached through
   OpenCode's MCP transport. The `?tools=all` query makes Atlassian publish one named tool per Jira tool, and the six
-  pinned OAuth scopes narrow the sign-in to Jira read, write and search. The plugin calls no Jira REST API directly.
+  pinned OAuth scopes narrow the sign-in to Jira agent-interface read, write and search. The plugin calls no Jira REST API
+  directly.
 
 ## Run by
 

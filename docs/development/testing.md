@@ -21,11 +21,11 @@ It runs, in this order:
 |---|---|
 | `npm run lint` | Biome over the repository |
 | `npm run typecheck` | TypeScript, strict, no emit |
-| `npm run bundle` | esbuild to `dist/index.js`, and that it imports only the host module and Node's built-ins |
+| `npm run bundle` | esbuild to `dist/index.js` |
 | `git diff --exit-code dist/` | the committed bundle is the one the sources build |
 | `npx plugin-kit docs --check` | the generated doc sections match the manifest |
-| `npm test` | unit, conformance and host tests |
-| `npx plugin-kit check` | conformance T0 and T1 on the real 2.6.4 host, the doc file set, the forbidden patterns, no bundled kit |
+| `npm test` | the presentation check plus unit, conformance and host tests |
+| `npx plugin-kit check` | conformance T0 and T1 on the real 2.6.7 host, the doc file set, the forbidden patterns, no bundled kit |
 | `npm run test:pack` | the tarball's file set, an install with an isolated `HOME`, and a load |
 
 `dist/` is committed: after a source change, run `npm run bundle` and commit the regenerated file, never an edit by
@@ -42,13 +42,13 @@ holds the README's sections, the site and its `docs` job, and the rule that no l
 `fonts.test.ts` pins the self-hosted OpenMono and Inter faces, their licences, and the theme's font loader off.
 `brand.test.ts` runs `scripts/brand-guard.mjs` on the tree and proves it fails on a temporary brand word.
 `dependencies.test.ts` holds every copy of `cross-spawn` in `package-lock.json` at 7.1.2 or later, past
-GHSA-ghv9-86vm-4v8m: `@opencode/util` 2.5.1 declares 7.1.2, so the lockfile resolves every copy at the floor.
+GHSA-ghv9-86vm-4v8m: `@opencode/util` declares 7.1.2, so the lockfile resolves every copy at the floor.
 It also holds the direct dependencies to this repository's list, so a package arrives only with a reason, and checks
 that every declared package is imported by the tree or listed with its reason (a command, the ambient Node types, or
 the standard's own naming).
 `exports.test.ts` reads every exported declaration in `src/`, `test/` and `scripts/`, and fails on one no other file
-names or one declared twice. `host-docs.test.ts` holds every page's status example, backticked host range, "N host" and
-"tested on N" line to the manifest, so a page cannot name a release the plugin does not test.
+names or one declared twice. `host-docs.test.ts` holds every page's status example, host release and range to the
+manifest's exact 2.6.7 beta host, so a page cannot name another release or another range.
 
 ### Conformance
 
@@ -64,14 +64,15 @@ committing: a changed page shape or status answer is a behaviour change.
 
 ### Host
 
-`test/host` builds the plugin and loads it on OpenCode 2.6.4: registration, the `/jira` command, the skills, and the
-adoption of a server entry the person already has. `npx plugin-kit check` runs the contract's own T0 and T1 suite on the
-same host. Both bind a host, so on a shared machine run them for one repository at a time.
+`test/host` loads the committed bundle on OpenCode 2.6.7: registration, the RPC door, the skills, and the adoption of
+a server entry the person already has. `npx plugin-kit check` runs the contract's own T0 and T1 suite on the same host.
+Both bind a host, so on a shared machine run them for one repository at a time.
 
 ### Pack
 
-`npm run test:pack` packs the tarball, asserts its file set, installs it with an isolated `HOME` and loads it. It is the
-closest a test comes to what a consumer installs from a tag.
+`npm run test:pack` packs the tarball, asserts its file set, checks that the packed entry imports only Node built-ins
+and the host module, installs it with an isolated `HOME` and loads it. It is the closest a test comes to what a
+consumer installs from a tag.
 
 ## A new method
 

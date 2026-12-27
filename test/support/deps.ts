@@ -25,18 +25,19 @@ export function handlerDeps(
   statuses: Statuses = {},
   problems: readonly string[] = [],
   accountEvents: AccountTelemetry = { record: () => {} },
+  serverKind: ServerEntry["kind"] = "plugin",
 ) {
   const plan = accountPlan(manifest, options)
   if (!plan.ok) throw new Error(plan.problems.join("; "))
   const profiles = plan.value.accounts
   const aliases = profiles.map((profile) => profile.alias)
   const names = serverNames(aliases)
-  const servers = new Map<string, ServerEntry>(aliases.map((alias) => [names.get(alias) ?? alias, { kind: "plugin" }]))
+  const servers = new Map<string, ServerEntry>(aliases.map((alias) => [names.get(alias) ?? alias, { kind: serverKind }]))
   const owners = new OwnerCache()
   const deps: HandlerDeps = {
     manifest,
     version,
-    hostVersion: "2.6.4",
+    hostVersion: "2.6.7",
     profiles,
     aliases,
     names,

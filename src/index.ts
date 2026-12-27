@@ -1,7 +1,7 @@
 import { Plugin } from "@opencode/plugin"
 import { accessLevel, rulesFor } from "@we-the-rebel-alliance/plugin-contract/access"
 import { createAccountTelemetry } from "@we-the-rebel-alliance/plugin-contract/accounts"
-import { assertHost, register } from "@we-the-rebel-alliance/plugin-contract/register"
+import { assertHost, createMcpActionAllowance, register, type HostRegistration } from "@we-the-rebel-alliance/plugin-contract/register"
 import { accountPlan, classifyServers, registerJiraAccounts, serverNames } from "./accounts.ts"
 import { agentsFromHost, registerJiraCommand } from "./command.ts"
 import type { HandlerDeps } from "./handlers/deps.ts"
@@ -30,7 +30,7 @@ function conflictProblems(names: ReadonlyMap<string, string>, servers: ReadonlyM
  */
 export default Plugin.define({
   id: manifest.plugin.name,
-  async setup(ctx: Plugin.Context) {
+  async setup(ctx: Plugin.Context, hostRegister?: HostRegistration["register"]) {
     assertHost(ctx, manifest)
     const options = (ctx.options ?? {}) as Readonly<Record<string, unknown>>
     const plan = accountPlan(manifest, options)
@@ -46,6 +46,21 @@ export default Plugin.define({
     const accounts = await registerJiraAccounts(ctx, { manifest, options, servers })
     const accountProblems = [...accounts.problems]
 
+    const mcpAllowance = createMcpActionAllowance({
+      plugin: manifest.plugin.name,
+      aliases,
+      manifest,
+      routes: {
+        addOrEditJiraIssueComment: "jira.comment",
+        createJiraIssue: "jira.issue-create",
+        editJiraIssue: "jira.issue-update",
+        transitionJiraIssue: "jira.issue-transition",
+        addOrEditJiraIssueWorklog: "jira.worklog-add",
+        createJiraIssueLink: "jira.issue-link",
+        watchJiraIssue: "jira.issue-watch",
+        deleteJiraIssue: "jira.issue-delete",
+      },
+    })
     const deps: HandlerDeps = {
       manifest,
       version,
@@ -55,31 +70,15 @@ export default Plugin.define({
       names,
       servers,
       options,
-      provider: createProvider(ctx, { aliases, servers }),
+      provider: createProvider(ctx, { aliases, servers }, mcpAllowance),
       owners: new OwnerCache(),
       accountEvents: createAccountTelemetry(manifest, { version }),
       mcp: ctx.mcp,
       problems: () => [...accountProblems, ...conflictProblems(names, servers)],
       now: () => Date.now(),
-      revokeAccount: async (alias) => {
-        const server = names.get(alias)
-        if (server === undefined) return
-        const listed = await ctx.mcp.list().catch(() => undefined)
-        const entry = listed?.data.find((item) => item.name === server)
-        const integrationID = typeof entry?.integrationID === "string" && entry.integrationID.trim() !== "" ? entry.integrationID : server
-        const connection = await ctx.integration.connection.active(integrationID).catch(() => undefined)
-        if (connection === undefined) return
-        await ctx.integration.connection
-          .status({
-            integrationID,
-            connection,
-            status: { status: "needs_auth", message: "Jira sign-in revoked for this alias. Sign in again." },
-          })
-          .catch(() => undefined)
-      },
     }
     const handlers = createHandlers(deps)
-    const registration = await register(ctx, manifest, handlers, { telemetry: { version } })
+    const registration = await (hostRegister ?? register)(ctx, manifest, handlers, { telemetry: { version }, mcpGuard: mcpAllowance })
     const skillsRegistration = await registerSkills(ctx)
 
     const watcher = watchAccountStatus(ctx, (event, data) => registration.bus.emit(event, data), { names })

@@ -1,9 +1,9 @@
-// `events_list` over OpenCode 2.6.4's real RPC door, with a populated page.
+// `events_list` over OpenCode 2.6.7's real RPC door, with a populated page.
 //
-// The page schema carries `pattern` keywords, and OpenCode 2.6.4 refuses to encode an RPC answer against a schema it
-// does not trust. `plugin-contract` v0.4.1 attaches its Standard Schema validator to every RPC output schema, so the
-// page crosses the door. The existing host test only reaches refusal paths, which throw before the output is encoded;
-// this test drives the call to a successful page, so a contract below v0.4.1 fails here with `rpc.invalid_output`.
+// The page schema carries `pattern` keywords, and OpenCode 2.6.7 refuses to encode an RPC answer against a schema it
+// does not trust. The contract pin attaches its Standard Schema validator to every RPC output schema, so the page
+// crosses the door. This test drives the call to a successful page, so a regression in that attachment fails here
+// with `rpc.invalid_output`.
 //
 // Only the vendor is faked: `ctx.mcp` lists the aliases as connected and `ctx.tool.list` answers the fake Jira
 // executors. Everything else is the real host: the plugin's own setup, `register`, the RPC door and the host's output
@@ -14,12 +14,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { Plugin } from "@opencode/plugin"
 import { waitForActivation } from "@we-the-rebel-alliance/plugin-contract/kit"
+import { createHostRegistration } from "@we-the-rebel-alliance/plugin-contract/register"
 import { describe, expect, test } from "vitest"
 import { FakeJira } from "../support/fake-jira.ts"
 
 type Executors = Awaited<ReturnType<Plugin.Context["tool"]["list"]>>
 
-/** The vendor is a fake: one connected server per alias and its three tools, and nothing else differs from the host. */
+/** The vendor is a fake: one connected server per alias and its vendor tools, and nothing else differs from the host. */
 function vendorProxy(context: Plugin.Context, fake: FakeJira): Plugin.Context {
   return new Proxy(context, {
     get(target, property) {
@@ -50,7 +51,7 @@ function vendorProxy(context: Plugin.Context, fake: FakeJira): Plugin.Context {
   })
 }
 
-describe("events_list over the OpenCode 2.6.4 RPC door", () => {
+describe("events_list over the OpenCode 2.6.7 RPC door", () => {
   test(
     "answers a populated page, which the host encodes against the page schema",
     { timeout: 90_000 },
@@ -58,17 +59,24 @@ describe("events_list over the OpenCode 2.6.4 RPC door", () => {
       const project = await mkdtemp(join(tmpdir(), "jira-rpc-project-"))
       const { OpenCode } = await import("@opencode/sdk")
       const loaded = (await import(new URL("../../dist/index.js", import.meta.url).href)) as {
-        readonly default: { readonly id: string; readonly setup: (context: never) => unknown }
+        readonly default: { readonly id: string; readonly setup: (context: never, register?: unknown) => unknown }
       }
       const fake = new FakeJira()
+      const hostRegister = createHostRegistration({
+        authenticateInvocation: (request) => ({
+          sessionID: request.claimedSessionID,
+          agent: "build",
+          consumer: "build",
+        }),
+      }).register
       const plugin: Plugin.Plugin = {
         id: loaded.default.id,
-        setup: (context) => loaded.default.setup(vendorProxy(context, fake) as never) as never,
+        setup: (context) => loaded.default.setup(vendorProxy(context, fake) as never, hostRegister) as never,
       }
       const host = await OpenCode.create({
         plugins: [plugin],
         config: { directory: project },
-        app: { name: "opencode", version: "2.6.4" },
+        app: { name: "opencode", version: "2.6.7" },
         log: { level: "error", emit: () => undefined },
       })
       try {

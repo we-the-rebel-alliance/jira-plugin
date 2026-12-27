@@ -1,6 +1,6 @@
 // A faithful fake of the Atlassian MCP boundary the provider calls: one tool executor per alias and vendor tool, the
 // tools the plugin's own methods use, JQL's minute window, and pagination. People, sites and issues are invented.
-import type { ExecutorContext, Provider } from "../../src/provider/atlassian.ts"
+import { ProviderError, type ExecutorContext, type Provider } from "../../src/provider/atlassian.ts"
 
 export const NOW = Date.parse("2026-11-25T12:00:00.000Z")
 
@@ -21,13 +21,15 @@ interface FakeIssue {
   readonly priority: string
   readonly assignee: FakePerson
   readonly reporter: FakePerson
-  /** The issue's own REST address, when the fake's site names one. */
-  readonly self?: string
 }
 
 export interface FakeSite {
   readonly cloudId: string
   readonly url: string
+  /** The Atlassian products the resource lists; Jira alone when both products and scopes are omitted. */
+  readonly products?: readonly string[]
+  /** The OAuth scopes the resource lists; omitted when the fake uses products alone. */
+  readonly scopes?: readonly string[]
   readonly issues: readonly FakeIssue[]
 }
 
@@ -160,6 +162,7 @@ const serverFor = (alias: string) => (alias === "default" ? "jira" : `jira-${ali
 const TOOLS = [
   "atlassianUserInfo",
   "getAccessibleAtlassianResources",
+  "getJiraIssue",
   "searchJiraIssuesUsingJql",
   "listJiraBoards",
   "listJiraBoardSprints",
@@ -178,9 +181,9 @@ function issueJson(issue: FakeIssue) {
   return {
     id: issue.id,
     key: issue.key,
-    ...(issue.self === undefined ? {} : { self: issue.self }),
     fields: {
       summary: issue.summary,
+      description: "Internal notes stay out of events and tables.",
       updated: issue.updated,
       status: { name: issue.status, statusCategory: { name: issue.category } },
       issuetype: { name: issue.type },
@@ -212,23 +215,58 @@ export class FakeJira {
     if (tool === "getAccessibleAtlassianResources") {
       return {
         data: {
-          resources: account.sites.map((site) => ({ id: site.cloudId, url: site.url, name: site.cloudId, products: [{ id: "jira" }] })),
+          resources: account.sites.map((site) => ({
+            id: site.cloudId,
+            url: site.url,
+            name: site.cloudId,
+            ...(site.products === undefined && site.scopes === undefined ? { products: [{ id: "jira" }] } : {}),
+            ...(site.products === undefined ? {} : { products: site.products.map((id) => ({ id })) }),
+            ...(site.scopes === undefined ? {} : { scopes: [...site.scopes] }),
+          })),
         },
       }
     }
+    if (tool === "getJiraIssue") {
+      const site = account.sites.find((entry) => entry.cloudId === input.cloudId)
+      if (site === undefined) throw new Error(`the fake has no site ${String(input.cloudId)} for this account`)
+      const issue = site.issues.find((entry) => entry.key === input.issueIdOrKey)
+      if (issue === undefined) throw new Error(`the fake has no issue ${String(input.issueIdOrKey)} on ${site.cloudId}`)
+      return { data: issueJson(issue) }
+    }
     if (tool === "searchJiraIssuesUsingJql") return this.search(account, input)
     if (tool === "listJiraBoards") {
-      return { data: { values: (account.boards ?? []).map((board) => ({ id: board.id, name: board.name, ...(board.type === undefined ? {} : { type: board.type }) })), isLast: true } }
+      const all = account.boards ?? []
+      const max = typeof input.maxResults === "number" && input.maxResults > 0 ? input.maxResults : all.length
+      const start = typeof input.nextPageToken === "string" ? Number(input.nextPageToken) : 0
+      const page = all.slice(start, start + max)
+      const more = start + page.length < all.length
+      return {
+        data: {
+          values: page.map((board) => ({ id: board.id, name: board.name, ...(board.type === undefined ? {} : { type: board.type }) })),
+          ...(more ? { nextPageToken: String(start + page.length), isLast: false } : { isLast: true }),
+        },
+      }
     }
     if (tool === "listJiraBoardSprints") {
       const board = (account.boards ?? []).find((entry) => entry.id === Number(input.boardId))
       if (board === undefined) throw new Error(`the fake has no board ${String(input.boardId)}`)
-      return { data: { values: board.sprints.map((sprint) => ({ ...sprint, completeDate: sprint.completeDate === "" ? undefined : sprint.completeDate })), isLast: true } }
+      const state = typeof input.state === "string" ? input.state.toLowerCase() : "all"
+      if (state !== "all" && state !== "active" && state !== "future" && state !== "closed") throw new Error(`the fake does not know the sprint state ${state}`)
+      const matched = board.sprints.filter((sprint) => state === "all" || sprint.state.toLowerCase() === state)
+      const max = typeof input.maxResults === "number" && input.maxResults > 0 ? input.maxResults : matched.length
+      const page = matched.slice(0, max)
+      const more = page.length < matched.length
+      return {
+        data: {
+          values: page.map((sprint) => ({ ...sprint, completeDate: sprint.completeDate === "" ? undefined : sprint.completeDate })),
+          ...(more ? { nextPageToken: String(page.length), isLast: false } : { isLast: true }),
+        },
+      }
     }
     return this.write(tool, input)
   }
 
-  /** The seven write tools the actions run: each answers the shape Atlassian's own tool answers, and records nothing. */
+  /** The eight write tools the actions run: each answers the shape Atlassian's own tool answers, and records nothing. */
   private write(tool: string, input: Readonly<Record<string, unknown>>): unknown {
     const issue = String(input.issueIdOrKey ?? input.inwardIssue ?? "")
     if (tool === "addOrEditJiraIssueComment") return { data: { id: "9001", body: input.commentBody } }
@@ -266,7 +304,7 @@ export class FakeJira {
     }
   }
 
-  /** The three tools as OpenCode executors, one server per alias. */
+  /** Every vendor tool as OpenCode executors, one server per alias. */
   executors(): { id: string; execute: (input: unknown, context: ExecutorContext) => Promise<unknown> }[] {
     const tools = TOOLS
     return Object.keys(this.accounts).flatMap((alias) =>
@@ -293,6 +331,14 @@ export class FakeJira {
 
   /** The provider the handlers call: one aliased read, answered from the fake boundary. */
   provider(): Provider {
-    return { call: async (alias, tool, input) => this.call(alias, tool, input) }
+    return {
+      call: async (alias, tool, input) => this.call(alias, tool, input),
+      available: async (alias, tool) => {
+        if (this.accounts[alias] === undefined) throw new ProviderError("UNAVAILABLE", `The fake has no account ${alias}`, "Use a configured alias.")
+        if (!(TOOLS as readonly string[]).includes(tool)) {
+          throw new ProviderError("UNAVAILABLE", `Atlassian's ${tool} is not available for ${alias}`, "Use a tool the fake serves.")
+        }
+      },
+    }
   }
 }

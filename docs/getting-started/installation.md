@@ -2,21 +2,22 @@
 
 ## Before you start
 
-- OpenCode 2.6.4, the tested release. The manifest also accepts every other release in `>=2.5.1 <2.7.0` untested, and the
-  plugin refuses anything outside that range with `HOST_UNTESTED`; `allowUntestedHost` starts it anyway.
+- OpenCode 2.6.7, the release this beta supports. Another OpenCode version is not refused: the plugin starts and
+  `status` reports it as untested. Only a missing host function refuses, naming it. `allowUntestedHost` is accepted and
+  has no effect. `tested` stays empty until binary verification of 2.6.7 exists.
 - A Jira Cloud site, and a person who can sign in to it.
 
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.9
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta
 ```
 
 Or name it in the OpenCode configuration:
 
 ```json
 {
-  "plugins": [{ "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.9" }]
+  "plugins": [{ "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta" }]
 }
 ```
 
@@ -27,14 +28,20 @@ Pin the tag. A consumer installs the committed `dist/`, so a tag needs no build 
 With no `accounts` option the plugin serves one account, the `default` alias, whose MCP server is `jira`. Run
 `/connect` and choose Jira, then `/jira` for the state and the next step.
 
-The sign-in asks for six scopes, Jira read, write and search only:
+The sign-in asks for six scopes, Jira agent-interface read, write and search:
 
 ```text
 read:me read:account offline_access read:jira:agent-interface write:jira:agent-interface search:jira:agent-interface
 ```
 
-Atlassian then loads no delete or project-setting tool. The plugin still declares those tools, with their classes, so a
-wider sign-in of the person's own stays fenced by the same access rules.
+Atlassian then loads no delete or management tool. Tools behind `delete:jira:agent-interface` and
+`manage:jira:agent-interface` appear only on an entry configured with those scopes; neither version requests them by
+default. The plugin still declares those tools, with their classes and
+effects, so a wider sign-in of the person's own stays governed by the same access rules; the eight raw tools a typed
+action commits ask on every direct call, and attachment upload and download follow their `write` and `export`
+classes. On a plugin-managed server the
+`plan_issue_delete` preview refuses with `UNAVAILABLE` before any Jira read, because the pinned scopes do not grant
+`deleteJiraIssue`.
 
 ## Several accounts
 
@@ -44,7 +51,7 @@ Name each account alias in `options.accounts`:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.9",
+      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta",
       "options": {
         "access": "ask-changes",
         "accounts": {
@@ -59,13 +66,15 @@ Name each account alias in `options.accounts`:
 
 The alias `work` is the MCP server `jira-work`, and `personal` is `jira-personal`. Each has its own sign-in: run
 `/connect` once per alias. The `site` field is optional and is a Jira site's cloud id; it narrows `events_list` and
-nothing else. [Accounts](../accounts.md) has the rules for aliases, sites and an entry the person already has.
+typed action previews and commits, both snapshots require it, and a typed action preview or commit checks the site
+against the Jira resources the sign-in reaches. [Accounts](../accounts.md) has the rules for aliases, sites and an
+entry the person already has.
 
 ## Access
 
-`options.access` is `all` (the default), `ask-changes` or `read-only`, and it decides what every method and every one
-of the account's pass-through tools may do. [Configuration](../configuration.md#access) has the class table and the
-per-alias recipes.
+`options.access` is `all` (the default), `ask-changes` or `read-only`, and it decides what every read, preview and
+typed commit may do; every typed commit asks under `all` too, and the eight raw tools a typed action commits
+ask on every direct call, and `read-only` refuses them. [Configuration](../configuration.md#access) has the class table and the per-alias recipes.
 
 ## Check the install
 

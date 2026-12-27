@@ -44,7 +44,7 @@ export function createHandlers(deps: HandlerDeps): JiraHandlers {
     issues_read: issuesHandler(deps),
     sprints_read: sprintsHandler(deps),
     plan_revoke: planRevokeHandler(),
-    revoke: revokeHandler(deps),
+    revoke: revokeHandler(),
     ...actionHandlers(deps, actions),
   } as JiraHandlers
 }

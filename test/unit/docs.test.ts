@@ -1,12 +1,13 @@
 // Documentation is checked against the code, not against prose: the access table is compared with the contract's own
-// `effectFor` for every class and level, the install line names the released tag,
-// and model-facing text names no other product and no undeclared tool.
+// `effectFor` for every class and level, the install line names the released tag, and model-facing text stays within
+// the skill and tool description budgets and names no server-prefixed tool.
 import { existsSync, readFileSync } from "node:fs"
 import { ACCESS_LEVELS, effectFor, rulesFor, toolAction } from "@we-the-rebel-alliance/plugin-contract/access"
 import { ERROR_CODES } from "@we-the-rebel-alliance/plugin-contract/events"
 import { METHOD_CLASSES } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { describe, expect, test } from "vitest"
 import { manifest } from "../../src/manifest.ts"
+import { handlerDeps } from "../support/deps.ts"
 import { skillsOf } from "../support/skills.ts"
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8")
@@ -71,6 +72,32 @@ describe("the permission recipes", () => {
   })
 })
 
+describe("the restored pass-through tools in the docs", () => {
+  test("non-action raw tools follow their class and attachment tools are documented by class", () => {
+    const restored = [
+      "convertJiraIssueHierarchy", "createJiraBoard", "createJiraIssueRemoteIssueLink", "editJiraEntityProperty",
+      "manageJiraProjectVersion", "manageJiraProjectVersionRelatedWork", "manageJiraSprint", "uploadAttachmentToJiraIssue",
+      "deleteJiraComment", "deleteJiraIssueAttachment", "createJiraProject", "updateJiraProject", "updateJiraScreen",
+      "downloadJiraIssueAttachment",
+    ]
+    for (const tool of restored) {
+      const method = manifest.methods[`mcp:${tool}`]
+      expect(method, tool).toBeDefined()
+      expect(method?.effect, `${tool} carries no deny row`).not.toBe("deny")
+      if (method?.class === "write") expect(method?.effect, `${tool} follows its write class`).toBeUndefined()
+      else expect(method?.effect, `${tool} asks under its strict class`).toBe("ask")
+    }
+    expect(manifest.methods["mcp:uploadAttachmentToJiraIssue"]?.class).toBe("write")
+    expect(manifest.methods["mcp:downloadJiraIssueAttachment"]?.class).toBe("export")
+    const security = read("docs/reference/security.md")
+    expect(security).toContain("downloadJiraIssueAttachment")
+    expect(security).toContain("uploadAttachmentToJiraIssue")
+    expect(security).not.toContain('carries `effect: "deny"`')
+    const configuration = read("docs/configuration.md")
+    expect(configuration).toContain("every other\n  non-read pass-through tool follows its class")
+  })
+})
+
 describe("the documented error codes", () => {
   /** The error table as a Markdown file writes it: code to meaning. */
   function errorTable(path: string): Map<string, string> {
@@ -125,15 +152,28 @@ describe("the contract pin", () => {
 })
 
 describe("the install line", () => {
-  test("names the released tag and claims no absence of releases", () => {
+  test("names the beta target tag and claims no absence of releases", () => {
     const text = read("README.md")
-    expect(text).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.9")
+    expect(text).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta")
     expect(text).not.toMatch(/no release/i)
     expect(text).not.toMatch(/there is no release/i)
   })
 })
 
 describe("model-facing text", () => {
+  test("every tool description is one line of at most 300 characters and the namespace is at most 400", () => {
+    expect(manifest.plugin.summary.length).toBeLessThanOrEqual(400)
+    expect(manifest.plugin.summary).not.toMatch(/[\r\n]/)
+    const { handlers } = handlerDeps()
+    for (const [method, handler] of Object.entries(handlers)) {
+      const description = (handler as { description?: unknown }).description
+      expect(typeof description, method).toBe("string")
+      const text = description as string
+      expect(text.length, method).toBeLessThanOrEqual(300)
+      expect(text, method).not.toMatch(/[\r\n]/)
+    }
+  })
+
   test("skill descriptions are at most 300 characters, and the names are jira and jira-write", () => {
     const skills = skillsOf()
     expect(skills.map((skill) => skill.name).sort()).toEqual(["jira", "jira-write"])
@@ -148,5 +188,13 @@ describe("model-facing text", () => {
       const text = readFileSync(new URL(`../../${skill.file}`, import.meta.url), "utf8")
       expect(text, skill.file).not.toMatch(/\bjira(?:-[a-z0-9]+)?_[a-z]/)
     }
+  })
+
+  test("the Jira skill declines another Atlassian product once, with no Jira stand-in", () => {
+    const text = read("skills/jira/SKILL.md")
+    expect(text).toContain("Jira only")
+    expect(text).toContain("Confluence")
+    expect(text).toMatch(/say once/i)
+    expect(text).toMatch(/Do not search Jira for a stand-in/i)
   })
 })

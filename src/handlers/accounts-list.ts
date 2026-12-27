@@ -1,7 +1,7 @@
 import { TRUST } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
 import { readProbe } from "../provider/activity.ts"
-import type { ExecutorContext } from "../provider/atlassian.ts"
+import { IDENTITY_SERVICE, type ExecutorContext } from "../provider/atlassian.ts"
 import { EMPTY_INPUT, type HandlerDeps } from "./deps.ts"
 
 const ACCOUNTS_LIST_OUTPUT = {
@@ -30,7 +30,7 @@ const ACCOUNTS_LIST_OUTPUT = {
 /** `accounts_list`: every connected Jira account alias, with its Atlassian account id and name. */
 export function accountsListHandler(deps: HandlerDeps) {
   return {
-    description: "List every signed-in Jira account alias with its Atlassian account id, name and active state.",
+    description: "List signed-in Jira account aliases with Atlassian account id, display name and active state; takes no input. Use to pick a Jira alias, not Linear, GitHub or Notion accounts.",
     input: EMPTY_INPUT,
     output: ACCOUNTS_LIST_OUTPUT,
     async run(_input: Readonly<Record<string, unknown>>, call: MethodCall) {
@@ -48,7 +48,7 @@ export function accountsListHandler(deps: HandlerDeps) {
           deps.owners.set(alias, answer.owner)
           accounts.push({
             account: alias,
-            accountId: answer.owner.id.replace(/^atlassian:/, ""),
+            accountId: answer.owner.id.slice(`${IDENTITY_SERVICE}:`.length),
             name: answer.owner.label,
             active: true,
           })

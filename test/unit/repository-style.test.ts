@@ -110,20 +110,21 @@ describe("the README", () => {
     for (const [pattern, what] of HISTORY) expect(text, `the README names ${what}`).not.toMatch(pattern)
   })
 
-  test("names the released tag a consumer pins", () => {
-    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.9")
+  test("names the beta tag a consumer pins", () => {
+    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta")
   })
 
   test("every install line in the README and the docs names the package's version", () => {
     const pkg = JSON.parse(read("package.json")) as { version: string }
+    const expected = `v${pkg.version}`
     const pins: string[] = []
     for (const path of ["README.md", ...markdownFiles("docs")]) {
-      for (const match of read(path).matchAll(/github:we-the-rebel-alliance\/jira-plugin#v(\d+\.\d+\.\d+)/gu)) {
-        pins.push(`${path}: v${match[1]}`)
+      for (const match of read(path).matchAll(/github:we-the-rebel-alliance\/jira-plugin#((?:beta-)?v\d+\.\d+\.\d+(?:-(?:beta|rc\.\d+))?)/gu)) {
+        pins.push(`${path}: ${match[1]}`)
       }
     }
     expect(pins.length, "no install line pins the plugin").toBeGreaterThan(0)
-    expect(pins.filter((pin) => !pin.endsWith(`v${pkg.version}`))).toEqual([])
+    expect(pins.filter((pin) => !pin.endsWith(expected))).toEqual([])
   })
 
   test("every relative link it makes resolves", () => {
@@ -150,25 +151,25 @@ describe("the manifest", () => {
     packages?: Record<string, { version?: string; resolved?: string } | undefined>
   }
 
-  test("is on version 0.0.9, private, and publishes nothing to npm", () => {
-    expect(manifest.version).toBe("0.0.9")
+  test("is on version 0.0.0-beta, private, and publishes nothing to npm", () => {
+    expect(manifest.version).toBe("0.0.0-beta")
     expect(manifest.private).toBe(true)
   })
 
-  test("builds against OpenCode 2.6.4, accepted in >=2.5.1 <2.7.0 and tested on 2.6.4", () => {
+  test("builds against OpenCode 2.6.7, targets 2.6.7, and leaves tested empty pending binary proof", () => {
     const host = manifest.capabilities.plugin.host
-    expect(host.opencode).toBe(">=2.5.1 <2.7.0")
-    expect(host.tested).toEqual(["2.6.4", "2.5.1"])
-    for (const name of ["@opencode/client", "@opencode/plugin", "@opencode/sdk"]) expect(manifest.devDependencies[name], `${name} is not 2.5.1`).toBe("2.6.4")
+    expect(host.opencode).toBe("2.6.7")
+    expect(host.tested).toEqual([])
+    for (const name of ["@opencode/client", "@opencode/plugin", "@opencode/sdk"]) expect(manifest.devDependencies[name], `${name} is not 2.6.7`).toBe("2.6.7")
   })
 
-  test("pins plugin-contract at tag v0.0.0-beta, resolved over git+https to commit 06404083", () => {
+  test("pins plugin-contract at tag v0.0.0-beta.1, resolved over git+https to commit db6f0b6c", () => {
     expect(manifest.devDependencies["@we-the-rebel-alliance/plugin-contract"]).toBe(
-      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta",
+      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.1",
     )
     const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
-    expect(entry?.version).toBe("0.0.0-beta")
-    expect(entry?.resolved).toBe("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#06404083bb6a9f201e05c95410afefcbee0ca570")
+    expect(entry?.version).toBe("0.0.0-beta.1")
+    expect(entry?.resolved).toBe("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#db6f0b6c3d407022e0ec8527df9063589a33fc10")
   })
 
   test("resolves no dependency over git+ssh, so an install needs no SSH key", () => {
@@ -292,14 +293,14 @@ const RELEASE_PIN = "df619fa03ec7fcd69cf0c415170edc204c6418b9"
 const DOCS_PUBLISH_PIN = "9845d9676dc7424f09171cec82ebefa97e77b88a"
 
 describe("CI", () => {
-  test("calls the reusable plugin CI on the public fleet, with the install smoke test on OpenCode 2.6.4", () => {
+  test("calls the reusable plugin CI on the public fleet, with the install smoke test on OpenCode 2.6.7", () => {
     const plugin = workflow(".github/workflows/ci.yml").jobs?.plugin
     expect(plugin, "ci.yml has no plugin job").toBeDefined()
     expect(plugin?.uses, "the plugin job does not call the reusable plugin CI at master").toBe(reusable("reusable-plugin-ci.yml"))
-    expect(plugin?.with, "the plugin job does not name its runner, install and tested release").toMatchObject({
+    expect(plugin?.with, "the plugin job does not name its runner, install and supported release").toMatchObject({
       runner: "boxd-public",
       install: true,
-      "opencode-version": "2.6.4",
+      "opencode-version": "2.6.7",
     })
   })
 

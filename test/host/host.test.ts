@@ -1,4 +1,4 @@
-// The real OpenCode 2.6.4 host, through the kit's harness: the committed dist/ loads, the plugin's own methods are tools and
+// The real OpenCode 2.6.7 host, through the kit's harness: the committed dist/ loads, the plugin's own methods are tools and
 // RPC methods, and the two-account refusals and status answer hold on the real host.
 import { fileURLToPath } from "node:url"
 import { createHost } from "@we-the-rebel-alliance/plugin-contract/kit"
@@ -25,14 +25,14 @@ const OWN_TOOLS = [
 /** The same methods, as the one RPC registration carries them. */
 const RPC_METHODS = OWN_TOOLS.map((tool) => tool.slice("jira_".length)).sort()
 
-describe("the built plugin on OpenCode 2.6.4", () => {
+describe("the built plugin on OpenCode 2.6.7", () => {
   test(
     "loads, refuses a missing and an unknown account, and answers a valid status",
     { timeout: 120_000 },
     async () => {
       const run = await createHost({
         directory: root,
-        version: "2.6.4",
+        version: "2.6.7",
         pluginId: "jira",
         options: { access: "all", accounts: { work: {}, personal: {} } },
       })
@@ -44,19 +44,32 @@ describe("the built plugin on OpenCode 2.6.4", () => {
         expect([...(run.rpc?.methods ?? [])].sort()).toEqual(RPC_METHODS)
         expect(run.rpc?.events).toEqual(["changed", "account"])
 
-        const missing = await run.call("events_list", {})
-        expect(missing).toMatchObject({ ok: false, code: "ACCOUNT_REQUIRED" })
-
-        const unknown = await run.call("events_list", { account: "nobodyhere" })
-        expect(unknown).toMatchObject({ ok: false, code: "ACCOUNT_UNKNOWN" })
+        const accountCases: readonly (readonly [string, Readonly<Record<string, unknown>>])[] = [
+          ["events_list", {}],
+          ["probe", {}],
+          ["issues_read", {}],
+          ["sprints_read", {}],
+          ["plan_comment", { issue: "OPS-42", body: "The migration is ready for review." }],
+        ]
+        for (const [method, input] of accountCases) {
+          const missing = await run.call(method, input)
+          expect(missing, `${method} without an account`).toMatchObject({ ok: false, code: "ACCOUNT_REQUIRED" })
+          const unknown = await run.call(method, { ...input, account: "nobodyhere" })
+          expect(unknown, `${method} with an unknown account`).toMatchObject({ ok: false, code: "ACCOUNT_UNKNOWN" })
+        }
 
         const answer = await run.call("status", {})
         expect(answer.ok).toBe(true)
         if (!answer.ok) return
         expect(answer.output).toMatchObject({
           name: "jira",
-          version: "0.0.9",
-          host: { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] },
+          version: "0.0.0-beta",
+          host: {
+            version: "2.6.7",
+            range: "2.6.7",
+            tested: [],
+            note: "OpenCode 2.6.7 is the supported target for jira, and has not been recorded as tested yet.",
+          },
           unguardedAgents: [],
         })
         expect((answer.output as { accounts: { alias: string }[] }).accounts.map((account) => account.alias)).toEqual(["work", "personal"])

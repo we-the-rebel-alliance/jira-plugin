@@ -2,13 +2,13 @@
 
 ## What a release is
 
-A release is the tag `v<version>` on a `master` commit whose CI passed. The version is the one in `package.json`;
-`v0.0.0` is the first.
+A release is an annotated tag `v<version>` on a `master` commit whose CI passed. `v0.0.0-beta` is a beta release for
+OpenCode 2.6.7. The version is the one in `package.json`.
 
 Releases are not published to npm. A consumer pins the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.9
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta
 ```
 
 The committed `dist/` is what the tag installs, so an install needs no build.
@@ -23,20 +23,11 @@ A release is prepared in a pull request, before the tag:
 
 ## Cut it
 
-Only the owner decides a release. The maintainers cut it on a clean `master` that is level with `origin/master`, with
-the contract kit:
-
-```sh
-npx plugin-kit release 0.0.9 --dry-run
-npx plugin-kit release 0.0.9
-```
-
-`release` runs every check, then cuts the annotated tag `v0.0.9` locally. Push the tag; never push one on an agent's own
-initiative, and never publish from another branch.
+Create an annotated tag `v<version>` on a green commit of `master` and push it to start `release.yml`.
 
 ## What the workflow does
 
-`.github/workflows/release.yml` calls the organisation's reusable release workflow at the reviewed commit, on the tag:
+`.github/workflows/release.yml` triggers on `v*` tags and calls the organisation's reusable release workflow. The called workflow:
 
 1. Checks that the tag is on `master` and names the version in `package.json`.
 2. Installs Node 24 and runs `npm ci`, then writes `conformance.json` from `npx plugin-kit check --json`.

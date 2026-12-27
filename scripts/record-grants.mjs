@@ -16,7 +16,7 @@ import { manifest } from "../src/manifest.ts"
 const packageName = "@we-the-rebel-alliance/jira-plugin"
 
 /** The action the recording binds: the first non-local one the manifest declares. */
-const action = manifest.actions.find((entry) => entry.effect !== "local")
+const action = manifest.actions.find((entry) => !entry.effects.includes("local"))
 if (action === undefined) throw new Error("the manifest declares no action with a non-local effect")
 
 /** The input the grant binds, and the same action's preview input: one comment, as a person would confirm it. */

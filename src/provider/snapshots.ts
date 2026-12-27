@@ -5,7 +5,7 @@
 // source's byte ceiling, so a large answer is a shorter table with `truncated: true`, never a refused read.
 import { secretKinds } from "@we-the-rebel-alliance/plugin-contract/events"
 import { ProviderError, type Read } from "./atlassian.ts"
-import { snapshotSite, sitesOf, SITES_TOOL } from "./sites.ts"
+import { readSites, snapshotSite, SITES_TOOL } from "./sites.ts"
 import { ISSUE_KEY } from "../handlers/deps.ts"
 import { ISSUES_SOURCE, SPRINTS_SOURCE } from "../sources.ts"
 import { tableLimitFor, tableOf, type Column, type Table } from "../table.ts"
@@ -127,9 +127,18 @@ function issueUrl(siteUrl: string | undefined, key: string | undefined): string 
   }
 }
 
-/** The site's address from the identity read, by its cloud id; undefined when the read names no address for it. */
-function siteAddress(sites: unknown, cloudId: string): string | undefined {
-  return sitesOf(sites).find((entry) => entry.cloudId === cloudId)?.url
+/** The one Jira site a snapshot reads, checked against the sites the sign-in reaches. */
+async function snapshotTarget(read: Read, alias: string, profileSite: string | undefined) {
+  const named = snapshotSite(alias, profileSite)
+  const [site] = readSites(await read(SITES_TOOL, {}), alias, named)
+  if (site === undefined) {
+    throw new ProviderError(
+      "OPTIONS_INVALID",
+      `The ${alias} account's site ${JSON.stringify(named)} is not a Jira site this sign-in reaches`,
+      `Correct options.accounts.${alias}.site, or remove it to read a site this sign-in reaches.`,
+    )
+  }
+  return site
 }
 
 /**
@@ -144,10 +153,10 @@ export async function readIssues(
   profileSite: string | undefined,
 ): Promise<Snapshot> {
   sourceOf(input, ISSUES_SOURCE)
-  const cloudId = snapshotSite(alias, profileSite)
   const asOf = new Date(now).toISOString()
-  const sites = await read(SITES_TOOL, {})
-  const url = siteAddress(sites, cloudId)
+  const site = await snapshotTarget(read, alias, profileSite)
+  const cloudId = site.cloudId
+  const url = site.url
   const answer = await read(SEARCH_TOOL, {
     cloudId,
     jql: ASSIGNED_JQL,
@@ -212,8 +221,9 @@ export async function readSprints(
   profileSite: string | undefined,
 ): Promise<Snapshot> {
   sourceOf(input, SPRINTS_SOURCE)
-  const cloudId = snapshotSite(alias, profileSite)
   const asOf = new Date(now).toISOString()
+  const site = await snapshotTarget(read, alias, profileSite)
+  const cloudId = site.cloudId
   const boardAnswer = await read(BOARDS_TOOL, { cloudId, maxResults: BOARD_PAGE })
   const allBoards = listUnder(boardAnswer, ["values", "boards"])
   if (allBoards === undefined) throw unreadable(BOARDS_TOOL, "sprints_read")

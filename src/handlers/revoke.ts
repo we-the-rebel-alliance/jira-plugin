@@ -1,6 +1,6 @@
 import { TRUST } from "@we-the-rebel-alliance/plugin-contract/events"
 import { COMMIT_INPUT, refusal, RegisterError, type MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
-import { EMPTY_INPUT, type HandlerDeps } from "./deps.ts"
+import { EMPTY_INPUT } from "./deps.ts"
 
 const REVOKE_RESULT = {
   type: "object",
@@ -35,39 +35,39 @@ const PLAN_REVOKE_OUTPUT = {
   additionalProperties: false,
 } as const
 
-/** Preview revoking one Jira account alias. */
+/** A refusal naming the real limitation: OpenCode owns the sign-in and exposes no plugin revocation. */
+function cannotRevoke(account: string): RegisterError {
+  return new RegisterError(
+    refusal(
+      "UNAVAILABLE",
+      `This plugin cannot revoke the host-held Jira sign-in for ${account}: OpenCode 2.6.7 exposes no credential revocation to plugins`,
+      "Sign out or remove the Jira credential in OpenCode's own connection settings, then reload OpenCode.",
+    ),
+  )
+}
+
+/** Preview revoking one Jira account alias: explicitly refused, never reported as a status mark. */
 export function planRevokeHandler() {
   return {
-    description: "Preview revoking the Jira sign-in state for one account alias.",
+    description:
+      "Refuse revoking a Jira sign-in: OpenCode 2.6.7 holds the connection and exposes no plugin credential revocation, so nothing changes and no status is marked. Input: optional account alias. Use OpenCode's own sign-out instead.",
     input: EMPTY_INPUT,
     output: PLAN_REVOKE_OUTPUT,
     async run(_input: Readonly<Record<string, unknown>>, call: MethodCall) {
-      return {
-        method: "revoke",
-        output: { account: call.account, revoked: true },
-        changes: [`Revoke the Jira sign-in state for account "${call.account}" only.`],
-        cost: "Revoking local sign-in state is free.",
-        trust: TRUST,
-      }
+      throw cannotRevoke(call.account)
     },
   }
 }
 
-/** Commit revoking one Jira account alias: clears cached owner and resets only that alias's connection. */
-export function revokeHandler(deps: HandlerDeps) {
+/** Commit revoking one Jira account alias: explicitly refused without touching the host or cached owner. */
+export function revokeHandler() {
   return {
-    description: "Revoke the Jira sign-in state for one account alias after preview confirmation.",
+    description:
+      "Refuse revoking a Jira sign-in after a revoke preview: the plugin holds no credential, changes nothing, never marks needs_auth and keeps cached owners. Input: only planId. Use OpenCode's connection settings.",
     input: COMMIT_INPUT,
     output: REVOKE_OUTPUT,
     async run(_input: Readonly<Record<string, unknown>>, call: MethodCall) {
-      const plan = typeof call.plan === "object" && call.plan !== null && !Array.isArray(call.plan) ? (call.plan as Record<string, unknown>) : {}
-      const output = typeof plan["output"] === "object" && plan["output"] !== null && !Array.isArray(plan["output"]) ? (plan["output"] as Record<string, unknown>) : {}
-      if (plan["method"] !== "revoke" || output["account"] !== call.account) {
-        throw new RegisterError(refusal("PLAN_INVALID", "The stored plan is not the preview plan_revoke answered", "Plan the revoke again, then commit the new planId."))
-      }
-      deps.owners.delete(call.account)
-      await deps.revokeAccount?.(call.account, call.signal)
-      return { output: { account: call.account, revoked: true }, trust: TRUST }
+      throw cannotRevoke(call.account)
     },
   }
 }

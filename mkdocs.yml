@@ -1,5 +1,5 @@
 site_name: jira-plugin
-site_description: "Jira for OpenCode: work items, JQL, comments, boards, sprints, versions and filters, with Atlassian's tools"
+site_description: "Jira for OpenCode: work items, JQL, comments, logged time, boards, sprints, versions, filters and activity through Atlassian's MCP server"
 site_url: https://we-the-rebel-alliance.github.io/jira-plugin/
 repo_url: https://github.com/we-the-rebel-alliance/jira-plugin
 repo_name: jira-plugin

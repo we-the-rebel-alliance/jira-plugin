@@ -1,6 +1,7 @@
-// A real @opencode/sdk 2.5.1 host for the tests the kit's createHost cannot see (skills, commands, an adopted or
+// A real @opencode/sdk 2.6.7 host for the tests the kit's createHost cannot see (skills, commands, an adopted or
 // conflicting MCP entry). The caller imports ./isolate.ts first; this module only creates the host in that temp root.
 import { existsSync, mkdirSync } from "node:fs"
+import { createHostRegistration } from "@we-the-rebel-alliance/plugin-contract/register"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -18,18 +19,23 @@ export async function startSdkHost(config: Readonly<Record<string, unknown>>, op
   const directory = join(ROOT, `config-${count}`)
   mkdirSync(work, { recursive: true })
   mkdirSync(directory, { recursive: true })
-  const plugin = ((await import(pathToFileURL(entry).href)) as { default: { id: string; setup: (ctx: never) => unknown } }).default
-  const configured =
-    options === undefined
-      ? plugin
-      : {
-          id: plugin.id,
-          setup: (ctx: never) => plugin.setup({ ...(ctx as object), options } as never),
-        }
+  const plugin = ((await import(pathToFileURL(entry).href)) as { default: { id: string; setup: (ctx: never, register?: unknown) => unknown } }).default
+  const hostRegister = createHostRegistration({
+    authenticateInvocation: (request) => ({
+      sessionID: request.claimedSessionID,
+      agent: "build",
+      consumer: "build",
+    }),
+  }).register
+  const configured = {
+    id: plugin.id,
+    setup: (ctx: never) =>
+      plugin.setup(options === undefined ? ctx : ({ ...(ctx as object), options } as never), hostRegister),
+  }
   const { OpenCode } = (await import("@opencode/sdk")) as typeof import("@opencode/sdk")
   const client = await OpenCode.create({
     plugins: [configured as never],
-    app: { version: "2.6.4" },
+    app: { version: "2.6.7" },
     config: { content: JSON.stringify(config), directory, project: false, claude: false },
     database: { path: join(ROOT, `opencode-${count}.db`) },
     models: { fetch: false },
