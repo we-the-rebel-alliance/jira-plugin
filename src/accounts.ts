@@ -115,7 +115,7 @@ export function signalOf(state: ServerInfo["status"] | undefined): { readonly st
   if (state.status === "needs_auth") return { state: "needs_sign_in" }
   if (state.status === "failed") return { state: "error", reason: `the MCP server failed: ${safeReason(state.error)}` }
   if (state.status === "disabled") return { state: "error", reason: "the MCP server is disabled" }
-  return { state: "error", reason: "the MCP server is still connecting" }
+  return { state: "error", reason: "the server is still connecting" }
 }
 
 /**

@@ -74,4 +74,4 @@ committing: a changed page shape or status answer is a behaviour change.
 
 Releases are prepared on `master` and published by an annotated tag `v<version>` on a green commit of `master`, which
 starts `.github/workflows/release.yml` and attaches the `npm pack` tarball (`*.tgz`), `conformance.json` and
-`SHA256SUMS` to the GitHub Release. Nothing is published to npm. `v0.0.0-beta.1` is a beta release for OpenCode 2.6.7.
+`SHA256SUMS` to the GitHub Release. Nothing is published to npm. `v0.0.0-beta.2` is a beta release for OpenCode 2.6.7.

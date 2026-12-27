@@ -210,7 +210,7 @@ describe("calling a vendor tool through an alias's server", () => {
     const providerUnderTest = createProvider(ctx, { aliases: ["work", "personal"], servers: servers() })
     const error = await providerUnderTest.call("work", "getJiraIssue", {}, call()).catch((cause: unknown) => cause)
     expect((error as ProviderError).code).toBe("NEEDS_SIGN_IN")
-    expect((error as ProviderError).next).toContain("/connect")
+    expect((error as ProviderError).next).toBe("Open /mcps, choose jira-work and sign in, or run: opencode mcp auth jira-work")
   })
 
   test("a conflicting entry is refused before any executor is called", async () => {

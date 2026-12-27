@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/jira-plugin 0.0.0-beta.1. Built by scripts/build.mjs; do not edit.
+// @we-the-rebel-alliance/jira-plugin 0.0.0-beta.2. Built by scripts/build.mjs; do not edit.
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -28571,7 +28571,7 @@ function createProvider(ctx, options, mcpAllowance) {
       return new ProviderError("UNAVAILABLE", `The ${name} MCP server is not registered`, "Reload OpenCode, then run /jira.");
     }
     if (found.status === "needs_auth") {
-      return new ProviderError("NEEDS_SIGN_IN", `The ${name} MCP server needs a sign-in before ${tool} can run`, `Run /connect and choose Jira (${alias}), then call it again.`);
+      return new ProviderError("NEEDS_SIGN_IN", `The ${name} MCP server needs a sign-in before ${tool} can run`, `Open /mcps, choose ${name} and sign in, or run: opencode mcp auth ${name}`);
     }
     if (found.status === "connected") {
       return new ProviderError(
@@ -28685,7 +28685,7 @@ function signalOf(state) {
   if (state.status === "needs_auth") return { state: "needs_sign_in" };
   if (state.status === "failed") return { state: "error", reason: `the MCP server failed: ${safeReason(state.error)}` };
   if (state.status === "disabled") return { state: "error", reason: "the MCP server is disabled" };
-  return { state: "error", reason: "the MCP server is still connecting" };
+  return { state: "error", reason: "the server is still connecting" };
 }
 async function accountSignals(ctx, aliases, names, servers, owners) {
   let list2;
@@ -30180,8 +30180,9 @@ async function buildStatus(deps, unguardedAgents2, trace) {
   const { signals, problem } = await accountSignals(deps.mcp, deps.aliases, deps.names, deps.servers, deps.owners);
   const problems = [...deps.problems(), ...problem === void 0 ? [] : [problem]].map((entry) => safeReason(entry, 200));
   const accounts = accountStatuses(deps.profiles, signals);
-  deps.accountEvents.record(accounts, trace);
-  return statusAnswer({
+  const isConnecting = (account) => account.state === "error" && account.reason === "the server is still connecting";
+  deps.accountEvents.record(accounts.filter((account) => !isConnecting(account)), trace);
+  const answer2 = statusAnswer({
     manifest: deps.manifest,
     version: deps.version,
     hostVersion: deps.hostVersion,
@@ -30189,6 +30190,10 @@ async function buildStatus(deps, unguardedAgents2, trace) {
     problems,
     unguardedAgents: unguardedAgents2
   });
+  if (accounts.some(isConnecting) && problems.length === 0 && unguardedAgents2.ok) {
+    return { ...answer2, state: "error", nextStep: "Ask again in a few seconds." };
+  }
+  return answer2;
 }
 
 // src/handlers/status.ts
@@ -30353,6 +30358,7 @@ function watchAccountStatus(ctx, emit2, options) {
           }
           const entry = list2.data.find((server) => server.name === event.data.server);
           if (entry === void 0) continue;
+          if (entry.status.status === "pending") continue;
           const state = signalOf(entry.status).state;
           if (last.get(alias) === state) continue;
           last.set(alias, state);

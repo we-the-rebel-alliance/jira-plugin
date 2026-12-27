@@ -55,8 +55,7 @@ tool for it. For a Linear issue, GitHub issue or Notion page, use that service's
 `all` runs reads and asks before every typed commit, `ask-changes` asks before a change, and `read-only` denies a
 change. For the eight action-backed vendor tools, the vendor's own tool asks every time; the action shows more before
 you decide. Other raw non-read pass-through tools follow their class and access level;
-attachment upload is `write` and attachment download is `export`. The level applies per alias. `NEEDS_SIGN_IN` means that alias needs
-`/connect`; `UNAVAILABLE` means the server, the tool or a pinned grant is absent: read `tools.jira.status` and follow
+attachment upload is `write` and attachment download is `export`. The level applies per alias. `NEEDS_SIGN_IN` means that alias needs a sign-in: open `/mcps`, choose `jira` (or `jira-<alias>`) and sign in, or run `opencode mcp auth <server>`. `UNAVAILABLE` means the server, the tool or a pinned grant is absent: read `tools.jira.status` and follow
 its next step. The plugin cannot revoke a Jira sign-in: OpenCode owns it, so `tools.jira.plan_revoke` and
 `tools.jira.revoke` refuse; tell the person to remove the credential in OpenCode itself. `PERMISSION_DENIED` is final:
 do not retry or try another tool for the same change. Report a rate limit with the wait it names, and retry once on a
