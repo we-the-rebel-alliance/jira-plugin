@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.0-beta.5 (2026-12-27)
+
+- **Issue transition prompt field:** `jira.issue-transition` declares `promptField: "status"` on its `issue` event
+  binding, so typing a destination status on a card fills `status` and calls `transitionJiraIssue` with
+  `targetStatus.name` while keeping `transition` as an optional alternative.
+- **Action documentation:** updates `docs/capabilities.md` and `docs/automations.md` to name all six actions that declare
+  `appliesTo` (`jira.comment`, `jira.issue-update`, `jira.issue-transition`, `jira.worklog-add`, `jira.issue-watch`,
+  `jira.issue-delete`), documents each action's event binding and `promptField`, gives one sentence why each of
+  `jira.issue-create`, `jira.issue-link` and `jira.revoke` fits no event, notes why `jira.issue-watch` keeps
+  `reversible: false` and `effect: "ask"`, explains why no standalone assign-only action is added, and keeps
+  the availability notes for `jira.issue-delete` and `jira.revoke`.
+- **Tests:** adds unit assertions for the `appliesTo.events` bindings and for previewing and committing
+  `jira.issue-transition` with `status`.
+
 ## 0.0.0-beta.4 (2026-12-27)
 
 - **Idle cursor watermark:** `events_list` advances each exhausted site's cursor watermark to the settled end time

@@ -627,11 +627,32 @@ describe("event mappings", () => {
         if (binding.promptField !== undefined) expect(Object.hasOwn(binding.input, binding.promptField)).toBe(false)
       }
     }
-    expect(mapped).toBeGreaterThanOrEqual(6)
+    expect(mapped).toBe(6)
+    expect(manifest.actions.filter((action) => action.appliesTo !== undefined).map((action) => action.id)).toEqual([
+      "jira.comment",
+      "jira.issue-update",
+      "jira.issue-transition",
+      "jira.worklog-add",
+      "jira.issue-watch",
+      "jira.issue-delete",
+    ])
+    expect(manifest.actions.filter((action) => action.appliesTo === undefined).map((action) => action.id)).toEqual([
+      "jira.issue-create",
+      "jira.issue-link",
+      "jira.revoke",
+    ])
     const comment = manifest.actions.find((action) => action.id === "jira.comment")
     expect(comment?.appliesTo?.events).toEqual([
       { kind: "issue", input: { issue: "ids.issueKey", site: "ids.site" }, promptField: "body" },
     ])
+    const transition = manifest.actions.find((action) => action.id === "jira.issue-transition")
+    expect(transition?.appliesTo?.events).toEqual([
+      { kind: "issue", input: { issue: "ids.issueKey", site: "ids.site" }, promptField: "status" },
+    ])
+    const watch = manifest.actions.find((action) => action.id === "jira.issue-watch")
+    expect(watch?.appliesTo?.events).toEqual([{ kind: "issue", input: { issue: "ids.issueKey", site: "ids.site" } }])
+    const remove = manifest.actions.find((action) => action.id === "jira.issue-delete")
+    expect(remove?.appliesTo?.events).toEqual([{ kind: "issue", input: { issue: "ids.issueKey", site: "ids.site" } }])
   })
 
   test("unhosted status, events and probe claim no verified issuer, person, project or grant", async () => {

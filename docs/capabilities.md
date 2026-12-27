@@ -147,8 +147,8 @@ reaches, up to eight; more than eight is refused with a next step naming the `si
 another Atlassian product, or has no Jira product or scope evidence, is ignored; Jira evidence is a Jira product id or
 a Jira work or user scope, including the agent-interface scopes. The source has no filter scope and no
 snapshot params: its absent filter means whole-source consent within its declared operations, cadence and 64 KB page.
-Its `bus` signal is emitted after the plugin's own comment, edit and transition commits; raw pass-through writes emit
-no nudge.
+Its `bus` signal is emitted after the plugin's own comment, edit, transition, worklog, watch and delete commits; raw
+pass-through writes emit no nudge.
 
 ### `issues_read` and `jira.issues`
 
@@ -195,7 +195,7 @@ changed project), then emits `changed` for the sources it writes to, so an app r
 | `jira.issue-transition` | `notify` | a work item's status | every board and report, and any automation the transition runs |
 | `jira.worklog-add` | `notify` | a work item's logged time | the person's own time tracking, and the project's time reports |
 | `jira.issue-link` | `notify` | a link between two work items | both work items, and the watchers of both are notified |
-| `jira.issue-watch` | `local` | the person's watch state | the person alone; no separate undo action is declared, so `reversible` is false |
+| `jira.issue-watch` | `local` | the person's watch state (watch or unwatch via `unwatch: true`) | the person alone; no separate undo action is declared (the contract requires one for `reversible: true`), so `reversible` is false |
 | `jira.issue-delete` | `notify`, `irreversible` | a work item | the whole project, and the delete cannot be undone |
 | `jira.revoke` | `local` | nothing: the plugin cannot revoke a host-held sign-in and refuses with `UNAVAILABLE` | the work alias alone; no credential or status is changed, so `reversible` is false |
 
@@ -215,11 +215,30 @@ nudge.
 Every input is checked again at the commit: a blank or over-long text, a list over its limit, a field entry with no
 value, a `parent` that is not a work item key, or an `unwatch` that is not a boolean is refused with `INPUT_INVALID`.
 
-Three actions declare the sources they write to, `appliesTo.sources: ["jira.activity", "jira.issues"]`, and their commit
-emits `changed` for each: a comment, an edit and a transition all appear in both a collector's page and a dashboard's
-table. The other five typed actions and the revoke pair declare no source and emit no `changed`, so a dashboard reads
-them on its own cadence. The `jira.comment` commit answers Atlassian's own comment id when it names one, and every
-commit answers the vendor's own result marked `untrusted`.
+Six actions declare the sources they write to, `appliesTo.sources: ["jira.activity", "jira.issues"]`, and their commit
+emits `changed` for each: a comment, an edit, a transition, a worklog, a watch change and a delete all appear in both a
+collector's page and a dashboard's table. The other two typed actions (`jira.issue-create`, `jira.issue-link`) and
+`jira.revoke` declare no source or event binding and emit no `changed`, so a dashboard reads them on its own cadence.
+The `jira.comment` commit answers Atlassian's own comment id when it names one, and every commit answers the vendor's
+own result marked `untrusted`.
+
+Each action states where it fits on a card or why it fits no event:
+
+| Action | Sources | Event kind & mapped input | `promptField` | Notes |
+|---|---|---|---|---|
+| `jira.comment` | `jira.activity`, `jira.issues` | `issue` (`issue` from `ids.issueKey`, `site` from `ids.site`) | `body` | The person's words become the comment text. |
+| `jira.issue-update` | `jira.activity`, `jira.issues` | `issue` (`issue` from `ids.issueKey`, `site` from `ids.site`) | `summary` | Also accepts `assignee` (`{ id }` or `{ name }`) and `fields`. |
+| `jira.issue-transition` | `jira.activity`, `jira.issues` | `issue` (`issue` from `ids.issueKey`, `site` from `ids.site`) | `status` | The person's words set destination `status`; `transition` remains an optional alternative when `status` is omitted. |
+| `jira.worklog-add` | `jira.activity`, `jira.issues` | `issue` (`issue` from `ids.issueKey`, `site` from `ids.site`) | `comment` | `time_spent` is still required as a structured Jira duration. |
+| `jira.issue-watch` | `jira.activity`, `jira.issues` | `issue` (`issue` from `ids.issueKey`, `site` from `ids.site`) | none | Has no string field for a person's words (only `issue`, boolean `unwatch`, and `site`); `reversible` stays `false` because the contract requires a separate declared undo action, and its commit keeps `effect: "ask"` like every typed commit. |
+| `jira.issue-delete` | `jira.activity`, `jira.issues` | `issue` (`issue` from `ids.issueKey`, `site` from `ids.site`) | none | Has no string field for a person's words (only `issue` and `site`). Unavailable on the pinned sign-in; requires an adopted entry granting `deleteJiraIssue`. |
+| `jira.issue-create` | none | none | none | Creating a new work item requires a project, summary and issue type that no existing issue event supplies. |
+| `jira.issue-link` | none | none | none | Linking two work items requires a link type and a second work item key that no single issue event carries. |
+| `jira.revoke` | none | none | none | Revoking a sign-in targets an account alias rather than an issue event, and always refuses with `UNAVAILABLE` because OpenCode 2.6.7 exposes no credential revocation to plugins. |
+
+No standalone assign-only action is declared: assigning a work item is already available through
+`jira.issue-update` with `assignee: { id }` or `assignee: { name }`, and this repository does not carry an Atlassian
+`editJiraIssue` tool schema to validate a separate assign-only action against.
 
 The pinned sign-in does not grant `deleteJiraIssue`. On a plugin-managed entry, `plan_issue_delete` refuses with
 `UNAVAILABLE` before any Jira read and names the alias and the missing tool; the action stays declared so an adopted
@@ -261,6 +280,6 @@ described in `appliesTo`; raw pass-through writes emit no nudge or event.
 The plugin emits `account` when an alias's MCP server changes state, with `{ account, state }` where state is `ready`,
 `needs_sign_in` or `error`. It emits `changed` after one of its own commits, with `{ capability, account, reason }` and
 `reason: "write"`, naming each source the action's `appliesTo` declares: an app that reads `jira.activity` or
-`jira.issues` re-reads it after a comment, an edit or a transition. An action with no `appliesTo` emits no `changed`.
-Raw pass-through non-read tools emit no nudge or event. `jira.sprints` advertises no signal and
-is pull only.
+`jira.issues` re-reads it after a comment, edit, transition, worklog, watch change or delete. An action with no
+`appliesTo` emits no `changed`. Raw pass-through non-read tools emit no nudge or event. `jira.sprints` advertises no
+signal and is pull only.

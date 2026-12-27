@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/jira-plugin",
-  "version": "0.0.0-beta.4",
+  "version": "0.0.0-beta.5",
   "private": true,
   "description": "Jira work items, JQL searches, comments, logged time, boards, sprints, versions, filters and activity through Atlassian's MCP server",
   "keywords": [
@@ -1498,7 +1498,8 @@
               "input": {
                 "issue": "ids.issueKey",
                 "site": "ids.site"
-              }
+              },
+              "promptField": "status"
             }
           ]
         },

@@ -230,6 +230,32 @@ describe("every commit", () => {
     })
   }
 
+  test("jira.issue-transition accepts status (its card promptField) and sends targetStatus.name", async () => {
+    const fake = new FakeJira()
+    const { handlers } = handlerDeps(fake)
+    const preview = (await methodOf(handlers, "plan_issue_transition").run({ issue: "OPS-42", status: "In Progress" }, methodCall("work"))) as Preview
+    expect(preview.output.input).toEqual({ issue: "OPS-42", status: "In Progress" })
+    expect(preview.output.call).toEqual({
+      tool: "transitionJiraIssue",
+      input: { issueIdOrKey: "OPS-42", targetStatus: { name: "In Progress" }, cloudId: "cloud-work-1" },
+    })
+    expect(preview.changes[0]).toBe("Move OPS-42 to In Progress on Jira site cloud-work-1.")
+    const emitted: { event: string; data: unknown }[] = []
+    const bus = { name: "jira", emit: async (event: string, data: unknown) => { emitted.push({ event, data }); return { ok: true as const } } }
+    const answer = (await methodOf(handlers, "commit_issue_transition").run({ planId: "plan_test" }, { ...methodCall("work", { plan: preview }), bus })) as { output: { tool: string }; trust: string }
+    expect(answer.output.tool).toBe("transitionJiraIssue")
+    expect(answer.trust).toBe("untrusted")
+    expect(fake.calls.find((entry) => entry.tool === "transitionJiraIssue")?.input).toEqual({
+      issueIdOrKey: "OPS-42",
+      targetStatus: { name: "In Progress" },
+      cloudId: "cloud-work-1",
+    })
+    expect(emitted).toEqual([
+      { event: "changed", data: { capability: "jira.activity", account: "work", reason: "write" } },
+      { event: "changed", data: { capability: "jira.issues", account: "work", reason: "write" } },
+    ])
+  })
+
   test("jira.issue-watch commits unpatch: a plan with unwatch true sends watchJiraIssue { action: \"unwatch\" }", async () => {
     const fake = new FakeJira()
     const { handlers } = handlerDeps(fake)
