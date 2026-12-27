@@ -7,6 +7,7 @@
 import { randomUUID } from "node:crypto"
 import type { Plugin } from "@opencode/plugin"
 import { serverOf, toolAction } from "@we-the-rebel-alliance/plugin-contract/access"
+import type { OAuthClientConfig } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { SourceError, type ErrorCode } from "@we-the-rebel-alliance/plugin-contract/events"
 import { DECLINED_NEXT_STEP } from "@we-the-rebel-alliance/plugin-contract/register"
 import { safeReason, upstreamText } from "../redact.ts"
@@ -27,9 +28,16 @@ export const ENDPOINT = "https://mcp.atlassian.com/v2/mcp?tools=all"
 export const OAUTH_SCOPE =
   "read:me read:account offline_access read:jira:agent-interface write:jira:agent-interface search:jira:agent-interface"
 
-/** A remote MCP server config, as `ctx.mcp.transform` takes it. The scope is pinned for every alias. */
-export function serverConfig() {
-  return { type: "remote" as const, url: ENDPOINT, oauth: { scope: OAUTH_SCOPE } }
+/**
+ * A remote MCP server config, as `ctx.mcp.transform` takes it. The scope is pinned for every alias, and any validated
+ * `options.oauth` `redirect_uri` is merged in with no `client_id`, client secret or fixed callback port.
+ */
+export function serverConfig(oauth?: Readonly<OAuthClientConfig>) {
+  return {
+    type: "remote" as const,
+    url: ENDPOINT,
+    oauth: oauth === undefined ? { scope: OAUTH_SCOPE } : { scope: OAUTH_SCOPE, ...oauth },
+  }
 }
 
 const parsed = (url: string) => {
@@ -101,10 +109,12 @@ export interface ServerEntry {
 type ToolExecutor = Awaited<ReturnType<Plugin.Context["tool"]["list"]>>[number]
 export type ExecutorContext = Parameters<ToolExecutor["execute"]>[1]
 
-/** What the provider is built for: the declared aliases and each alias server's entry. */
+/** What the provider is built for: the declared aliases (or a live getter) and each alias server's entry. */
 interface ProviderOptions {
   /** The declared aliases, in the options' order. */
-  readonly aliases: readonly string[]
+  readonly aliases?: readonly string[]
+  /** Live getter for dynamic aliases, taking precedence over `aliases` when supplied. */
+  readonly getAliases?: () => readonly string[]
   /** Each alias server's entry, keyed by the server name, as the setup found it. */
   readonly servers: ReadonlyMap<string, ServerEntry>
 }
@@ -363,8 +373,9 @@ function resultJson(result: unknown, tool: string): unknown {
 }
 
 export function createProvider(ctx: Pick<Plugin.Context, "tool" | "mcp">, options: ProviderOptions, mcpAllowance?: McpActionAllowance): Provider {
+  const currentAliases = () => options.getAliases?.() ?? options.aliases ?? []
   const state = async (alias: string) => {
-    const name = serverName(alias, options.aliases)
+    const name = serverName(alias, currentAliases())
     const servers = await ctx.mcp.list().catch(() => undefined)
     const entry = servers?.data.find((server) => server.name === name)
     if (entry === undefined) return undefined
@@ -374,7 +385,7 @@ export function createProvider(ctx: Pick<Plugin.Context, "tool" | "mcp">, option
 
   /** Why a tool of this alias cannot be called now, as the contract's code and a next step. */
   const cannotCall = async (alias: string, tool: string): Promise<ProviderError> => {
-    const name = serverName(alias, options.aliases)
+    const name = serverName(alias, currentAliases())
     const entry = options.servers.get(name)
     if (entry?.kind === "conflict") {
       return new ProviderError(
@@ -402,7 +413,7 @@ export function createProvider(ctx: Pick<Plugin.Context, "tool" | "mcp">, option
   }
 
   const executorFor = async (alias: string, tool: string) => {
-    const name = serverName(alias, options.aliases)
+    const name = serverName(alias, currentAliases())
     if (options.servers.get(name)?.kind === "conflict") throw await cannotCall(alias, tool)
     const id = toolAction(name, tool)
     const executor = (await ctx.tool.list()).find((entry) => entry.id === id)

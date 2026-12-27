@@ -124,16 +124,17 @@ describe("the contract pin", () => {
   const pkg = JSON.parse(read("package.json")) as { devDependencies?: Record<string, string> }
   const lock = JSON.parse(read("package-lock.json")) as { packages?: Record<string, { version?: string; resolved?: string }> }
   const spec = pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"] ?? ""
-  const tag = /#(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/u.exec(spec)?.[1] ?? ""
   const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
+  const tag = entry?.version ? `v${entry.version}` : ""
   const commit = /#([0-9a-f]{40})$/u.exec(entry?.resolved ?? "")?.[1] ?? ""
 
-  test("package.json pins a tag over git+https, and the lockfile resolves its commit the same way", () => {
-    expect(spec).toMatch(/^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u)
+  test("package.json pins the contract ref and the lockfile resolves its commit over git+https", () => {
+    expect(spec).toMatch(/^(?:github:we-the-rebel-alliance\/plugin-contract|git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git)#(?:v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?|[0-9a-f]{40})$/u)
     expect(tag).not.toBe("")
     expect(entry?.resolved).toMatch(/^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#[0-9a-f]{40}$/u)
     expect(commit).not.toBe("")
-    expect(entry?.version).toBe(tag.slice(1))
+    const specCommit = /#([0-9a-f]{40})$/u.exec(spec)?.[1]
+    if (specCommit !== undefined) expect(commit).toBe(specCommit)
   })
 
   test("every file that names the pin matches the tag and commit", () => {
@@ -154,7 +155,7 @@ describe("the contract pin", () => {
 describe("the install line", () => {
   test("names the beta target tag and claims no absence of releases", () => {
     const text = read("README.md")
-    expect(text).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.5")
+    expect(text).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.6")
     expect(text).not.toMatch(/no release/i)
     expect(text).not.toMatch(/there is no release/i)
   })

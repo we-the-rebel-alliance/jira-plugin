@@ -1,6 +1,6 @@
 import type { Plugin } from "@opencode/plugin"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
-import { DECLINED_NEXT_STEP, RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
+import { DECLINED_NEXT_STEP, refusalOf, RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
 import { describe, expect, test } from "vitest"
 import { refusalFor } from "../../src/errors.ts"
 import { conflictUrl, createProvider, displayUrl, ENDPOINT, isRateLimitMessage, parseRetryAfter, ProviderError, retryAfterFromError, sameServer, serverConfig, serverName, type ServerEntry } from "../../src/provider/atlassian.ts"
@@ -427,24 +427,26 @@ describe("calling a vendor tool through an alias's server", () => {
     }
   })
 
-  test("refusalFor preserves SourceError retryAfterSec, normalizes unknown codes, and avoids double-prefixing ProviderError messages", () => {
+  test("refusalFor preserves retryAfterSec in RegisterError refusals, normalizes unknown codes, and avoids double-prefixing ProviderError messages", () => {
     const rateLimited = new ProviderError("RATE_LIMITED", "Atlassian's searchJiraIssuesUsingJql is rate-limited", "Wait 30s.", 30)
     const surfaced = refusalFor(rateLimited, "events_list", "Try again.")
-    expect(surfaced).toBeInstanceOf(SourceError)
-    expect((surfaced as SourceError).code).toBe("RATE_LIMITED")
-    expect((surfaced as SourceError).retryAfterSec).toBe(30)
+    expect(surfaced).toBeInstanceOf(RegisterError)
+    expect(surfaced.refusal.code).toBe("RATE_LIMITED")
+    expect(surfaced.refusal.retryAfterSec).toBe(30)
+    expect(refusalOf(surfaced)?.retryAfterSec).toBe(30)
 
     const unknownCode = new SourceError({ code: "VENDOR_BOOM", what: "boom", next: "Wait 20s.", retryAfterSec: 20 })
     const normalized = refusalFor(unknownCode, "events_list", "Try again.")
-    expect(normalized).toBeInstanceOf(SourceError)
-    expect((normalized as SourceError).code).toBe("UNAVAILABLE")
-    expect((normalized as SourceError).retryAfterSec).toBe(20)
+    expect(normalized).toBeInstanceOf(RegisterError)
+    expect(normalized.refusal.code).toBe("UNAVAILABLE")
+    expect(normalized.refusal.retryAfterSec).toBe(20)
+    expect(refusalOf(normalized)?.retryAfterSec).toBe(20)
 
     const plain = new ProviderError("UNAVAILABLE", "Atlassian's tool failed", "Run /jira.")
     const mapped = refusalFor(plain, "events_list", "Try again.")
     expect(mapped).toBeInstanceOf(RegisterError)
-    expect((mapped as RegisterError).refusal.what).toBe("Atlassian's tool failed")
-    expect((mapped as RegisterError).refusal.message).toBe("UNAVAILABLE: Atlassian's tool failed. Next step: Run /jira.")
+    expect(mapped.refusal.what).toBe("Atlassian's tool failed")
+    expect(mapped.refusal.message).toBe("UNAVAILABLE: Atlassian's tool failed. Next step: Run /jira.")
   })
 
   test("an MCP server that is not registered is UNAVAILABLE", async () => {

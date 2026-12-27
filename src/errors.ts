@@ -5,24 +5,21 @@ import { safeReason } from "./redact.ts"
 
 /**
  * A handler's failure as the contract's refusal. The provider's own code passes through (a sign-in, a rate limit, an
- * option). A `SourceError` with `retryAfterSec` is returned directly for in-process callers; note that
- * `plugin-contract` v0.0.0-beta.3 carries `retryAfterSec` over RPC in `events_list` `failed[]` entries, while top-level
- * RPC refusals convey the wait in `next`. Anything else is `UNAVAILABLE` with one redacted line.
+ * option), and `retryAfterSec` is preserved directly through `refusal` for both in-process callers and RPC `failed`
+ * errors. Anything else is `UNAVAILABLE` with one redacted line.
  */
-export function refusalFor(error: unknown, method: string, next: string): RegisterError | SourceError {
+export function refusalFor(error: unknown, method: string, next: string): RegisterError {
   if (error instanceof RegisterError) return error
   if (error instanceof ProviderError) {
-    if (error.retryAfterSec !== undefined) return error
-    return new RegisterError(refusal(error.code, error.what, error.next))
+    return new RegisterError(
+      refusal(error.code, error.what, error.next, error.retryAfterSec === undefined ? undefined : { retryAfterSec: error.retryAfterSec }),
+    )
   }
   if (error instanceof SourceError) {
     const code = errorCodeOf(error.code) ?? "UNAVAILABLE"
-    if (error.retryAfterSec !== undefined) {
-      return code === error.code
-        ? error
-        : new SourceError({ code, what: error.what, next: error.next, retryAfterSec: error.retryAfterSec, ...(error.gap === undefined ? {} : { gap: error.gap }) })
-    }
-    return new RegisterError(refusal(code, error.what, error.next))
+    return new RegisterError(
+      refusal(code, error.what, error.next, error.retryAfterSec === undefined ? undefined : { retryAfterSec: error.retryAfterSec }),
+    )
   }
   return new RegisterError(refusal("UNAVAILABLE", `${method} failed: ${safeReason(error)}`, next))
 }

@@ -1,6 +1,7 @@
 import type { HandlerTable, MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
 import { actionForMethod, commitHandler, planHandler, type TypedAction } from "../actions.ts"
 import { accountsListHandler } from "./accounts-list.ts"
+import { accountsAddHandler, accountsRemoveHandler } from "./accounts-manage.ts"
 import { eventsHandler } from "./events.ts"
 import { probeHandler } from "./probe.ts"
 import { planRevokeHandler, revokeHandler } from "./revoke.ts"
@@ -12,6 +13,8 @@ import type { HandlerDeps } from "./deps.ts"
 interface JiraHandlers extends HandlerTable {
   readonly status: MethodHandler
   readonly accounts_list: MethodHandler
+  readonly accounts_add: MethodHandler
+  readonly accounts_remove: MethodHandler
   readonly probe: MethodHandler
   readonly events_list: MethodHandler
   readonly issues_read: MethodHandler
@@ -39,6 +42,8 @@ export function createHandlers(deps: HandlerDeps): JiraHandlers {
   return {
     status: statusHandler(deps),
     accounts_list: accountsListHandler(deps),
+    accounts_add: accountsAddHandler(deps),
+    accounts_remove: accountsRemoveHandler(deps),
     probe: probeHandler(deps),
     events_list: eventsHandler(deps),
     issues_read: issuesHandler(deps),

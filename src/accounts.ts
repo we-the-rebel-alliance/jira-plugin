@@ -6,8 +6,23 @@
 // conflict, and the plugin adds nothing for that alias. Of the user's entry only its `type` and `url` are read, never
 // its headers.
 import type { Plugin } from "@opencode/plugin"
-import { accountsOf, registerAccounts, type AccountProfile, type AccountSignal } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import {
+  accountName,
+  accountsOf,
+  createDynamicAccountsManager,
+  DEFAULT_ALIAS,
+  isAlias,
+  oauthClientOptions,
+  openCodeOAuthConfig,
+  registerAccounts,
+  type AccountProfile,
+  type AccountSignal,
+  type AccountStorage,
+  type DynamicAccountsManager,
+  type OAuthClientConfig,
+} from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
+import type { DynamicAccountsController } from "./handlers/accounts-manage.ts"
 import {
   conflictUrl,
   displayUrl,
@@ -36,7 +51,7 @@ export function serverNames(aliases: readonly string[]): ReadonlyMap<string, str
   return new Map(aliases.map((alias) => [alias, serverName(alias, aliases)]))
 }
 
-/** The `site` cloud id an alias's profile names, or undefined when it reads every site. */
+/** The `site` cloud id an alias's profile names in `options.accounts`, or undefined when it reads every site. */
 export function siteOf(options: Readonly<Record<string, unknown>>, alias: string): string | undefined {
   const accounts = options.accounts
   if (typeof accounts !== "object" || accounts === null || Array.isArray(accounts)) return undefined
@@ -44,6 +59,52 @@ export function siteOf(options: Readonly<Record<string, unknown>>, alias: string
   if (typeof profile !== "object" || profile === null || Array.isArray(profile)) return undefined
   const site = (profile as Record<string, unknown>).site
   return typeof site === "string" && site.trim() !== "" ? site.trim() : undefined
+}
+
+/** The `site` cloud id an alias's live profile names (covering static and dynamic accounts), or undefined. */
+export function siteOfProfile(profiles: readonly AccountProfile[], alias: string): string | undefined {
+  const entry = profiles.find((profile) => profile.alias === alias)
+  const site = entry?.profile?.site
+  return typeof site === "string" && site.trim() !== "" ? site.trim() : undefined
+}
+
+/** The `site` cloud id for a static account in `options.accounts`, or a dynamic account in `profiles`. */
+export function siteOfAccount(
+  options: Readonly<Record<string, unknown>>,
+  profiles: readonly AccountProfile[],
+  alias: string,
+): string | undefined {
+  const accounts = options.accounts
+  if (typeof accounts === "object" && accounts !== null && !Array.isArray(accounts) && Object.hasOwn(accounts, alias)) {
+    return siteOf(options, alias)
+  }
+  return siteOfProfile(profiles, alias)
+}
+
+/**
+ * Validate `options.oauth` and return the OpenCode MCP `oauth` fields (`redirect_uri` only, because Atlassian MCP uses
+ * dynamic client registration and any supplied `clientId` is ignored), or undefined when `options.oauth` is absent.
+ * Refuses client secrets and fixed callback ports.
+ */
+export function resolveOAuthOptions(options: Readonly<Record<string, unknown>>): Readonly<OAuthClientConfig> | undefined {
+  const checked = oauthClientOptions(options)
+  if (!checked.ok) {
+    throw new Error(`OPTIONS_INVALID: ${checked.problems.join("; ")}. Next step: fix options.oauth in the plugin configuration.`)
+  }
+  return checked.value === undefined ? undefined : openCodeOAuthConfig({ redirectUri: checked.value.redirectUri })
+}
+
+/** Narrowed host context required for dynamic MCP account registration and reload. */
+export interface JiraAccountsContext {
+  readonly integration: {
+    readonly transform: (callback: (editor: unknown) => void) => Promise<unknown>
+    readonly reload?: (() => Promise<unknown>) | undefined
+  }
+  readonly mcp: {
+    readonly transform: (callback: (editor: unknown) => void) => Promise<unknown>
+    readonly reload?: (() => Promise<unknown>) | undefined
+  }
+  readonly storage: AccountStorage
 }
 
 /**
@@ -84,6 +145,15 @@ interface AccountsResult {
  * by refusing to set the entry, which `registerAccounts` records and this function removes from the problems the status
  * reports. The endpoint is named only in the provider's `serverConfig`.
  */
+function buildServerFactory(servers: ReadonlyMap<string, ServerEntry>, oauth?: Readonly<OAuthClientConfig>) {
+  return (_account: AccountProfile, name: string) => {
+    const entry = servers.get(name)
+    if (entry?.kind === "conflict") throw new Error(`${CONFLICT} ${entry.url ?? "an unknown address"}`)
+    if (entry?.kind === "adopted") throw new Error(`${ADOPTED} ${entry.url ?? "the same address"}`)
+    return serverConfig(oauth)
+  }
+}
+
 export async function registerJiraAccounts(
   ctx: Pick<Plugin.Context, "integration" | "mcp">,
   request: {
@@ -92,19 +162,108 @@ export async function registerJiraAccounts(
     readonly servers: ReadonlyMap<string, ServerEntry>
   },
 ): Promise<AccountsResult> {
+  const oauth = resolveOAuthOptions(request.options)
   const result = await registerAccounts(ctx, {
     manifest: request.manifest,
     options: request.options,
-    server: (_account: AccountProfile, name: string) => {
-      const entry = request.servers.get(name)
-      if (entry?.kind === "conflict") throw new Error(`${CONFLICT} ${entry.url ?? "an unknown address"}`)
-      if (entry?.kind === "adopted") throw new Error(`${ADOPTED} ${entry.url ?? "the same address"}`)
-      return serverConfig()
-    },
+    server: buildServerFactory(request.servers, oauth),
   })
   return {
     accounts: result.accounts,
     problems: result.problems.filter((problem) => !problem.includes(ADOPTED) && !problem.includes(CONFLICT)),
+  }
+}
+
+/** Dynamic accounts manager backed by `ctx.storage` key `"accounts.dynamic.v1"` with expected skips filtered out. */
+interface JiraDynamicAccounts {
+  readonly manager: DynamicAccountsManager
+  readonly oauth: Readonly<OAuthClientConfig> | undefined
+  readonly profiles: () => readonly AccountProfile[]
+  readonly aliases: () => readonly string[]
+  readonly names: () => ReadonlyMap<string, string>
+  readonly sync: () => Promise<AccountsResult>
+}
+
+export function createJiraDynamicAccounts(
+  ctx: JiraAccountsContext,
+  request: {
+    readonly manifest: Manifest
+    readonly options: Readonly<Record<string, unknown>>
+    readonly servers: ReadonlyMap<string, ServerEntry>
+  },
+): JiraDynamicAccounts {
+  const oauth = resolveOAuthOptions(request.options)
+  const manager = createDynamicAccountsManager(ctx, {
+    manifest: request.manifest,
+    options: request.options,
+    server: buildServerFactory(request.servers, oauth),
+  })
+  const profiles = () => manager.profiles()
+  const aliases = () => profiles().map((profile) => profile.alias)
+  const names = () => serverNames(aliases())
+  return {
+    manager,
+    oauth,
+    profiles,
+    aliases,
+    names,
+    async sync(): Promise<AccountsResult> {
+      const result = await manager.sync()
+      return {
+        accounts: result.accounts,
+        problems: result.problems.filter((problem) => !problem.includes(ADOPTED) && !problem.includes(CONFLICT)),
+      }
+    },
+  }
+}
+
+/** Filter expected adopted/conflict skip markers out of `problems` returned by `manager.add` / `manager.remove`. */
+function filterExpectedProblems(problems: readonly string[]): string[] {
+  return problems.filter((problem) => !problem.includes(ADOPTED) && !problem.includes(CONFLICT))
+}
+
+/**
+ * Wrap a dynamic accounts manager with server classification for new candidate aliases only. Already-active static or
+ * dynamic aliases and entries already owned by this plugin are never re-classified before `manager.add` validates
+ * uniqueness, so duplicate adds cannot overwrite `{ kind: "plugin" }` or leak `ctx.mcp.transform` callbacks.
+ */
+export function createDynamicAccountsController(
+  ctx: Pick<Plugin.Context, "mcp">,
+  request: {
+    readonly plugin: string
+    readonly dynamic: Pick<JiraDynamicAccounts, "manager" | "aliases">
+    readonly servers: Map<string, ServerEntry>
+    readonly onAdded?: () => Promise<void> | void
+    readonly onRemoved?: (alias: string) => Promise<void> | void
+  },
+): DynamicAccountsController {
+  return {
+    async add(input) {
+      if (
+        typeof input.alias === "string" &&
+        isAlias(input.alias) &&
+        input.alias !== DEFAULT_ALIAS &&
+        !request.dynamic.aliases().includes(input.alias)
+      ) {
+        const server = accountName(request.plugin, input.alias)
+        if (request.servers.get(server)?.kind !== "plugin") {
+          await classifyServers(ctx, new Map([[input.alias, server]]), request.servers)
+        }
+      }
+      const result = await request.dynamic.manager.add(input)
+      if (!result.ok) return result
+      const filtered = { ...result.value, problems: filterExpectedProblems(result.value.problems) }
+      await request.onAdded?.()
+      return { ok: true as const, value: filtered }
+    },
+    async remove(input) {
+      const result = await request.dynamic.manager.remove(input)
+      if (!result.ok) return result
+      const filtered = { ...result.value, problems: filterExpectedProblems(result.value.problems) }
+      request.servers.delete(filtered.name)
+      await request.onRemoved?.(filtered.alias)
+      return { ok: true as const, value: filtered }
+    },
   }
 }
 

@@ -11,7 +11,9 @@ const SUFFIXES = ["comment", "issue_create", "issue_update", "issue_transition",
 
 /** Every tool the plugin registers: its own methods, named in the host's namespace. */
 const OWN_TOOLS = [
+  "jira_accounts_add",
   "jira_accounts_list",
+  "jira_accounts_remove",
   "jira_events_list",
   "jira_issues_read",
   "jira_sprints_read",
@@ -63,7 +65,7 @@ describe("the built plugin on OpenCode 2.6.7", () => {
         if (!answer.ok) return
         expect(answer.output).toMatchObject({
           name: "jira",
-          version: "0.0.0-beta.5",
+          version: "0.0.0-beta.6",
           host: {
             version: "2.6.7",
             range: "2.6.7",

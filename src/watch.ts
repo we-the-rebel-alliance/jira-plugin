@@ -8,7 +8,13 @@ type AccountState = "ready" | "needs_sign_in" | "error"
 type AccountEmit = (event: "account", data: { readonly account: string; readonly state: AccountState }) => Promise<unknown>
 
 interface WatchOptions {
-  readonly names: ReadonlyMap<string, string>
+  readonly names?: ReadonlyMap<string, string>
+  /** Live getter for alias-to-server names so dynamically added accounts are watched without restarting. */
+  readonly getNames?: () => ReadonlyMap<string, string>
+  /** Optional owner cache whose entry is cleared whenever an alias leaves `ready`. */
+  readonly owners?: { delete(alias: string): void }
+  /** Optional callback invoked when an alias transitions to a new state (after `owners` cleanup and `emit`). */
+  readonly onChange?: (alias: string, state: AccountState) => Promise<void> | void
 }
 
 /** How long to wait before subscribing again when the stream ends. */
@@ -32,7 +38,14 @@ const defaultPause = (ms: number, signal: AbortSignal) =>
  * that stops the subscription.
  */
 export function watchAccountStatus(ctx: Pick<Plugin.Context, "event" | "mcp">, emit: AccountEmit, options: WatchOptions) {
-  const byServer = new Map([...options.names].map(([alias, name]) => [name, alias]))
+  const aliasFor = (server: string): string | undefined => {
+    const names = options.getNames?.() ?? options.names
+    if (names === undefined) return undefined
+    for (const [alias, name] of names) {
+      if (name === server) return alias
+    }
+    return undefined
+  }
   const last = new Map<string, AccountState>()
   const stopped = new AbortController()
 
@@ -42,7 +55,7 @@ export function watchAccountStatus(ctx: Pick<Plugin.Context, "event" | "mcp">, e
         for await (const event of ctx.event.subscribe({ types: ["mcp.status.changed"], signal: stopped.signal })) {
           if (stopped.signal.aborted) break
           if (event.type !== "mcp.status.changed") continue
-          const alias = byServer.get(event.data.server)
+          const alias = aliasFor(event.data.server)
           if (alias === undefined) continue
           let list: Awaited<ReturnType<typeof ctx.mcp.list>>
           try {
@@ -57,7 +70,9 @@ export function watchAccountStatus(ctx: Pick<Plugin.Context, "event" | "mcp">, e
           const state = signalOf(entry.status).state
           if (last.get(alias) === state) continue
           last.set(alias, state)
+          if (state !== "ready") options.owners?.delete(alias)
           await emit("account", { account: alias, state }).catch(() => undefined)
+          await options.onChange?.(alias, state)
         }
       } catch {
         // The stream failed; subscribe again.
@@ -67,6 +82,10 @@ export function watchAccountStatus(ctx: Pick<Plugin.Context, "event" | "mcp">, e
   })()
 
   return {
+    forget: (alias: string) => {
+      last.delete(alias)
+      options.owners?.delete(alias)
+    },
     stop: async () => {
       stopped.abort()
       await run

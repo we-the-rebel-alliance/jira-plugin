@@ -15,4 +15,8 @@ export class OwnerCache {
   set(alias: string, owner: EventsOwner): void {
     this.owners.set(alias, owner)
   }
+
+  delete(alias: string): void {
+    this.owners.delete(alias)
+  }
 }

@@ -1,6 +1,6 @@
 import { EVENTS_LIST_INPUT_SCHEMA, PAGE_SCHEMA } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
-import { siteOf } from "../accounts.ts"
+import { siteOfAccount } from "../accounts.ts"
 import { readActivity } from "../provider/activity.ts"
 import { refusalFor } from "../errors.ts"
 import { type HandlerDeps, readerFor } from "./deps.ts"
@@ -18,7 +18,7 @@ export function eventsHandler(deps: HandlerDeps) {
     output: PAGE_SCHEMA,
     async run(input: Readonly<Record<string, unknown>>, call: MethodCall) {
       try {
-        const page = await readActivity(readerFor(deps, call), call.account, input, deps.now(), siteOf(deps.options, call.account))
+        const page = await readActivity(readerFor(deps, call), call.account, input, deps.now(), siteOfAccount(deps.options, deps.profiles, call.account))
         deps.owners.set(call.account, page.owner)
         return page
       } catch (error) {

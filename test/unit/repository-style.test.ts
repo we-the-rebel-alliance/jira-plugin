@@ -111,7 +111,7 @@ describe("the README", () => {
   })
 
   test("names the beta tag a consumer pins", () => {
-    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.5")
+    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.6")
   })
 
   test("every install line in the README and the docs names the package's version", () => {
@@ -151,8 +151,8 @@ describe("the manifest", () => {
     packages?: Record<string, { version?: string; resolved?: string } | undefined>
   }
 
-  test("is on version 0.0.0-beta.5, private, and publishes nothing to npm", () => {
-    expect(manifest.version).toBe("0.0.0-beta.5")
+  test("is on version 0.0.0-beta.6, private, and publishes nothing to npm", () => {
+    expect(manifest.version).toBe("0.0.0-beta.6")
     expect(manifest.private).toBe(true)
   })
 
@@ -163,13 +163,13 @@ describe("the manifest", () => {
     for (const name of ["@opencode/client", "@opencode/plugin", "@opencode/sdk"]) expect(manifest.devDependencies[name], `${name} is not 2.6.7`).toBe("2.6.7")
   })
 
-  test("pins plugin-contract at tag v0.0.0-beta.3, resolved over git+https to commit adf52f95", () => {
+  test("pins plugin-contract at tag v0.0.0-beta.4, resolved over git+https to commit df67af90", () => {
     expect(manifest.devDependencies["@we-the-rebel-alliance/plugin-contract"]).toBe(
-      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.3",
+      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.4",
     )
     const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
-    expect(entry?.version).toBe("0.0.0-beta.3")
-    expect(entry?.resolved).toBe("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#adf52f959f68bab604d8a28c457f7d60a1517986")
+    expect(entry?.version).toBe("0.0.0-beta.4")
+    expect(entry?.resolved).toBe("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#df67af905f984eb7d88ec2eae63bedfa25e61bc2")
   })
 
   test("resolves no dependency over git+ssh, so an install needs no SSH key", () => {
