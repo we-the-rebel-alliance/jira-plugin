@@ -32,14 +32,14 @@ signed-in account, and commits recheck both and the profile.
 ## Publishes
 
 A release is the GitHub Release at an annotated tag `v<version>` on a `master` commit whose CI passed.
-`v0.0.0-beta.6` is a beta release for OpenCode 2.6.7; it carries:
+`v0.0.0-beta.7` is a beta release for OpenCode 2.6.7; it carries:
 
-- `we-the-rebel-alliance-jira-plugin-0.0.0-beta.6.tgz`, the `npm pack` of the plugin at version 0.0.0-beta.6, with
+- `we-the-rebel-alliance-jira-plugin-0.0.0-beta.7.tgz`, the `npm pack` of the plugin at version 0.0.0-beta.7, with
   capabilities manifest schema v2. It holds the committed `dist/index.js`, the skills, the assets and the licence files.
-- `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.0.0-beta.4.
+- `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.0.0-beta.5.
 - `SHA256SUMS`, the SHA-256 hashes of the tarball and `conformance.json`.
 
-Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.6`; the
+Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.7`; the
 committed `dist/` is what the tag installs, so an install builds nothing.
 
 ## Consumes
@@ -49,8 +49,8 @@ committed `dist/` is what the tag installs, so an install builds nothing.
   Only a missing host function refuses, naming it. `@opencode/client` and `@opencode/sdk` 2.6.7
   are development dependencies. Every package is pinned in `package-lock.json`.
 - **`@we-the-rebel-alliance/plugin-contract`.** The plugin takes the contract's manifest, access, accounts, cursor,
-  events, outputs and register modules at tag `v0.0.0-beta.4`, locked in `package-lock.json` to commit
-  `df67af905f984eb7d88ec2eae63bedfa25e61bc2`. The runtime modules are bundled
+  events, outputs and register modules at tag `v0.0.0-beta.5`, locked in `package-lock.json` to commit
+  `3081bcae078bbaa07cdee097e6dc96427004bce5`. The runtime modules are bundled
   into `dist/index.js`; the conformance suite and `plugin-kit` are development-only.
 - **Atlassian's Jira MCP server.** The one endpoint is `https://mcp.atlassian.com/v2/mcp?tools=all`, reached through
   OpenCode's MCP transport. The `?tools=all` query makes Atlassian publish one named tool per Jira tool, and the six

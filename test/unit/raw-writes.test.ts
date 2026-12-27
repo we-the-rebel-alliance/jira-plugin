@@ -44,7 +44,7 @@ interface EvaluateEvent {
 
 async function hookHost(): Promise<{ evaluate: (event: EvaluateEvent) => void | Promise<void>; dispose: () => Promise<void> }> {
   const agents = [{ id: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] }]
-  let evaluate: ((event: EvaluateEvent) => void | Promise<void>) | undefined
+  const evaluateHooks: ((event: EvaluateEvent) => void | Promise<void>)[] = []
   const { handlers } = handlerDeps(new FakeJira())
   const context = {
     options: { access: "all", accounts: { work: {}, personal: {} } },
@@ -79,7 +79,7 @@ async function hookHost(): Promise<{ evaluate: (event: EvaluateEvent) => void | 
     },
     permission: {
       async hook(name: string, callback: (event: EvaluateEvent) => void | Promise<void>) {
-        if (name === "evaluate") evaluate = callback
+        if (name === "evaluate") evaluateHooks.push(callback)
         return { dispose: async () => {} }
       },
       async assert() {},
@@ -100,8 +100,10 @@ async function hookHost(): Promise<{ evaluate: (event: EvaluateEvent) => void | 
     classifyMcpCall,
     execution: { path: join(mkdtempSync(join(tmpdir(), "jira-raw-")), "execution.sqlite") },
   })
-  expect(evaluate).toBeDefined()
-  if (evaluate === undefined) throw new Error("the shared guard installs one evaluate hook")
+  expect(evaluateHooks.length).toBeGreaterThan(0)
+  const evaluate = async (event: EvaluateEvent): Promise<void> => {
+    for (const hook of evaluateHooks) await hook(event)
+  }
   return { evaluate, dispose: registration.dispose }
 }
 
