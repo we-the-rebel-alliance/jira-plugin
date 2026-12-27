@@ -12,9 +12,9 @@
 - The plugin itself makes no HTTP request, reads no local file for a call, and uploads nothing. `events_list`, `probe`,
   the snapshots and the typed actions read through the same MCP tools as any other call.
 - Attachment upload (`uploadAttachmentToJiraIssue`) and download (`downloadJiraIssueAttachment`) are raw pass-through
-  tools that follow their `write` and `export` classes; under `all` an upload runs by class while a download asks,
-  and both ask under `ask-changes` and are denied under `read-only`. Attachment metadata stays readable through the
-  vendor's read tools.
+  tools: `uploadAttachmentToJiraIssue` (`write`) and `createJiraIssueRemoteIssueLink` (`write`) ask every time even
+  when a saved rule allows the plugin, `downloadJiraIssueAttachment` (`export`) asks under `all` and `ask-changes`,
+  and all three are denied under `read-only`. Attachment metadata stays readable through the vendor's read tools.
 - A page's links point only at `*.atlassian.net` hosts. A link elsewhere is dropped from the event.
 
 ## Scopes
@@ -74,8 +74,10 @@ plugin can see:
   separate tested undo action; none is claimed here.
 - **A pass-through `mcp:` tool** is the vendor's own call: its schema and its call belong to that server, and the plugin
   cannot plan it, preview it or nudge an app after it. Read pass-through tools stay available under the read rules.
-  Non-read pass-through tools follow their class and the access rules. The eight raw tools a typed action commits carry
-  `effect: "ask"` so every direct call asks; only a commit's own fresh inner call id runs without a second question.
+  Non-read pass-through tools follow their class and the access rules, except that the eight raw tools a typed action
+  commits carry `effect: "ask"` (only a commit's own fresh inner call id runs without a second question), and
+  `uploadAttachmentToJiraIssue` and `createJiraIssueRemoteIssueLink` ask every time even when a saved rule allows the
+  plugin.
 
 What the plugin controls, for both, is the classification and the access rules:
 

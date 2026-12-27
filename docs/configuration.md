@@ -16,7 +16,7 @@ The plugin's options, generated from `capabilities.options`.
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.2",
+      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.3",
       "options": {
         "access": "ask-changes",
         "accounts": { "work": { "site": "2f1c9a3e-4b2d-4c1a-9f7e-8d6b5a4c3e21" }, "personal": {} }
@@ -55,9 +55,9 @@ narrows it further:
 
 The pass-through MCP tools are per alias: a rule for `work` never matches `personal`'s tools. Read pass-through tools
 follow the `read` row. The eight raw tools a typed action commits carry `effect: "ask"` under `all` and `ask-changes`,
-so every direct call asks; only the commit's own fresh inner call id runs without a second question. Every other non-read pass-through tool follows its class: `write` runs under `all` and asks under
-`ask-changes`, while `delete`, `admin` and `export` ask under `all` and `ask-changes`, including attachment upload
-(`write`) and attachment download (`export`). `read-only` denies every non-read pass-through tool at the rule level, and
+so every direct call asks; only the commit's own fresh inner call id runs without a second question. `uploadAttachmentToJiraIssue` and
+`createJiraIssueRemoteIssueLink` also ask every time, even when a saved rule allows the plugin. Every other non-read pass-through tool follows its class: `write` runs under `all` and asks under
+`ask-changes`, while `delete`, `admin` and `export` ask under `all` and `ask-changes`, including attachment download (`export`). `read-only` denies every non-read pass-through tool at the rule level, and
 a `read-only` plugin also refuses a non-read method over RPC, even with a confirmation.
 
 A person's own agent rules come after the generated block and still win for one method; status names the agents whose

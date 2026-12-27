@@ -2,7 +2,10 @@
 // answers the exact call and names who it reaches, and writes nothing; each commit rechecks the binding, rebuilds the
 // call from the plan's checked input, sends it through the provider once, and emits `changed` for the declared sources.
 import type { Plugin } from "@opencode/plugin"
-import { RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
+import { mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { register, RegisterError, type RegisterContext } from "@we-the-rebel-alliance/plugin-contract/register"
 import { describe, expect, test } from "vitest"
 import { manifest } from "../../src/manifest.ts"
 import { createHandlers } from "../../src/handlers/index.ts"
@@ -382,6 +385,77 @@ describe("every commit", () => {
     expect(error.refusal.code).toBe("UNAVAILABLE")
     expect(transitionCalls).toBe(1)
     expect(emitted).toEqual([])
+  })
+
+  test("commit_issue_transition makes no Jira call and emits no changed event when the person declines", async () => {
+    const fake = new FakeJira()
+    const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: {} } })
+    let rpcHandlers: Record<string, (req: unknown, ctx: unknown) => Promise<unknown>> = {}
+    const emitted: unknown[] = []
+    const asks: { action: string; required?: unknown }[] = []
+    const agents = [{ id: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] }]
+    const evaluateHooks: ((event: { action: string; metadata?: Record<string, unknown>; effect: "allow" | "deny" | "ask"; message?: string }) => void | Promise<void>)[] = []
+    const context = {
+      options: { access: "all", accounts: { work: {} } },
+      agent: {
+        list: async () => ({ data: agents }),
+        get: async () => ({ data: { permissions: agents[0]?.permissions ?? [] } }),
+        transform: async () => ({ dispose: async () => {} }),
+      },
+      tool: {
+        transform: async (callback: (editor: { list(): readonly unknown[]; update(): void; namespace(): void; add(): void }) => void) => {
+          callback({ list: () => [], update: () => {}, namespace: () => {}, add: () => {} })
+          return { dispose: async () => {} }
+        },
+      },
+      session: { get: async () => ({ agent: "build", permissions: [] }) },
+      permission: {
+        hook: async (name: string, callback: (typeof evaluateHooks)[number]) => {
+          if (name === "evaluate") evaluateHooks.push(callback)
+          return { dispose: async () => {} }
+        },
+        assert: async (input: { action: string; metadata?: Record<string, unknown> }) => {
+          const event: { action: string; metadata?: Record<string, unknown>; effect: "allow" | "deny" | "ask"; message?: string } = { ...input, effect: "allow" }
+          for (const hook of evaluateHooks) await hook(event)
+          if (event.effect === "ask" || event.metadata?.["required"] === true) {
+            asks.push({ action: event.action, required: event.metadata?.["required"] })
+            throw new Error("User declined")
+          }
+        },
+        list: async () => [],
+        reply: async () => {},
+      },
+      rpc: {
+        register: async (_def: unknown, table: Record<string, (req: unknown, ctx: unknown) => Promise<unknown>>) => {
+          rpcHandlers = table
+          return { events: { emit: async (event: string, data: unknown) => { emitted.push({ event, data }) } }, dispose: async () => {} }
+        },
+      },
+    } as unknown as RegisterContext
+    const registration = await register(context, manifest, handlers, {
+      execution: { path: join(mkdtempSync(join(tmpdir(), "jira-decline-")), "execution.sqlite") },
+    })
+    const call = async (method: string, input: unknown) =>
+      rpcHandlers[method]!(
+        { sessionID: "example-ses-jira", input },
+        {
+          signal: new AbortController().signal,
+          error: (_t: string, msg: string, data: unknown) => {
+            throw Object.assign(new Error(msg), { data })
+          },
+        },
+      )
+    try {
+      const planned = (await call("plan_issue_transition", { account: "work", site: "cloud-work-1", ...INPUTS["jira.issue-transition"] })) as { planId: string }
+      const before = fake.calls.filter((entry) => entry.tool === "transitionJiraIssue").length
+      await expect(call("commit_issue_transition", { planId: planned.planId })).rejects.toThrow(/declined/)
+      expect(asks.at(-1)?.action).toBe("jira.commit_issue_transition")
+      expect(asks.at(-1)?.required).toBe(true)
+      expect(fake.calls.filter((entry) => entry.tool === "transitionJiraIssue")).toHaveLength(before)
+      expect(emitted.filter((entry) => (entry as { event?: string }).event === "changed")).toEqual([])
+    } finally {
+      await registration.dispose()
+    }
   })
 
   test("a preview with no site resolves the only site the sign-in reaches and the commit rechecks it", async () => {

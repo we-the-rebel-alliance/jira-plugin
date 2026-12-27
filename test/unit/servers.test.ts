@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import type { Plugin } from "@opencode/plugin"
+import { connectionView } from "@we-the-rebel-alliance/plugin-contract/presentation"
 import { describe, expect, test } from "vitest"
 import { classifyServers, registerJiraAccounts, serverNames, siteOf } from "../../src/accounts.ts"
 import type { ServerEntry } from "../../src/provider/atlassian.ts"
@@ -110,4 +111,51 @@ test("the connection sidecar stays host-owned, neutral and describes only the re
     expect(description.trim().length, `${scope} has no useful description`).toBeGreaterThan(8)
     expect(description, `${scope} carries markup`).not.toMatch(/<[^>]+>/u)
   }
+})
+
+test("the connection screen fails closed for a wrong account and for another site", () => {
+  const presentation = JSON.parse(readFileSync(new URL("../../presentation.v1.json", import.meta.url), "utf8")) as Parameters<typeof connectionView>[0]["presentation"]
+  const bytes = readFileSync(new URL("../../assets/icon-128.png", import.meta.url))
+  const providerIcon = `data:image/png;base64,${bytes.toString("base64")}`
+  const target = {
+    host: "example-work.atlassian.net",
+    subject: "example-account-1",
+    workspace: "example-site-1",
+    provider: "jira",
+    alias: "work",
+    attempt: "example-attempt-1",
+  }
+  const scopes = OAUTH_SCOPE.split(" ")
+
+  const ok = connectionView({
+    presentation,
+    providerIcon,
+    stage: "connected",
+    target,
+    observation: { target, state: "ready", grantedScopes: scopes },
+  })
+  expect(ok.stage).toBe("connected")
+
+  const wrongAccount = connectionView({
+    presentation,
+    providerIcon,
+    stage: "connected",
+    target,
+    observation: { target: { ...target, subject: "example-account-2" }, state: "ready", grantedScopes: scopes },
+    account: "example-account-2",
+  })
+  expect(wrongAccount.stage).toBe("failed")
+  expect(wrongAccount.account).toBeUndefined()
+  expect(wrongAccount.access).toEqual([])
+
+  const otherSite = connectionView({
+    presentation,
+    providerIcon,
+    stage: "connected",
+    target,
+    observation: { target: { ...target, host: "example-other.atlassian.net", workspace: "example-site-2" }, state: "ready", grantedScopes: scopes },
+  })
+  expect(otherSite.stage).toBe("failed")
+  expect(otherSite.account).toBeUndefined()
+  expect(otherSite.access).toEqual([])
 })

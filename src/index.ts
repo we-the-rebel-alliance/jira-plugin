@@ -7,6 +7,7 @@ import { agentsFromHost, registerJiraCommand } from "./command.ts"
 import type { HandlerDeps } from "./handlers/deps.ts"
 import { createHandlers } from "./handlers/index.ts"
 import { manifest, version } from "./manifest.ts"
+import { classifyMcpCall } from "./mcp-classify.ts"
 import { OwnerCache } from "./owners.ts"
 import { createProvider, type ServerEntry } from "./provider/atlassian.ts"
 import { registerSkills } from "./skills.ts"
@@ -78,7 +79,7 @@ export default Plugin.define({
       now: () => Date.now(),
     }
     const handlers = createHandlers(deps)
-    const registration = await (hostRegister ?? register)(ctx, manifest, handlers, { telemetry: { version }, mcpGuard: mcpAllowance })
+    const registration = await (hostRegister ?? register)(ctx, manifest, handlers, { telemetry: { version }, mcpGuard: mcpAllowance, classifyMcpCall })
     const skillsRegistration = await registerSkills(ctx)
 
     const watcher = watchAccountStatus(ctx, (event, data) => registration.bus.emit(event, data), { names })

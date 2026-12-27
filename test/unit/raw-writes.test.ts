@@ -9,6 +9,7 @@ import { checkManifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { createMcpActionAllowance, register, type McpActionAllowance, type RegisterContext } from "@we-the-rebel-alliance/plugin-contract/register"
 import { describe, expect, test } from "vitest"
 import { manifest } from "../../src/manifest.ts"
+import { classifyMcpCall } from "../../src/mcp-classify.ts"
 import { createProvider, type ServerEntry } from "../../src/provider/atlassian.ts"
 import { handlerDeps } from "../support/deps.ts"
 import { FakeJira } from "../support/fake-jira.ts"
@@ -96,6 +97,7 @@ async function hookHost(): Promise<{ evaluate: (event: EvaluateEvent) => void | 
   const allowance = allowanceFor(["work", "personal"])
   const registration = await register(context, manifest, handlers, {
     mcpGuard: allowance,
+    classifyMcpCall,
     execution: { path: join(mkdtempSync(join(tmpdir(), "jira-raw-")), "execution.sqlite") },
   })
   expect(evaluate).toBeDefined()
@@ -157,7 +159,6 @@ describe("the Jira shared action allowance", () => {
       const untouched: EvaluateEvent[] = [
         eventFor("work", "getJiraIssue", "call_read", "allow"),
         eventFor("work", "manageJiraSprint", "call_raw_other", "allow"),
-        eventFor("work", "uploadAttachmentToJiraIssue", "call_upload", "allow"),
         { ...eventFor("work", "getJiraIssue", "call_commit"), action: "jira.commit_comment", effect: "ask" },
         { ...eventFor("work", "getJiraIssue", "call_plan"), action: "jira.plan_comment", effect: "allow" },
         { ...eventFor("work", "getJiraIssue", "call_other"), action: "linear_create_issue", effect: "ask" },
@@ -169,6 +170,87 @@ describe("the Jira shared action allowance", () => {
       }
     } finally {
       await dispose()
+    }
+  })
+
+  test("uploadAttachmentToJiraIssue and createJiraIssueRemoteIssueLink ask every time under an allow-all rule and make no call when declined", async () => {
+    const ran: string[] = []
+    const asks: { action: string; required?: unknown }[] = []
+    const evaluateHooks: ((event: EvaluateEvent) => void | Promise<void>)[] = []
+    const tools: { id: string; execute: (input: unknown, ctx: unknown) => Promise<unknown> }[] = [
+      { id: actionFor("work", "uploadAttachmentToJiraIssue"), execute: async () => { ran.push("uploadAttachmentToJiraIssue"); return { output: { ok: true } } } },
+      { id: actionFor("work", "createJiraIssueRemoteIssueLink"), execute: async () => { ran.push("createJiraIssueRemoteIssueLink"); return { output: { ok: true } } } },
+      { id: actionFor("work", "manageJiraSprint"), execute: async () => { ran.push("manageJiraSprint"); return { output: { ok: true } } } },
+    ]
+    const agents = [{ id: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] }]
+    const { handlers } = handlerDeps(new FakeJira())
+    const context = {
+      options: { access: "all", accounts: { work: {} } },
+      agent: {
+        list: async () => ({ data: agents }),
+        get: async () => ({ data: { permissions: agents[0]?.permissions ?? [] } }),
+        transform: async () => ({ dispose: async () => {} }),
+      },
+      tool: {
+        list: async () => tools,
+        register: async (def: (typeof tools)[number]) => { tools.push(def); return { dispose: async () => {} } },
+        transform: async (callback: (editor: { list(): readonly (typeof tools)[number][]; update(id: string, change: (tool: (typeof tools)[number]) => void): void; namespace(values: unknown): void; add(tool: (typeof tools)[number]): void }) => void) => {
+          callback({
+            list: () => tools,
+            update: (id, change) => {
+              const target = tools.find((item) => item.id === id)
+              if (target !== undefined) change(target)
+            },
+            namespace: () => {},
+            add: (tool) => { tools.push(tool) },
+          })
+          return { dispose: async () => {} }
+        },
+      },
+      session: {
+        get: async () => ({ agent: "build", permissions: [] }),
+      },
+      permission: {
+        hook: async (name: string, callback: (event: EvaluateEvent) => void | Promise<void>) => {
+          if (name === "evaluate") evaluateHooks.push(callback)
+          return { dispose: async () => {} }
+        },
+        assert: async (input: Omit<EvaluateEvent, "effect">) => {
+          const event: EvaluateEvent = { ...input, effect: "allow" }
+          for (const hook of evaluateHooks) await hook(event)
+          if (event.effect === "deny") throw new Error(event.message ?? "Permission denied")
+          if (event.effect === "ask") {
+            asks.push({ action: event.action, required: event.metadata?.["required"] })
+            throw new Error("User declined")
+          }
+        },
+        list: async () => [],
+        reply: async () => {},
+      },
+      rpc: {
+        register: async () => ({ events: { emit: async () => {} }, dispose: async () => {} }),
+      },
+    } as unknown as RegisterContext
+    const allowance = allowanceFor(["work"])
+    const registration = await register(context, manifest, handlers, {
+      mcpGuard: allowance,
+      classifyMcpCall,
+      execution: { path: join(mkdtempSync(join(tmpdir(), "jira-forced-")), "execution.sqlite") },
+    })
+    try {
+      const callCtx = { sessionID: "example-ses-jira", agent: "build", messageID: "example-msg-1", id: "example-call-1", signal: new AbortController().signal, progress: async () => undefined }
+      for (const name of ["uploadAttachmentToJiraIssue", "createJiraIssueRemoteIssueLink"]) {
+        const action = actionFor("work", name)
+        const tool = tools.find((item) => item.id === action)!
+        await expect(tool.execute({ issueIdOrKey: "EXAMPLE-1" }, callCtx)).rejects.toThrow(/declined/)
+        expect(asks.at(-1)).toEqual({ action, required: true })
+        expect(ran).toEqual([])
+      }
+      const sprint = tools.find((item) => item.id === actionFor("work", "manageJiraSprint"))!
+      await sprint.execute({ name: "example-sprint" }, callCtx)
+      expect(ran).toEqual(["manageJiraSprint"])
+    } finally {
+      await registration.dispose()
     }
   })
 
