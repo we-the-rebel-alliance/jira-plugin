@@ -24,7 +24,7 @@ sign-in; one alias's token never reads another's sites or reaches another's pass
 
 ## The `site` profile
 
-`site` is optional and is a Jira site's cloud id, as `getAccessibleAtlassianResources` names it. When it is set,
+`site` is optional in static configuration (`options.accounts.<alias>.site`) and is a Jira site's UUID cloud id (8-4-4-4-12 hexadecimal characters), as `getAccessibleAtlassianResources` names it. URLs, hosts, paths and other arbitrary strings are refused. Dynamically added accounts use an empty closed `dynamicProfile` and cannot set `site`; site selection stays in static configuration. A stored dynamic account with a `site` field is not loaded and is not deleted; `status` reports the problem. When it is set,
 `events_list` reads that site only; the read fails with `OPTIONS_INVALID` if the sign-in does not reach it. When it is
 unset, `events_list` reads every Jira site the sign-in reaches, up to eight.
 

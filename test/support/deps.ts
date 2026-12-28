@@ -13,7 +13,7 @@ import { FakeJira, NOW } from "./fake-jira.ts"
 /** The two synthetic accounts the conformance fixture records: `work` reads one of its two sites. */
 export const TEST_OPTIONS: Readonly<Record<string, unknown>> = {
   access: "all",
-  accounts: { work: { site: "cloud-work-1" }, personal: {} },
+  accounts: { work: { site: "11111111-1111-4111-8111-111111111101" }, personal: {} },
 }
 
 type Statuses = Readonly<Record<string, "connected" | "needs_auth" | "pending" | "disabled" | "failed">>

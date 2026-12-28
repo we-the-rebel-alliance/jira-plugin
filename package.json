@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/jira-plugin",
-  "version": "0.0.0-beta.8",
+  "version": "0.0.10",
   "private": true,
   "description": "Jira work items, JQL searches, comments, logged time, boards, sprints, versions, filters and activity through Atlassian's MCP server",
   "keywords": [
@@ -48,7 +48,7 @@
     "@opencode/plugin": "2.6.7",
     "@opencode/sdk": "2.6.7",
     "@types/node": "24.19.2",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.8",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.1",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "vitest": "5.1.1",
@@ -89,6 +89,11 @@
       "profile": {
         "$ref": "#/options/properties/accounts/additionalProperties"
       },
+      "dynamicProfile": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
       "owner": "atlassian"
     },
     "options": {
@@ -112,8 +117,10 @@
             "properties": {
               "site": {
                 "type": "string",
-                "minLength": 1,
-                "description": "The Jira site's cloud id. When set, events_list and action previews use that site, and both snapshots require it; otherwise events_list reads every Jira site the sign-in reaches."
+                "minLength": 36,
+                "maxLength": 36,
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "description": "The Jira site's cloud id (UUID format). When set, events_list and action previews use that site, and both snapshots require it; otherwise events_list reads every Jira site the sign-in reaches."
               }
             },
             "additionalProperties": false

@@ -22,6 +22,7 @@ import { createHandlers } from "../../src/handlers/index.ts"
 import { manifest } from "../../src/manifest.ts"
 import { OwnerCache } from "../../src/owners.ts"
 import { ENDPOINT, OAUTH_SCOPE, serverConfig, type ServerEntry } from "../../src/provider/atlassian.ts"
+import { CLOUD_ID_UUID } from "../../src/provider/sites.ts"
 import { watchAccountStatus } from "../../src/watch.ts"
 import { handlerDeps, methodCall, TEST_OPTIONS } from "../support/deps.ts"
 import { FakeJira } from "../support/fake-jira.ts"
@@ -226,14 +227,14 @@ describe("dynamic multi-account lifecycle on primary jira RPC handlers", () => {
       manifest,
       options: {
         access: "all",
-        accounts: { work: { site: "cloud-work-1" } },
+        accounts: { work: { site: "11111111-1111-4111-8111-111111111101" } },
         oauth: { redirectUri: "https://app.example/connected" },
       },
       servers,
     })
     await dynamic.sync()
     expect(dynamic.aliases()).toEqual(["work"])
-    expect(siteOfProfile(dynamic.profiles(), "work")).toBe("cloud-work-1")
+    expect(siteOfProfile(dynamic.profiles(), "work")).toBe("11111111-1111-4111-8111-111111111101")
 
     const { deps } = handlerDeps(new FakeJira())
     const handlers = createHandlers({
@@ -263,14 +264,14 @@ describe("dynamic multi-account lifecycle on primary jira RPC handlers", () => {
     })
 
     const added = (await handlers.accounts_add.run(
-      { profile: { site: "cloud-dyn-2" }, label: "Second Jira", ownerId: "atlassian:acc-dyn-2" },
+      { profile: {}, label: "Second Jira", ownerId: "atlassian:acc-dyn-2" },
       methodCall("work"),
     )) as { alias: string; name: string; addedAt: string; label?: string; ownerId?: string; problems: string[] }
     expect(added.alias).toMatch(/^a[0-9a-f]{12}$/)
     expect(added.name).toBe(`jira-${added.alias}`)
     expect(dynamic.aliases()).toEqual(["work", added.alias])
     expect(dynamic.names().get(added.alias)).toBe(`jira-${added.alias}`)
-    expect(siteOfProfile(dynamic.profiles(), added.alias)).toBe("cloud-dyn-2")
+    expect(siteOfProfile(dynamic.profiles(), added.alias)).toBeUndefined()
     expect(Array.isArray(storage.data.get(DYNAMIC_ACCOUNTS_STORAGE_KEY))).toBe(true)
 
     owners.set("work", { id: "atlassian:acc-work-1", label: "Work Owner" })
@@ -310,7 +311,7 @@ describe("dynamic multi-account lifecycle on primary jira RPC handlers", () => {
       manifest,
       options: {
         access: "all",
-        accounts: { work: { site: "cloud-work-1" } },
+        accounts: { work: { site: "11111111-1111-4111-8111-111111111101" } },
         oauth: { redirectUri: "https://app.example/connected" },
       },
       servers,
@@ -351,7 +352,7 @@ describe("dynamic multi-account lifecycle on primary jira RPC handlers", () => {
     expect(fake.transforms).toBe(transformsBeforeStatic)
 
     // Add a new explicit dynamic alias and verify duplicate detection preserves it as plugin-owned.
-    const added = await controller.add({ alias: "dynone", profile: { site: "cloud-dyn-1" } })
+    const added = await controller.add({ alias: "dynone", profile: {} })
     expect(added.ok).toBe(true)
     expect(servers.get("jira-dynone")).toEqual({ kind: "plugin" })
 
@@ -369,6 +370,191 @@ describe("dynamic multi-account lifecycle on primary jira RPC handlers", () => {
     const defaultResult = await controller.add({ alias: "default" })
     expect(defaultResult.ok).toBe(false)
     expect(fake.transforms).toBe(transformsBeforeDynamic)
+  })
+
+  test("manifest static profile keeps UUID-only site while dynamicProfile is empty and closed", () => {
+    const accountsOption = ((manifest.options as { properties?: Record<string, unknown> }).properties?.["accounts"] ?? {}) as {
+      additionalProperties?: { properties?: Record<string, unknown>; additionalProperties?: boolean }
+    }
+    const siteSchema = accountsOption.additionalProperties?.properties?.["site"]
+    expect(siteSchema).toMatchObject({
+      type: "string",
+      minLength: 36,
+      maxLength: 36,
+      pattern: CLOUD_ID_UUID.source,
+    })
+    expect(accountsOption.additionalProperties?.additionalProperties).toBe(false)
+    expect(manifest.accounts?.profile).toEqual({ $ref: "#/options/properties/accounts/additionalProperties" })
+    expect(manifest.accounts?.dynamicProfile).toEqual({
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    })
+  })
+
+  test("accounts_add refuses site and any other profile field, and accepts omitted or empty profiles", async () => {
+    const fake = fakeAccountsCtx()
+    const servers = new Map<string, ServerEntry>([["jira-work", { kind: "plugin" }]])
+    const dynamic = createJiraDynamicAccounts(fake.ctx, {
+      manifest,
+      options: {
+        access: "all",
+        accounts: { work: { site: "11111111-1111-4111-8111-111111111101" } },
+      },
+      servers,
+    })
+    await dynamic.sync()
+    const controller = createDynamicAccountsController(fake.ctx as unknown as Pick<Plugin.Context, "mcp">, {
+      plugin: manifest.plugin.name,
+      dynamic,
+      servers,
+    })
+    const { deps } = handlerDeps(new FakeJira())
+    const handlers = createHandlers({
+      ...deps,
+      get profiles() {
+        return dynamic.profiles()
+      },
+      get aliases() {
+        return dynamic.aliases()
+      },
+      get names() {
+        return dynamic.names()
+      },
+      servers,
+      dynamicAccounts: controller,
+    })
+
+    const disallowedProfiles: readonly Readonly<Record<string, unknown>>[] = [
+      { site: "2f1c9a3e-4b2d-4c1a-9f7e-8d6b5a4c3e21" },
+      { site: "2F1C9A3E-4B2D-4C1A-9F7E-8D6B5A4C3E21" },
+      { site: "http://127.0.0.1:41234/jira-site" },
+      { site: "https://example.atlassian.net" },
+      { site: "foo/bar" },
+      { site: "localhost:8080" },
+      { site: "cloud-work-1" },
+      { site: "" },
+      { site: 123 },
+      { site: null },
+      { site: undefined },
+      { access: "all" },
+      { endpoint: "http://127.0.0.1:41234" },
+    ]
+
+    const transformsBefore = fake.transforms
+    for (const profile of disallowedProfiles) {
+      const fromController = await controller.add({ alias: "badprof", profile })
+      expect(fromController.ok, `controller accepted ${JSON.stringify(profile)}`).toBe(false)
+      if (!fromController.ok) expect(fromController.code).toBe("ACCOUNT_INVALID")
+
+      const fromManager = await dynamic.manager.add({ alias: "badprof", profile })
+      expect(fromManager.ok, `manager accepted ${JSON.stringify(profile)}`).toBe(false)
+      if (!fromManager.ok) expect(fromManager.code).toBe("ACCOUNT_INVALID")
+
+      const fromHandler = await handlers.accounts_add
+        .run({ alias: "badprof", profile }, methodCall("work"))
+        .catch((cause: unknown) => cause)
+      expect(fromHandler, `handler accepted ${JSON.stringify(profile)}`).toBeInstanceOf(RegisterError)
+      expect((fromHandler as RegisterError).refusal.code).toBe("INPUT_INVALID")
+    }
+    expect(fake.transforms).toBe(transformsBefore)
+    expect(fake.storage.data.get(DYNAMIC_ACCOUNTS_STORAGE_KEY)).toBeUndefined()
+
+    // Handler enforces the rule directly even if a stubbed controller is injected.
+    const spyAdd = vi.fn(async () => {
+      throw new Error("controller must not be called")
+    })
+    const directHandlers = createHandlers({
+      ...deps,
+      dynamicAccounts: {
+        add: spyAdd,
+        remove: async () => ({ ok: false as const, code: "UNSUPPORTED" as const, what: "unused", next: "unused" }),
+      },
+    })
+    const directRefusal = await directHandlers.accounts_add
+      .run({ alias: "badsite", profile: { site: "2f1c9a3e-4b2d-4c1a-9f7e-8d6b5a4c3e21" } }, methodCall("work"))
+      .catch((cause: unknown) => cause)
+    expect(directRefusal).toBeInstanceOf(RegisterError)
+    expect((directRefusal as RegisterError).refusal.code).toBe("INPUT_INVALID")
+    expect(spyAdd).not.toHaveBeenCalled()
+
+    // Empty and omitted profiles are accepted.
+    const emptyProfile = (await handlers.accounts_add.run({ alias: "emptyprof", profile: {} }, methodCall("work"))) as { alias: string }
+    expect(emptyProfile.alias).toBe("emptyprof")
+
+    const omittedProfile = (await handlers.accounts_add.run({ alias: "omitted" }, methodCall("work"))) as { alias: string }
+    expect(omittedProfile.alias).toBe("omitted")
+  })
+
+  test("stored dynamic account with a site field is reported, not loaded and not deleted", async () => {
+    const stored = [
+      {
+        alias: "storedurl",
+        profile: { site: "http://127.0.0.1:41234/jira-site" },
+        addedAt: "2026-12-01T00:00:00.000Z",
+      },
+      {
+        alias: "storeduuid",
+        profile: { site: "2f1c9a3e-4b2d-4c1a-9f7e-8d6b5a4c3e21" },
+        addedAt: "2026-12-01T00:00:00.000Z",
+      },
+    ]
+    const storage = memoryStorage()
+    storage.data.set(DYNAMIC_ACCOUNTS_STORAGE_KEY, structuredClone(stored))
+
+    const fake = fakeAccountsCtx(storage)
+    const servers = new Map<string, ServerEntry>([["jira-work", { kind: "plugin" }]])
+    const dynamic = createJiraDynamicAccounts(fake.ctx, {
+      manifest,
+      options: {
+        access: "all",
+        accounts: { work: { site: "11111111-1111-4111-8111-111111111101" } },
+      },
+      servers,
+    })
+
+    const listed = await dynamic.manager.list()
+    expect(listed).toEqual([{ alias: "work", name: "jira-work", source: "static" }])
+
+    const synced = await dynamic.sync()
+    expect(synced.problems.length).toBeGreaterThanOrEqual(2)
+    expect(synced.problems.join("; ")).toContain("profile.site")
+    expect(dynamic.aliases()).toEqual(["work"])
+    // Initial sync registers the static account while leaving the invalid dynamic entries unregistered and intact.
+    expect(fake.sets.map((entry) => entry.name)).toEqual(["jira-work"])
+    expect(storage.data.get(DYNAMIC_ACCOUNTS_STORAGE_KEY)).toEqual(stored)
+
+    const { deps } = handlerDeps(new FakeJira())
+    const handlers = createHandlers({
+      ...deps,
+      get profiles() {
+        return dynamic.profiles()
+      },
+      get aliases() {
+        return dynamic.aliases()
+      },
+      get names() {
+        return dynamic.names()
+      },
+      servers,
+      problems: () => synced.problems,
+      dynamicAccounts: createDynamicAccountsController(fake.ctx as unknown as Pick<Plugin.Context, "mcp">, {
+        plugin: manifest.plugin.name,
+        dynamic,
+        servers,
+      }),
+    })
+
+    const status = (await handlers.status.run({}, methodCall("work"))) as { state: string; nextStep: string | null }
+    expect(status.state).toBe("error")
+    expect(status.nextStep).toContain("profile.site")
+
+    const addWhileBad = await handlers.accounts_add
+      .run({ alias: "newgood", profile: {} }, methodCall("work"))
+      .catch((cause: unknown) => cause)
+    expect(addWhileBad).toBeInstanceOf(RegisterError)
+    expect((addWhileBad as RegisterError).refusal.code).toBe("INPUT_INVALID")
+    expect(storage.data.get(DYNAMIC_ACCOUNTS_STORAGE_KEY)).toEqual(stored)
   })
 })
 

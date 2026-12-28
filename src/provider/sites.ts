@@ -10,6 +10,9 @@ export const SITES_TOOL = "getAccessibleAtlassianResources"
 /** A Jira site's cloud id: letters, digits and hyphens, as Atlassian writes it. */
 export const CLOUD_ID = /^[A-Za-z0-9-]{1,64}$/
 
+/** A Jira site's cloud id in canonical UUID format, as required for account profiles. */
+export const CLOUD_ID_UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
+
 /** The Jira product ids this Jira-only connector may read; other Atlassian products are refused. */
 const JIRA_PRODUCTS = new Set(["jira", "jira-software", "jira-core"])
 

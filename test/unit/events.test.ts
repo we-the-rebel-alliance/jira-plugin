@@ -30,24 +30,24 @@ describe("the Jira activity page", () => {
     expect(page.account).toBe("work")
     expect(page.owner).toEqual({ id: "atlassian:acc-work-ana", label: "Ana Silva" })
     expect(page.trust).toBe("untrusted")
-    expect(page.events.map((event) => event.external_id)).toEqual(["cloud-work-1/1042@2026-11-25T09:00:00.000Z", "cloud-work-1/1043@2026-11-25T10:30:00.000Z"])
+    expect(page.events.map((event) => event.external_id)).toEqual(["11111111-1111-4111-8111-111111111101/1042@2026-11-25T09:00:00.000Z", "11111111-1111-4111-8111-111111111101/1043@2026-11-25T10:30:00.000Z"])
     expect(page.events.map((event) => event.title)).toEqual(["OPS-42: Queue migration notes", "OPS-43: Rehearsal passed"])
     expect(JSON.stringify(page.events)).not.toContain("Internal notes stay out of events and tables.")
     expect(page.events[0]?.url).toBe("https://acme-work.atlassian.net/browse/OPS-42")
     expect(page.events[0]?.labels).toEqual(["type:task", "status:in-progress"])
     expect(page.more).toBe(false)
     expect(page.asOf).toBe("2026-11-25T12:00:00.000Z")
-    // The second work site was never searched: the profile names cloud-work-1.
-    expect(fake.calls.filter((entry) => entry.tool === "searchJiraIssuesUsingJql").map((entry) => entry.input.cloudId)).toEqual(["cloud-work-1"])
+    // The second work site was never searched: the profile names 11111111-1111-4111-8111-111111111101.
+    expect(fake.calls.filter((entry) => entry.tool === "searchJiraIssuesUsingJql").map((entry) => entry.input.cloudId)).toEqual(["11111111-1111-4111-8111-111111111101"])
   })
 
   test("without a site, every Jira site the sign-in reaches is read", async () => {
     const { handlers } = handlerDeps(new FakeJira(), { access: "all", accounts: { work: {}, personal: {} } })
     const page = await call(handlers, { source: "jira" })
     expect(page.events.map((event) => event.external_id)).toEqual([
-      "cloud-work-1/1042@2026-11-25T09:00:00.000Z",
-      "cloud-work-2/1044@2026-11-25T10:00:00.000Z",
-      "cloud-work-1/1043@2026-11-25T10:30:00.000Z",
+      "11111111-1111-4111-8111-111111111101/1042@2026-11-25T09:00:00.000Z",
+      "11111111-1111-4111-8111-111111111102/1044@2026-11-25T10:00:00.000Z",
+      "11111111-1111-4111-8111-111111111101/1043@2026-11-25T10:30:00.000Z",
     ])
   })
 
@@ -62,14 +62,14 @@ describe("the Jira activity page", () => {
     const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: {}, personal: {} } })
     const page = await call(handlers, { source: "jira" })
     expect(page.events.map((event) => event.title)).toEqual(["OPS-42: Queue migration notes", "OPS-44: Handover", "OPS-43: Rehearsal passed"])
-    expect(fake.calls.filter((entry) => entry.tool === "searchJiraIssuesUsingJql").map((entry) => entry.input.cloudId)).toEqual(["cloud-work-1", "cloud-work-2"])
+    expect(fake.calls.filter((entry) => entry.tool === "searchJiraIssuesUsingJql").map((entry) => entry.input.cloudId)).toEqual(["11111111-1111-4111-8111-111111111101", "11111111-1111-4111-8111-111111111102"])
   })
 
   test("a configured site that is not a Jira resource the sign-in reaches is OPTIONS_INVALID", async () => {
     const fake = new FakeJira()
     const work = (fake as unknown as { accounts: Record<string, { sites: FakeSite[] }> }).accounts["work"]
     if (work === undefined) throw new Error("the fake has no work account")
-    work.sites = [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", products: ["confluence"], issues: [] }]
+    work.sites = [{ cloudId: "11111111-1111-4111-8111-111111111101", url: "https://acme-work.atlassian.net", products: ["confluence"], issues: [] }]
     const { handlers } = handlerDeps(fake)
     const error = await refusal(call(handlers, { source: "jira" }))
     expect(error.refusal.code).toBe("OPTIONS_INVALID")
@@ -86,7 +86,7 @@ describe("the Jira activity page", () => {
       provider: {
         ...base,
         call: async (alias, tool, input, context) => {
-          if (failSite2 && tool === "searchJiraIssuesUsingJql" && input.cloudId === "cloud-work-2") {
+          if (failSite2 && tool === "searchJiraIssuesUsingJql" && input.cloudId === "11111111-1111-4111-8111-111111111102") {
             throw new ProviderError("UNAVAILABLE", "the site did not answer", "Try again later.")
           }
           return base.call(alias, tool, input, context)
@@ -95,7 +95,7 @@ describe("the Jira activity page", () => {
     })
     const first = await call(handlers, { source: "jira" })
     expect(first.events.map((event) => event.title)).toEqual(["OPS-42: Queue migration notes", "OPS-43: Rehearsal passed"])
-    expect(first.failed).toEqual([{ external_id: "cloud-work-2", code: "UNAVAILABLE", kept: true }])
+    expect(first.failed).toEqual([{ external_id: "11111111-1111-4111-8111-111111111102", code: "UNAVAILABLE", kept: true }])
     expect(first.more).toBe(false)
 
     // Once the failed site recovers, passing the returned cursor retries it without repeating site 1.
@@ -117,7 +117,7 @@ describe("the Jira activity page", () => {
       provider: {
         ...base,
         call: async (alias, tool, input, context) => {
-          if (tool === "searchJiraIssuesUsingJql" && (failAll || (failSite2 && input.cloudId === "cloud-work-2"))) {
+          if (tool === "searchJiraIssuesUsingJql" && (failAll || (failSite2 && input.cloudId === "11111111-1111-4111-8111-111111111102"))) {
             throw new ProviderError("UNAVAILABLE", "the site did not answer", "Try again later.")
           }
           return base.call(alias, tool, input, context)
@@ -127,8 +127,8 @@ describe("the Jira activity page", () => {
     const allFailed = await call(handlers, { source: "jira" })
     expect(allFailed.events).toEqual([])
     expect(allFailed.failed).toEqual([
-      { external_id: "cloud-work-1", code: "UNAVAILABLE", kept: true },
-      { external_id: "cloud-work-2", code: "UNAVAILABLE", kept: true },
+      { external_id: "11111111-1111-4111-8111-111111111101", code: "UNAVAILABLE", kept: true },
+      { external_id: "11111111-1111-4111-8111-111111111102", code: "UNAVAILABLE", kept: true },
     ])
     expect(allFailed.more).toBe(false)
 
@@ -137,12 +137,12 @@ describe("the Jira activity page", () => {
     failSite2 = true
     const paged = await call(handlers, { source: "jira", limit: 1, cursor: allFailed.cursor })
     expect(paged.events.map((event) => event.title)).toEqual(["OPS-42: Queue migration notes"])
-    expect(paged.failed).toEqual([{ external_id: "cloud-work-2", code: "UNAVAILABLE", kept: true }])
+    expect(paged.failed).toEqual([{ external_id: "11111111-1111-4111-8111-111111111102", code: "UNAVAILABLE", kept: true }])
     expect(paged.more).toBe(true)
 
     const tail = await call(handlers, { source: "jira", limit: 1, cursor: paged.cursor })
     expect(tail.events.map((event) => event.title)).toEqual(["OPS-43: Rehearsal passed"])
-    expect(tail.failed).toEqual([{ external_id: "cloud-work-2", code: "UNAVAILABLE", kept: true }])
+    expect(tail.failed).toEqual([{ external_id: "11111111-1111-4111-8111-111111111102", code: "UNAVAILABLE", kept: true }])
     expect(tail.more).toBe(false)
 
     failSite2 = false
@@ -168,7 +168,7 @@ describe("the Jira activity page", () => {
       person: { accountId: id, displayName: "Ana Silva" },
       sites: [
         {
-          cloudId: "cloud-work-1",
+          cloudId: "11111111-1111-4111-8111-111111111101",
           url: "https://acme-work.atlassian.net",
           issues: [
             {
@@ -201,7 +201,7 @@ describe("the Jira activity page", () => {
     const fake = new FakeJira()
     fake.set("work", {
       person: { accountId: " acc-work-ana ", displayName: "Ana Silva" },
-      sites: [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", issues: [] }],
+      sites: [{ cloudId: "11111111-1111-4111-8111-111111111101", url: "https://acme-work.atlassian.net", issues: [] }],
     })
     const { handlers } = handlerDeps(fake)
     const error = await refusal(call(handlers, { source: "jira" }))
@@ -246,7 +246,7 @@ describe("the Jira activity page", () => {
     expect(first.events).toEqual([])
     expect(first.more).toBe(false)
     const settledEnd = NOW - 5 * 60_000
-    expect(decodeCursor(first.cursor).p["cloud-work-1"]).toEqual([settledEnd, ""])
+    expect(decodeCursor(first.cursor).p["11111111-1111-4111-8111-111111111101"]).toEqual([settledEnd, ""])
 
     // Two hours later with no new updates, the search opens from settledEnd (plus 2m margin), not from since.
     currentNow = NOW + 2 * 3_600_000
@@ -256,7 +256,7 @@ describe("the Jira activity page", () => {
     expect(second.more).toBe(false)
     const search = fake.calls.find((entry) => entry.tool === "searchJiraIssuesUsingJql")
     expect(String(search?.input.jql)).toContain('updated >= "-127m"')
-    expect(decodeCursor(second.cursor).p["cloud-work-1"]).toEqual([currentNow - 5 * 60_000, ""])
+    expect(decodeCursor(second.cursor).p["11111111-1111-4111-8111-111111111101"]).toEqual([currentNow - 5 * 60_000, ""])
   })
 
   test("an idle poll with since inside the settle lag never moves the cursor backwards", async () => {
@@ -266,7 +266,7 @@ describe("the Jira activity page", () => {
     const page = await call(handlers, { source: "jira", since: recentSince })
     expect(page.events).toEqual([])
     expect(page.more).toBe(false)
-    expect(decodeCursor(page.cursor).p["cloud-work-1"]).toEqual([Date.parse(recentSince), ""])
+    expect(decodeCursor(page.cursor).p["11111111-1111-4111-8111-111111111101"]).toEqual([Date.parse(recentSince), ""])
   })
 
   test("an event on the exact settled end millisecond keeps its id in the cursor and is not duplicated", async () => {
@@ -277,7 +277,7 @@ describe("the Jira activity page", () => {
       person: { accountId: "acc-work-ana", displayName: "Ana Silva" },
       sites: [
         {
-          cloudId: "cloud-work-1",
+          cloudId: "11111111-1111-4111-8111-111111111101",
           url: "https://acme-work.atlassian.net",
           issues: [
             {
@@ -300,7 +300,7 @@ describe("the Jira activity page", () => {
     const first = await call(handlers, { source: "jira" })
     expect(first.events.map((event) => event.title)).toEqual(["OPS-50: On settle boundary"])
     expect(first.more).toBe(false)
-    expect(decodeCursor(first.cursor).p["cloud-work-1"]).toEqual([settledEnd, "1050"])
+    expect(decodeCursor(first.cursor).p["11111111-1111-4111-8111-111111111101"]).toEqual([settledEnd, "1050"])
 
     const second = await call(handlers, { source: "jira", cursor: first.cursor })
     expect(second.events).toEqual([])
@@ -337,15 +337,15 @@ describe("the Jira activity page", () => {
     fake.set("work", {
       person: { accountId: "acc-work-ana", displayName: "Ana Silva" },
       sites: [
-        { cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", issues: site1Issues },
-        { cloudId: "cloud-work-2", url: "https://ops-work.atlassian.net", issues: site2Issues },
+        { cloudId: "11111111-1111-4111-8111-111111111101", url: "https://acme-work.atlassian.net", issues: site1Issues },
+        { cloudId: "11111111-1111-4111-8111-111111111102", url: "https://ops-work.atlassian.net", issues: site2Issues },
       ],
     })
     const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: {} } })
     const first = await call(handlers, { source: "jira", limit: 10 })
     expect(first.more).toBe(true)
     expect(first.events.every((event) => event.title.startsWith("A-"))).toBe(true)
-    expect(decodeCursor(first.cursor).p["cloud-work-2"]?.[0]).toBeLessThan(NOW - 1_800_000)
+    expect(decodeCursor(first.cursor).p["11111111-1111-4111-8111-111111111102"]?.[0]).toBeLessThan(NOW - 1_800_000)
 
     const seen = new Set(first.events.map((event) => event.external_id))
     let cursor = first.cursor
@@ -360,7 +360,7 @@ describe("the Jira activity page", () => {
       more = next.more
     }
     expect(seen.size).toBe(121)
-    expect([...seen].some((id) => id.startsWith("cloud-work-2/5001@"))).toBe(true)
+    expect([...seen].some((id) => id.startsWith("11111111-1111-4111-8111-111111111102/5001@"))).toBe(true)
   })
 
   test("a site rate-limit surfaces retryAfterSec in failed[] while other sites still list", async () => {
@@ -371,7 +371,7 @@ describe("the Jira activity page", () => {
       provider: {
         ...base,
         call: async (alias, tool, input, context) => {
-          if (tool === "searchJiraIssuesUsingJql" && input.cloudId === "cloud-work-2") {
+          if (tool === "searchJiraIssuesUsingJql" && input.cloudId === "11111111-1111-4111-8111-111111111102") {
             throw new ProviderError("RATE_LIMITED", "Atlassian's searchJiraIssuesUsingJql is rate-limited", "Wait 45s.", 45)
           }
           return base.call(alias, tool, input, context)
@@ -380,7 +380,7 @@ describe("the Jira activity page", () => {
     })
     const page = await call(handlers, { source: "jira" })
     expect(page.events.map((event) => event.title)).toEqual(["OPS-42: Queue migration notes", "OPS-43: Rehearsal passed"])
-    expect(page.failed).toEqual([{ external_id: "cloud-work-2", code: "RATE_LIMITED", retryAfterSec: 45, kept: true }])
+    expect(page.failed).toEqual([{ external_id: "11111111-1111-4111-8111-111111111102", code: "RATE_LIMITED", retryAfterSec: 45, kept: true }])
     expect(page.more).toBe(false)
 
     const unknownHandlers = createHandlers({
@@ -388,7 +388,7 @@ describe("the Jira activity page", () => {
       provider: {
         ...base,
         call: async (alias, tool, input, context) => {
-          if (tool === "searchJiraIssuesUsingJql" && input.cloudId === "cloud-work-2") {
+          if (tool === "searchJiraIssuesUsingJql" && input.cloudId === "11111111-1111-4111-8111-111111111102") {
             throw new SourceError({ code: "VENDOR_BOOM", what: "boom", next: "Wait.", retryAfterSec: 15 })
           }
           return base.call(alias, tool, input, context)
@@ -396,7 +396,7 @@ describe("the Jira activity page", () => {
       },
     })
     const normalizedPage = await call(unknownHandlers, { source: "jira" })
-    expect(normalizedPage.failed).toEqual([{ external_id: "cloud-work-2", code: "UNAVAILABLE", retryAfterSec: 15, kept: true }])
+    expect(normalizedPage.failed).toEqual([{ external_id: "11111111-1111-4111-8111-111111111102", code: "UNAVAILABLE", retryAfterSec: 15, kept: true }])
     expect(normalizedPage.more).toBe(false)
   })
 
@@ -459,7 +459,7 @@ describe("the Jira activity page", () => {
     const fake = new FakeJira()
     fake.set("work", {
       person: { accountId: "acc-work-ana", displayName: "Ana Silva" },
-      sites: [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", issues }],
+      sites: [{ cloudId: "11111111-1111-4111-8111-111111111101", url: "https://acme-work.atlassian.net", issues }],
     })
 
     const collected: string[] = []
@@ -484,7 +484,7 @@ describe("the Jira activity page", () => {
     expect(pages).toBeGreaterThan(2)
     expect(collected).toHaveLength(total)
     expect(new Set(collected).size).toBe(total)
-    expect(collected.some((id) => id.startsWith("cloud-work-1/900@"))).toBe(false)
+    expect(collected.some((id) => id.startsWith("11111111-1111-4111-8111-111111111101/900@"))).toBe(false)
 
     // Subsequent idle poll uses the settled watermark, not the 90-day since window.
     fake.calls.length = 0
@@ -511,7 +511,7 @@ describe("the Jira activity page", () => {
     expect(first.events.length).toBeGreaterThan(0)
     fake.set("work", {
       person: { accountId: "acc-work-other", displayName: "Other Person" },
-      sites: [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", issues: [] }],
+      sites: [{ cloudId: "11111111-1111-4111-8111-111111111101", url: "https://acme-work.atlassian.net", issues: [] }],
     })
     fake.calls.length = 0
     const error = await refusal(call(handlers, { source: "jira", cursor: first.cursor }, "work"))
@@ -524,7 +524,7 @@ describe("the Jira activity page", () => {
     const fake = new FakeJira()
     const first = await call(handlerDeps(fake).handlers, { source: "jira" }, "work")
     fake.calls.length = 0
-    const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: { site: "cloud-work-2" }, personal: {} } })
+    const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: { site: "11111111-1111-4111-8111-111111111102" }, personal: {} } })
     const error = await refusal(call(handlers, { source: "jira", cursor: first.cursor }, "work"))
     expect(error.refusal.code).toBe("CURSOR_INVALID")
     expect(error.refusal.message).toContain("site scope")
@@ -538,10 +538,11 @@ describe("the Jira activity page", () => {
   })
 
   test("a configured site the sign-in does not reach is OPTIONS_INVALID", async () => {
-    const { handlers } = handlerDeps(new FakeJira(), { access: "all", accounts: { work: { site: "cloud-missing" }, personal: {} } })
+    const missing = "99999999-9999-4999-8999-999999999999"
+    const { handlers } = handlerDeps(new FakeJira(), { access: "all", accounts: { work: { site: missing }, personal: {} } })
     const error = await refusal(call(handlers, { source: "jira" }))
     expect(error.refusal.code).toBe("OPTIONS_INVALID")
-    expect(error.message).toContain("cloud-missing")
+    expect(error.message).toContain(missing)
   })
 
   test("an event holding a credential is refused for good, and the cursor moves past it", async () => {
@@ -549,7 +550,7 @@ describe("the Jira activity page", () => {
     const token = ["ghp", "0123456789abcdefghijklmnopqrstuvwxyz"].join("_")
     const fake = new FakeJira()
     const site: FakeSite = {
-      cloudId: "cloud-work-1",
+      cloudId: "11111111-1111-4111-8111-111111111101",
       url: "https://acme-work.atlassian.net",
       issues: [
         {
@@ -571,7 +572,7 @@ describe("the Jira activity page", () => {
     const page = await call(handlers, { source: "jira" })
     expect(page.events).toEqual([])
     expect(page.refused?.map((entry) => entry.reason)).toEqual(["secret"])
-    expect(page.refused?.[0]?.external_id).toBe("cloud-work-1/1042@2026-11-25T09:00:00.000Z")
+    expect(page.refused?.[0]?.external_id).toBe("11111111-1111-4111-8111-111111111101/1042@2026-11-25T09:00:00.000Z")
   })
 
   test("two work items updated in the same second are both listed once, in id order", async () => {
@@ -588,7 +589,7 @@ describe("the Jira activity page", () => {
     }
     fake.set("work", {
       person: { accountId: "acc-work-ana", displayName: "Ana Silva" },
-      sites: [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", issues: [{ ...base, id: "2000", key: "OPS-50" }, { ...base, id: "1999", key: "OPS-49" }] }],
+      sites: [{ cloudId: "11111111-1111-4111-8111-111111111101", url: "https://acme-work.atlassian.net", issues: [{ ...base, id: "2000", key: "OPS-50" }, { ...base, id: "1999", key: "OPS-49" }] }],
     })
     const { handlers } = handlerDeps(fake)
     const page = await call(handlers, { source: "jira" })
@@ -609,7 +610,7 @@ describe("the Jira activity page", () => {
     }
     fake.set("work", {
       person: { accountId: "acc-work-ana", displayName: "Ana Silva" },
-      sites: [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", issues: [{ ...base, id: "2000", key: "OPS-50" }, { ...base, id: "1999", key: "OPS-49" }] }],
+      sites: [{ cloudId: "11111111-1111-4111-8111-111111111101", url: "https://acme-work.atlassian.net", issues: [{ ...base, id: "2000", key: "OPS-50" }, { ...base, id: "1999", key: "OPS-49" }] }],
     })
     const { handlers } = handlerDeps(fake)
     // The first page starts from a since window; every next page carries only the cursor, never a lost filter.
@@ -638,7 +639,7 @@ describe("the Jira activity page", () => {
 
 describe("the profile the fixture records", () => {
   test("is the one the conformance test uses", () => {
-    expect(TEST_OPTIONS).toEqual({ access: "all", accounts: { work: { site: "cloud-work-1" }, personal: {} } })
+    expect(TEST_OPTIONS).toEqual({ access: "all", accounts: { work: { site: "11111111-1111-4111-8111-111111111101" }, personal: {} } })
   })
 })
 
@@ -654,7 +655,7 @@ describe("event mappings", () => {
       expect(event.ids).toEqual({ issueKey: expect.stringMatching(/^[A-Z][A-Z0-9_]*-\d+$/), projectKey: expect.any(String), site: expect.any(String) })
     }
     const first = page.events[0]
-    expect(first?.ids).toEqual({ issueKey: "OPS-42", projectKey: "OPS", site: "cloud-work-1" })
+    expect(first?.ids).toEqual({ issueKey: "OPS-42", projectKey: "OPS", site: "11111111-1111-4111-8111-111111111101" })
   })
 
   test("every appliesTo.events mapping names emitted kinds and ids the action input declares", async () => {

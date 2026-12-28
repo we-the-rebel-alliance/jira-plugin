@@ -58,10 +58,10 @@
               {
                 "source": "jira",
                 "account": "work",
-                "external_id": "cloud-work-1/1042@2026-11-25T09:00:00.000Z",
+                "external_id": "11111111-1111-4111-8111-111111111101/1042@2026-11-25T09:00:00.000Z",
                 "kind": "issue",
                 "occurred_at": "2026-11-25T09:00:00.000Z",
-                "thread": "jira-issue:cloud-work-1/1042",
+                "thread": "jira-issue:11111111-1111-4111-8111-111111111101/1042",
                 "actors": [
                   {
                     "role": "assignee",
@@ -82,17 +82,17 @@
                 "ids": {
                   "issueKey": "OPS-42",
                   "projectKey": "OPS",
-                  "site": "cloud-work-1"
+                  "site": "11111111-1111-4111-8111-111111111101"
                 },
-                "hash": "sha256:3d56f4a0d45b2271356aa1fa89a392df6ac5a8abbca72b5a45c9fbbbb4986b3d"
+                "hash": "sha256:d6214e0ef9eedde4defc61b387304c1ba97f7e98941197b6da27c742c14b7930"
               },
               {
                 "source": "jira",
                 "account": "work",
-                "external_id": "cloud-work-1/1043@2026-11-25T10:30:00.000Z",
+                "external_id": "11111111-1111-4111-8111-111111111101/1043@2026-11-25T10:30:00.000Z",
                 "kind": "issue",
                 "occurred_at": "2026-11-25T10:30:00.000Z",
-                "thread": "jira-issue:cloud-work-1/1043",
+                "thread": "jira-issue:11111111-1111-4111-8111-111111111101/1043",
                 "actors": [
                   {
                     "role": "assignee",
@@ -113,12 +113,12 @@
                 "ids": {
                   "issueKey": "OPS-43",
                   "projectKey": "OPS",
-                  "site": "cloud-work-1"
+                  "site": "11111111-1111-4111-8111-111111111101"
                 },
-                "hash": "sha256:7f19f9c24f9e2262511045018ce8700208d0e17417ba6122367ae86e9883d376"
+                "hash": "sha256:e8e79ff26bf84cffa74bb07a1198f2ba605c6dcc4336e0decd60c3596dc627c7"
               }
             ],
-            "cursor": "eyJ2IjoyLCJzIjoiamlyYSIsImIiOiJkNjJmNGRkMmIxNjhjYTkxIiwiZiI6MTc5NTUyMTYwMDAwMCwicCI6eyJjbG91ZC13b3JrLTEiOlsxNzk1NjA3NzAwMDAwLCIiXX19",
+            "cursor": "eyJ2IjoyLCJzIjoiamlyYSIsImIiOiIwMDFlMjJhMTQ2MDIyMzJmIiwiZiI6MTc5NTUyMTYwMDAwMCwicCI6eyIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMDEiOlsxNzk1NjA3NzAwMDAwLCIiXX19",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/jira-plugin",
@@ -140,7 +140,7 @@
               "label": "Ana Silva"
             },
             "events": [],
-            "cursor": "eyJ2IjoyLCJzIjoiamlyYSIsImIiOiJkNjJmNGRkMmIxNjhjYTkxIiwiZiI6MTc5NTYwNjIwMDAwMCwicCI6eyJjbG91ZC13b3JrLTEiOlsxNzk1NjA3NzAwMDAwLCIiXX19",
+            "cursor": "eyJ2IjoyLCJzIjoiamlyYSIsImIiOiIwMDFlMjJhMTQ2MDIyMzJmIiwiZiI6MTc5NTYwNjIwMDAwMCwicCI6eyIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMDEiOlsxNzk1NjA3NzAwMDAwLCIiXX19",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/jira-plugin",
@@ -164,10 +164,10 @@
               {
                 "source": "jira",
                 "account": "personal",
-                "external_id": "cloud-personal-1/7007@2026-11-24T18:00:00.000Z",
+                "external_id": "22222222-2222-4222-8222-222222222201/7007@2026-11-24T18:00:00.000Z",
                 "kind": "issue",
                 "occurred_at": "2026-11-24T18:00:00.000Z",
-                "thread": "jira-issue:cloud-personal-1/7007",
+                "thread": "jira-issue:22222222-2222-4222-8222-222222222201/7007",
                 "actors": [
                   {
                     "role": "assignee",
@@ -188,12 +188,12 @@
                 "ids": {
                   "issueKey": "HOME-7",
                   "projectKey": "HOME",
-                  "site": "cloud-personal-1"
+                  "site": "22222222-2222-4222-8222-222222222201"
                 },
-                "hash": "sha256:3f934e6cb5f41e8dd6baae8f39df04aa4ca4250db84e5704054e0cbbf9997913"
+                "hash": "sha256:9aa18463c8f0968c7f82a8df9a7a83ab4e8e047d1874b8a975d617fcca62b6b1"
               }
             ],
-            "cursor": "eyJ2IjoyLCJzIjoiamlyYSIsImIiOiJkYTkyNjYxZDI0MDhlZTgzIiwiZiI6MTc5NTUyMTYwMDAwMCwicCI6eyJjbG91ZC1wZXJzb25hbC0xIjpbMTc5NTYwNzcwMDAwMCwiIl19fQ",
+            "cursor": "eyJ2IjoyLCJzIjoiamlyYSIsImIiOiJkYTkyNjYxZDI0MDhlZTgzIiwiZiI6MTc5NTUyMTYwMDAwMCwicCI6eyIyMjIyMjIyMi0yMjIyLTQyMjItODIyMi0yMjIyMjIyMjIyMDEiOlsxNzk1NjA3NzAwMDAwLCIiXX19",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/jira-plugin",
@@ -405,7 +405,7 @@
     ],
     "status": {
       "name": "jira",
-      "version": "0.0.0-beta.8",
+      "version": "0.0.10",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",
@@ -443,17 +443,17 @@
           "output": {
             "account": "work",
             "action": "jira.comment",
-            "site": "cloud-work-1",
+            "site": "11111111-1111-4111-8111-111111111101",
             "binding": {
               "accountId": "acc-work-ana",
-              "profileSite": "cloud-work-1"
+              "profileSite": "11111111-1111-4111-8111-111111111101"
             },
             "call": {
               "tool": "addOrEditJiraIssueComment",
               "input": {
                 "issueIdOrKey": "OPS-42",
                 "commentBody": "The migration is ready for review.",
-                "cloudId": "cloud-work-1"
+                "cloudId": "11111111-1111-4111-8111-111111111101"
               }
             },
             "input": {
@@ -464,7 +464,7 @@
             "trust": "untrusted"
           },
           "changes": [
-            "Comment on OPS-42 on Jira site cloud-work-1.",
+            "Comment on OPS-42 on Jira site 11111111-1111-4111-8111-111111111101.",
             "Everyone who can see the work item is shown it, and every account the comment mentions is emailed."
           ],
           "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
@@ -495,10 +495,10 @@
           "output": {
             "account": "work",
             "action": "jira.issue-create",
-            "site": "cloud-work-1",
+            "site": "11111111-1111-4111-8111-111111111101",
             "binding": {
               "accountId": "acc-work-ana",
-              "profileSite": "cloud-work-1"
+              "profileSite": "11111111-1111-4111-8111-111111111101"
             },
             "call": {
               "tool": "createJiraIssue",
@@ -506,7 +506,7 @@
                 "projectKey": "OPS",
                 "summary": "Rehearsal notes",
                 "issueType": "Task",
-                "cloudId": "cloud-work-1"
+                "cloudId": "11111111-1111-4111-8111-111111111101"
               }
             },
             "input": {
@@ -518,7 +518,7 @@
             "trust": "untrusted"
           },
           "changes": [
-            "Create in OPS: \"Rehearsal notes\" on Jira site cloud-work-1.",
+            "Create in OPS: \"Rehearsal notes\" on Jira site 11111111-1111-4111-8111-111111111101.",
             "The whole project is able to see it, and its assignee, reporter and watchers are emailed."
           ],
           "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
@@ -550,10 +550,10 @@
           "output": {
             "account": "work",
             "action": "jira.issue-update",
-            "site": "cloud-work-1",
+            "site": "11111111-1111-4111-8111-111111111101",
             "binding": {
               "accountId": "acc-work-ana",
-              "profileSite": "cloud-work-1"
+              "profileSite": "11111111-1111-4111-8111-111111111101"
             },
             "call": {
               "tool": "editJiraIssue",
@@ -565,7 +565,7 @@
                     "value": "Queue migration notes, revised"
                   }
                 ],
-                "cloudId": "cloud-work-1"
+                "cloudId": "11111111-1111-4111-8111-111111111101"
               }
             },
             "input": {
@@ -576,7 +576,7 @@
             "trust": "untrusted"
           },
           "changes": [
-            "Edit OPS-42 on Jira site cloud-work-1.",
+            "Edit OPS-42 on Jira site 11111111-1111-4111-8111-111111111101.",
             "Everyone who can see the work item, and its history keeps the old values."
           ],
           "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
@@ -607,10 +607,10 @@
           "output": {
             "account": "work",
             "action": "jira.issue-transition",
-            "site": "cloud-work-1",
+            "site": "11111111-1111-4111-8111-111111111101",
             "binding": {
               "accountId": "acc-work-ana",
-              "profileSite": "cloud-work-1"
+              "profileSite": "11111111-1111-4111-8111-111111111101"
             },
             "call": {
               "tool": "transitionJiraIssue",
@@ -619,7 +619,7 @@
                 "transition": {
                   "name": "Start Progress"
                 },
-                "cloudId": "cloud-work-1"
+                "cloudId": "11111111-1111-4111-8111-111111111101"
               }
             },
             "input": {
@@ -630,7 +630,7 @@
             "trust": "untrusted"
           },
           "changes": [
-            "Move OPS-42 to Start Progress on Jira site cloud-work-1.",
+            "Move OPS-42 to Start Progress on Jira site 11111111-1111-4111-8111-111111111101.",
             "Every board and report that shows the work item, and any automation the transition runs."
           ],
           "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
@@ -661,17 +661,17 @@
           "output": {
             "account": "work",
             "action": "jira.worklog-add",
-            "site": "cloud-work-1",
+            "site": "11111111-1111-4111-8111-111111111101",
             "binding": {
               "accountId": "acc-work-ana",
-              "profileSite": "cloud-work-1"
+              "profileSite": "11111111-1111-4111-8111-111111111101"
             },
             "call": {
               "tool": "addOrEditJiraIssueWorklog",
               "input": {
                 "issueIdOrKey": "OPS-42",
                 "timeSpent": "2h 30m",
-                "cloudId": "cloud-work-1"
+                "cloudId": "11111111-1111-4111-8111-111111111101"
               }
             },
             "input": {
@@ -682,7 +682,7 @@
             "trust": "untrusted"
           },
           "changes": [
-            "Log time on OPS-42 (2h 30m) on Jira site cloud-work-1.",
+            "Log time on OPS-42 (2h 30m) on Jira site 11111111-1111-4111-8111-111111111101.",
             "The person's own time tracking, and every time report the project reads."
           ],
           "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
@@ -713,10 +713,10 @@
           "output": {
             "account": "work",
             "action": "jira.issue-link",
-            "site": "cloud-work-1",
+            "site": "11111111-1111-4111-8111-111111111101",
             "binding": {
               "accountId": "acc-work-ana",
-              "profileSite": "cloud-work-1"
+              "profileSite": "11111111-1111-4111-8111-111111111101"
             },
             "call": {
               "tool": "createJiraIssueLink",
@@ -724,7 +724,7 @@
                 "linkType": "Relates",
                 "inwardIssue": "OPS-42",
                 "outwardIssue": "OPS-43",
-                "cloudId": "cloud-work-1"
+                "cloudId": "11111111-1111-4111-8111-111111111101"
               }
             },
             "input": {
@@ -736,7 +736,7 @@
             "trust": "untrusted"
           },
           "changes": [
-            "Link OPS-42 and OPS-43 (Relates) on Jira site cloud-work-1.",
+            "Link OPS-42 and OPS-43 (Relates) on Jira site 11111111-1111-4111-8111-111111111101.",
             "Both work items are shown the link, and the watchers of both are notified."
           ],
           "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
@@ -768,17 +768,17 @@
           "output": {
             "account": "work",
             "action": "jira.issue-watch",
-            "site": "cloud-work-1",
+            "site": "11111111-1111-4111-8111-111111111101",
             "binding": {
               "accountId": "acc-work-ana",
-              "profileSite": "cloud-work-1"
+              "profileSite": "11111111-1111-4111-8111-111111111101"
             },
             "call": {
               "tool": "watchJiraIssue",
               "input": {
                 "issueIdOrKey": "OPS-42",
                 "action": "watch",
-                "cloudId": "cloud-work-1"
+                "cloudId": "11111111-1111-4111-8111-111111111101"
               }
             },
             "input": {
@@ -789,7 +789,7 @@
             "trust": "untrusted"
           },
           "changes": [
-            "Watch OPS-42 on Jira site cloud-work-1.",
+            "Watch OPS-42 on Jira site 11111111-1111-4111-8111-111111111101.",
             "The person's own notification state, and nobody else."
           ],
           "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
@@ -820,16 +820,16 @@
           "output": {
             "account": "work",
             "action": "jira.issue-delete",
-            "site": "cloud-work-1",
+            "site": "11111111-1111-4111-8111-111111111101",
             "binding": {
               "accountId": "acc-work-ana",
-              "profileSite": "cloud-work-1"
+              "profileSite": "11111111-1111-4111-8111-111111111101"
             },
             "call": {
               "tool": "deleteJiraIssue",
               "input": {
                 "issueIdOrKey": "OPS-42",
-                "cloudId": "cloud-work-1"
+                "cloudId": "11111111-1111-4111-8111-111111111101"
               }
             },
             "input": {
@@ -839,7 +839,7 @@
             "trust": "untrusted"
           },
           "changes": [
-            "Delete OPS-42 (\"Queue migration notes\") on Jira site cloud-work-1.",
+            "Delete OPS-42 (\"Queue migration notes\") on Jira site 11111111-1111-4111-8111-111111111101.",
             "The whole project: the work item and its history are gone, and the delete cannot be undone."
           ],
           "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
@@ -871,9 +871,7 @@
       },
       "accounts_add": {
         "alias": "a0123456789ab",
-        "profile": {
-          "site": "cloud-dyn-1"
-        },
+        "profile": {},
         "label": "Dynamic Jira"
       },
       "accounts_remove": {

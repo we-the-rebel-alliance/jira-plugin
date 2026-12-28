@@ -110,8 +110,8 @@ describe("the README", () => {
     for (const [pattern, what] of HISTORY) expect(text, `the README names ${what}`).not.toMatch(pattern)
   })
 
-  test("names the beta tag a consumer pins", () => {
-    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.8")
+  test("names the release tag a consumer pins", () => {
+    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.10")
   })
 
   test("every install line in the README and the docs names the package's version", () => {
@@ -151,8 +151,8 @@ describe("the manifest", () => {
     packages?: Record<string, { version?: string; resolved?: string } | undefined>
   }
 
-  test("is on version 0.0.0-beta.8, private, and publishes nothing to npm", () => {
-    expect(manifest.version).toBe("0.0.0-beta.8")
+  test("is on version 0.0.10, private, and publishes nothing to npm", () => {
+    expect(manifest.version).toBe("0.0.10")
     expect(manifest.private).toBe(true)
   })
 
@@ -163,13 +163,13 @@ describe("the manifest", () => {
     for (const name of ["@opencode/client", "@opencode/plugin", "@opencode/sdk"]) expect(manifest.devDependencies[name], `${name} is not 2.6.7`).toBe("2.6.7")
   })
 
-  test("pins plugin-contract at commit e8a2dbce (0.0.0-beta.8), resolved over git+https", () => {
+  test("pins plugin-contract at commit ac788505 (0.8.1), resolved over git+https", () => {
     expect(manifest.devDependencies["@we-the-rebel-alliance/plugin-contract"]).toBe(
-      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.8",
+      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.1",
     )
     const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
-    expect(entry?.version).toBe("0.0.0-beta.8")
-    expect(entry?.resolved).toBe("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#e8a2dbce6b531a683e8015b1d7c0f1b91029b831")
+    expect(entry?.version).toBe("0.8.1")
+    expect(entry?.resolved).toBe("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#ac7885054679c116c4df5633dfd6a258063fd324")
   })
 
   test("resolves no dependency over git+ssh, so an install needs no SSH key", () => {

@@ -15,6 +15,7 @@ import {
 import type { ErrorCode } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { JsonSchema } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { refusal, RegisterError, type MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
+import { validateDynamicAccountProfile } from "../accounts.ts"
 import type { HandlerDeps } from "./deps.ts"
 
 const ADD_OUTPUT: JsonSchema = {
@@ -59,7 +60,7 @@ function errorCodeFor(code: DynamicAccountErrorCode): ErrorCode {
 export function accountsAddHandler(deps: HandlerDeps): MethodHandler {
   return {
     description:
-      "Add a dynamic Jira account alias at runtime without restarting the plugin. Inputs: optional alias, profile, label and ownerId. Persists to plugin storage, registers the alias's MCP server, and leaves existing accounts untouched.",
+      "Add a dynamic Jira account alias at runtime without restarting the plugin. Inputs: optional alias, empty profile, label and ownerId. Persists to plugin storage, registers the alias's MCP server, and leaves existing accounts untouched.",
     input: ACCOUNTS_ADD_SCHEMA,
     output: ADD_OUTPUT,
     async run(input) {
@@ -71,6 +72,11 @@ export function accountsAddHandler(deps: HandlerDeps): MethodHandler {
             "Configure accounts in opencode.json, or start the plugin with storage support.",
           ),
         )
+      }
+      const profile = typeof input === "object" && input !== null && !Array.isArray(input) ? (input as Record<string, unknown>).profile : undefined
+      const profileCheck = validateDynamicAccountProfile(profile)
+      if (!profileCheck.ok) {
+        throw new RegisterError(refusal("INPUT_INVALID", profileCheck.what, profileCheck.next))
       }
       const result = await deps.dynamicAccounts.add(input as DynamicAccountAddInput)
       if (!result.ok) {

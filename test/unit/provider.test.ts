@@ -102,11 +102,11 @@ describe("Jira-only sites and issue lookup", () => {
     const fake = new FakeJira()
     const ctx = { tool: { list: async () => fake.executors() }, mcp: { list: async () => fake.mcpList() } } as unknown as Pick<Plugin.Context, "tool" | "mcp">
     const providerUnderTest = createProvider(ctx, { aliases: ["work", "personal"], servers: servers() })
-    await expect(providerUnderTest.call("work", "getJiraIssue", { cloudId: "cloud-work-1", issueIdOrKey: "OPS-42" }, call())).resolves.toMatchObject({
+    await expect(providerUnderTest.call("work", "getJiraIssue", { cloudId: "11111111-1111-4111-8111-111111111101", issueIdOrKey: "OPS-42" }, call())).resolves.toMatchObject({
       data: { key: "OPS-42", fields: { summary: "Queue migration notes", description: "Internal notes stay out of events and tables." } },
     })
-    await expect(providerUnderTest.call("personal", "getJiraIssue", { cloudId: "cloud-work-1", issueIdOrKey: "OPS-42" }, call())).rejects.toThrow(/no site cloud-work-1/)
-    await expect(providerUnderTest.call("work", "getJiraIssue", { cloudId: "cloud-work-1", issueIdOrKey: "HOME-7" }, call())).rejects.toThrow(/no issue HOME-7/)
+    await expect(providerUnderTest.call("personal", "getJiraIssue", { cloudId: "11111111-1111-4111-8111-111111111101", issueIdOrKey: "OPS-42" }, call())).rejects.toThrow(/no site 11111111-1111-4111-8111-111111111101/)
+    await expect(providerUnderTest.call("work", "getJiraIssue", { cloudId: "11111111-1111-4111-8111-111111111101", issueIdOrKey: "HOME-7" }, call())).rejects.toThrow(/no issue HOME-7/)
   })
 })
 
@@ -121,7 +121,7 @@ describe("calling a vendor tool through an alias's server", () => {
       },
     }))
     const providerUnderTest = provider(tools, new FakeJira())
-    await expect(providerUnderTest.call("work", "getJiraIssue", { cloudId: "cloud-work-1", issueIdOrKey: "OPS-42" }, call())).resolves.toEqual({ key: "OPS-42" })
+    await expect(providerUnderTest.call("work", "getJiraIssue", { cloudId: "11111111-1111-4111-8111-111111111101", issueIdOrKey: "OPS-42" }, call())).resolves.toEqual({ key: "OPS-42" })
     await expect(providerUnderTest.call("personal", "getJiraIssue", {}, call())).resolves.toEqual({ key: "OPS-42" })
     expect(seen).toEqual(["jira-work_getJiraIssue", "jira-personal_getJiraIssue"])
   })
