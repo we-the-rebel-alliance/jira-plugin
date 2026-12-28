@@ -222,6 +222,37 @@ function filterExpectedProblems(problems: readonly string[]): string[] {
   return problems.filter((problem) => !problem.includes(ADOPTED) && !problem.includes(CONFLICT))
 }
 
+/** Check that an added account profile sets no fields (dynamic profile schema is empty and closed). */
+export function validateDynamicAccountProfile(
+  profile: unknown,
+): { readonly ok: true } | { readonly ok: false; readonly what: string; readonly next: string } {
+  if (profile === undefined) return { ok: true }
+  if (typeof profile !== "object" || profile === null || Array.isArray(profile)) {
+    return {
+      ok: false,
+      what: "profile must be an empty object",
+      next: "Omit profile or pass {}, and configure site selection under options.accounts.<alias>.site.",
+    }
+  }
+  const proto = Object.getPrototypeOf(profile)
+  if (proto !== Object.prototype && proto !== null) {
+    return {
+      ok: false,
+      what: "profile must be an empty plain object",
+      next: "Omit profile or pass {}, and configure site selection under options.accounts.<alias>.site.",
+    }
+  }
+  const keys = Object.keys(profile)
+  if (keys.length > 0) {
+    return {
+      ok: false,
+      what: `profile fields are not allowed on dynamically added accounts (${keys.join(", ")})`,
+      next: "Omit profile or pass {}, and configure site selection under options.accounts.<alias>.site.",
+    }
+  }
+  return { ok: true }
+}
+
 /**
  * Wrap a dynamic accounts manager with server classification for new candidate aliases only. Already-active static or
  * dynamic aliases and entries already owned by this plugin are never re-classified before `manager.add` validates
@@ -239,6 +270,10 @@ export function createDynamicAccountsController(
 ): DynamicAccountsController {
   return {
     async add(input) {
+      const profileCheck = validateDynamicAccountProfile(input.profile)
+      if (!profileCheck.ok) {
+        return { ok: false as const, code: "ACCOUNT_INVALID" as const, what: profileCheck.what, next: profileCheck.next }
+      }
       if (
         typeof input.alias === "string" &&
         isAlias(input.alias) &&

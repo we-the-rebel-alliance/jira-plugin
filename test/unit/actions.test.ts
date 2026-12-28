@@ -123,9 +123,9 @@ describe("every preview", () => {
       expect(preview.method).toBe(declared.commit)
       expect(preview.output.account).toBe("work")
       expect(preview.output.action).toBe(action)
-      expect(preview.output.site).toBe("cloud-work-1")
-      expect(preview.output.binding).toEqual({ accountId: "acc-work-ana", profileSite: "cloud-work-1" })
-      expect(preview.output.call.input.cloudId).toBe("cloud-work-1")
+      expect(preview.output.site).toBe("11111111-1111-4111-8111-111111111101")
+      expect(preview.output.binding).toEqual({ accountId: "acc-work-ana", profileSite: "11111111-1111-4111-8111-111111111101" })
+      expect(preview.output.call.input.cloudId).toBe("11111111-1111-4111-8111-111111111101")
       expect(preview.output.reaches.length).toBeGreaterThan(0)
       expect(preview.output.trust).toBe("untrusted")
       expect(preview.trust).toBe("untrusted")
@@ -145,26 +145,26 @@ describe("every preview", () => {
     const fake = new FakeJira()
     const { handlers } = handlerDeps(fake, undefined, {}, [], undefined, "adopted")
     const expected: readonly [string, string][] = [
-      ["jira.comment", "Comment on OPS-42 on Jira site cloud-work-1."],
-      ["jira.issue-create", 'Create in OPS: "Rehearsal notes" on Jira site cloud-work-1.'],
-      ["jira.issue-update", "Edit OPS-42 on Jira site cloud-work-1."],
-      ["jira.issue-transition", "Move OPS-42 to Start Progress on Jira site cloud-work-1."],
-      ["jira.worklog-add", "Log time on OPS-42 (2h 30m) on Jira site cloud-work-1."],
-      ["jira.issue-link", "Link OPS-42 and OPS-43 (Relates) on Jira site cloud-work-1."],
-      ["jira.issue-watch", "Watch OPS-42 on Jira site cloud-work-1."],
+      ["jira.comment", "Comment on OPS-42 on Jira site 11111111-1111-4111-8111-111111111101."],
+      ["jira.issue-create", 'Create in OPS: "Rehearsal notes" on Jira site 11111111-1111-4111-8111-111111111101.'],
+      ["jira.issue-update", "Edit OPS-42 on Jira site 11111111-1111-4111-8111-111111111101."],
+      ["jira.issue-transition", "Move OPS-42 to Start Progress on Jira site 11111111-1111-4111-8111-111111111101."],
+      ["jira.worklog-add", "Log time on OPS-42 (2h 30m) on Jira site 11111111-1111-4111-8111-111111111101."],
+      ["jira.issue-link", "Link OPS-42 and OPS-43 (Relates) on Jira site 11111111-1111-4111-8111-111111111101."],
+      ["jira.issue-watch", "Watch OPS-42 on Jira site 11111111-1111-4111-8111-111111111101."],
       ["jira.issue-delete", 'Delete OPS-42 ("'],
     ]
     for (const [action, prefix] of expected) {
       const declared = manifest.actions.find((entry) => entry.id === action)!
       const preview = (await methodOf(handlers, declared.preview).run(INPUTS[action] ?? {}, methodCall("work"))) as Preview
       if (action === "jira.issue-delete") {
-        expect(preview.changes[0]).toMatch(/^Delete OPS-42 \("[^"]+"\) on Jira site cloud-work-1\.$/)
+        expect(preview.changes[0]).toMatch(/^Delete OPS-42 \("[^"]+"\) on Jira site 11111111-1111-4111-8111-111111111101\.$/)
       } else {
         expect(preview.changes[0], action).toBe(prefix)
       }
     }
     const unwatch = (await methodOf(handlers, "plan_issue_watch").run({ issue: "OPS-42", unwatch: true }, methodCall("work"))) as Preview
-    expect(unwatch.changes[0]).toBe("Unwatch OPS-42 on Jira site cloud-work-1.")
+    expect(unwatch.changes[0]).toBe("Unwatch OPS-42 on Jira site 11111111-1111-4111-8111-111111111101.")
 
     const missingTitleFake = new FakeJira()
     const { deps } = handlerDeps(missingTitleFake, undefined, {}, [], undefined, "adopted")
@@ -188,7 +188,7 @@ describe("every preview", () => {
     ])
     const fallbackHandlers = createHandlers({ ...deps, servers, provider: createProvider(ctx, { aliases: ["work", "personal"], servers }) })
     const withoutTitle = (await methodOf(fallbackHandlers, "plan_issue_delete").run({ issue: "OPS-42" }, methodCall("work"))) as Preview
-    expect(withoutTitle.changes[0]).toBe("Delete OPS-42 on Jira site cloud-work-1.")
+    expect(withoutTitle.changes[0]).toBe("Delete OPS-42 on Jira site 11111111-1111-4111-8111-111111111101.")
   })
 })
 
@@ -215,7 +215,7 @@ describe("every commit", () => {
       expect(writeCalls[0]?.tool).toBe(answer.output.tool)
       expect(writeCalls[0]?.tool).toBe(preview.output.call.tool)
       expect(writeCalls[0]?.input).toEqual(preview.output.call.input)
-      expect(writeCalls[0]?.input.cloudId).toBe("cloud-work-1")
+      expect(writeCalls[0]?.input.cloudId).toBe("11111111-1111-4111-8111-111111111101")
       expect(fake.calls.map((entry) => entry.tool)).toEqual([
         "atlassianUserInfo",
         "getAccessibleAtlassianResources",
@@ -237,9 +237,9 @@ describe("every commit", () => {
     expect(preview.output.input).toEqual({ issue: "OPS-42", status: "In Progress" })
     expect(preview.output.call).toEqual({
       tool: "transitionJiraIssue",
-      input: { issueIdOrKey: "OPS-42", targetStatus: { name: "In Progress" }, cloudId: "cloud-work-1" },
+      input: { issueIdOrKey: "OPS-42", targetStatus: { name: "In Progress" }, cloudId: "11111111-1111-4111-8111-111111111101" },
     })
-    expect(preview.changes[0]).toBe("Move OPS-42 to In Progress on Jira site cloud-work-1.")
+    expect(preview.changes[0]).toBe("Move OPS-42 to In Progress on Jira site 11111111-1111-4111-8111-111111111101.")
     const emitted: { event: string; data: unknown }[] = []
     const bus = { name: "jira", emit: async (event: string, data: unknown) => { emitted.push({ event, data }); return { ok: true as const } } }
     const answer = (await methodOf(handlers, "commit_issue_transition").run({ planId: "plan_test" }, { ...methodCall("work", { plan: preview }), bus })) as { output: { tool: string }; trust: string }
@@ -248,7 +248,7 @@ describe("every commit", () => {
     expect(fake.calls.find((entry) => entry.tool === "transitionJiraIssue")?.input).toEqual({
       issueIdOrKey: "OPS-42",
       targetStatus: { name: "In Progress" },
-      cloudId: "cloud-work-1",
+      cloudId: "11111111-1111-4111-8111-111111111101",
     })
     expect(emitted).toEqual([
       { event: "changed", data: { capability: "jira.activity", account: "work", reason: "write" } },
@@ -266,7 +266,7 @@ describe("every commit", () => {
     expect(answer.output.tool).toBe("watchJiraIssue")
     expect(answer.trust).toBe("untrusted")
     const write = fake.calls.find((entry) => entry.tool === "watchJiraIssue")
-    expect(write?.input).toEqual({ issueIdOrKey: "OPS-42", action: "unwatch", cloudId: "cloud-work-1" })
+    expect(write?.input).toEqual({ issueIdOrKey: "OPS-42", action: "unwatch", cloudId: "11111111-1111-4111-8111-111111111101" })
   })
 
   test("jira.issue-watch without unwatch watches, and a non-boolean unwatch is refused", async () => {
@@ -277,7 +277,7 @@ describe("every commit", () => {
     const bus = { name: "jira", emit: async () => ({ ok: true as const }) }
     await methodOf(handlers, "commit_issue_watch").run({ planId: "plan_test" }, { ...methodCall("work", { plan: preview }), bus })
     const write = fake.calls.find((entry) => entry.tool === "watchJiraIssue")
-    expect(write?.input).toEqual({ issueIdOrKey: "OPS-42", action: "watch", cloudId: "cloud-work-1" })
+    expect(write?.input).toEqual({ issueIdOrKey: "OPS-42", action: "watch", cloudId: "11111111-1111-4111-8111-111111111101" })
     const error = await refusal(methodOf(handlers, "plan_issue_watch").run({ issue: "OPS-42", unwatch: "yes" }, methodCall("work")))
     expect(error.refusal.message).toContain("unwatch must be true or false")
   })
@@ -363,7 +363,7 @@ describe("every commit", () => {
     const fake = new FakeJira()
     const { handlers } = handlerDeps(fake)
     const comment = (await methodOf(handlers, "plan_comment").run(INPUTS["jira.comment"] ?? {}, methodCall("work"))) as Preview
-    const tampered = { ...comment, output: { ...comment.output, call: { tool: "deleteJiraIssue", input: { issueIdOrKey: "OPS-43", cloudId: "cloud-work-1" } } } }
+    const tampered = { ...comment, output: { ...comment.output, call: { tool: "deleteJiraIssue", input: { issueIdOrKey: "OPS-43", cloudId: "11111111-1111-4111-8111-111111111101" } } } }
     fake.calls.length = 0
     const bus = { name: "jira", emit: async () => ({ ok: true as const }) }
     const error = await refusal(methodOf(handlers, "commit_comment").run({ planId: "plan_test" }, { ...methodCall("work", { plan: tampered }), bus }))
@@ -472,7 +472,7 @@ describe("every commit", () => {
         },
       )
     try {
-      const planned = (await call("plan_issue_transition", { account: "work", site: "cloud-work-1", ...INPUTS["jira.issue-transition"] })) as { planId: string }
+      const planned = (await call("plan_issue_transition", { account: "work", site: "11111111-1111-4111-8111-111111111101", ...INPUTS["jira.issue-transition"] })) as { planId: string }
       const before = fake.calls.filter((entry) => entry.tool === "transitionJiraIssue").length
       await expect(call("commit_issue_transition", { planId: planned.planId })).rejects.toThrow(/declined/)
       expect(asks.at(-1)?.action).toBe("jira.commit_issue_transition")
@@ -508,8 +508,8 @@ describe("every commit", () => {
     const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: {}, personal: {} } })
     const error = await refusal(methodOf(handlers, "plan_comment").run(INPUTS["jira.comment"] ?? {}, methodCall("work")))
     expect(error.refusal.code).toBe("INPUT_INVALID")
-    expect(error.refusal.next).toContain("cloud-work-1")
-    expect(error.refusal.next).toContain("cloud-work-2")
+    expect(error.refusal.next).toContain("11111111-1111-4111-8111-111111111101")
+    expect(error.refusal.next).toContain("11111111-1111-4111-8111-111111111102")
     expect(fake.calls.filter((entry) => entry.tool === "addOrEditJiraIssueComment")).toEqual([])
   })
 
@@ -518,16 +518,16 @@ describe("every commit", () => {
     fake.set("work", {
       person: { accountId: "acc-work-ana", displayName: "Ana Silva" },
       sites: [
-        { cloudId: "cloud-work-scope", url: "https://acme-work-scope.atlassian.net", scopes: ["read:jira-work", "write:jira-work", "read:jira-user"], issues: [] },
+        { cloudId: "33333333-3333-4333-8333-333333333301", url: "https://acme-work-scope.atlassian.net", scopes: ["read:jira-work", "write:jira-work", "read:jira-user"], issues: [] },
         { cloudId: "cloud-other", url: "https://acme-other.atlassian.net", products: ["confluence"], issues: [] },
       ],
     })
-    const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: { site: "cloud-work-scope" }, personal: {} } })
+    const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: { site: "33333333-3333-4333-8333-333333333301" }, personal: {} } })
     const preview = (await methodOf(handlers, "plan_comment").run(INPUTS["jira.comment"] ?? {}, methodCall("work"))) as Preview
-    expect(preview.output.site).toBe("cloud-work-scope")
+    expect(preview.output.site).toBe("33333333-3333-4333-8333-333333333301")
     fake.set("work", {
       person: { accountId: "acc-work-ana", displayName: "Ana Silva" },
-      sites: [{ cloudId: "cloud-work-scope", url: "https://acme-work-scope.atlassian.net", products: ["confluence"], issues: [] }],
+      sites: [{ cloudId: "33333333-3333-4333-8333-333333333301", url: "https://acme-work-scope.atlassian.net", products: ["confluence"], issues: [] }],
     })
     const refused = await refusal(methodOf(handlers, "plan_comment").run(INPUTS["jira.comment"] ?? {}, methodCall("work")))
     expect(refused.refusal.code).toBe("OPTIONS_INVALID")
@@ -536,12 +536,12 @@ describe("every commit", () => {
 
   test("a commit refuses when the site profile changed after preview", async () => {
     const fake = new FakeJira()
-    const options = { access: "all", accounts: { work: { site: "cloud-work-1" }, personal: {} } }
+    const options = { access: "all", accounts: { work: { site: "11111111-1111-4111-8111-111111111101" }, personal: {} } }
     const { handlers } = handlerDeps(fake, options)
     const preview = (await methodOf(handlers, "plan_comment").run(INPUTS["jira.comment"] ?? {}, methodCall("work"))) as Preview
     const bus = { name: "jira", emit: async () => ({ ok: true as const }) }
     const accounts = options.accounts as Record<string, { site?: string }>
-    accounts.work = { site: "cloud-work-2" }
+    accounts.work = { site: "11111111-1111-4111-8111-111111111102" }
     const error = await refusal(methodOf(handlers, "commit_comment").run({ planId: "plan_test" }, { ...methodCall("work", { plan: preview }), bus }))
     expect(error.refusal.code).toBe("PLAN_INVALID")
     expect(error.refusal.message).toContain("site profile changed")
@@ -555,7 +555,7 @@ describe("every commit", () => {
     const bus = { name: "jira", emit: async () => ({ ok: true as const }) }
     fake.set("work", {
       person: { accountId: "acc-work-other", displayName: "Other Person" },
-      sites: [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", issues: [] }],
+      sites: [{ cloudId: "11111111-1111-4111-8111-111111111101", url: "https://acme-work.atlassian.net", issues: [] }],
     })
     const error = await refusal(methodOf(handlers, "commit_comment").run({ planId: "plan_test" }, { ...methodCall("work", { plan: preview }), bus }))
     expect(error.refusal.code).toBe("ACCOUNT_MISMATCH")
@@ -569,7 +569,7 @@ describe("every commit", () => {
     const bus = { name: "jira", emit: async () => ({ ok: true as const }) }
     fake.set("work", {
       person: { accountId: "acc-work-ana", displayName: "Ana Silva" },
-      sites: [{ cloudId: "cloud-work-2", url: "https://ops-work.atlassian.net", issues: [] }],
+      sites: [{ cloudId: "11111111-1111-4111-8111-111111111102", url: "https://ops-work.atlassian.net", issues: [] }],
     })
     const error = await refusal(methodOf(handlers, "commit_comment").run({ planId: "plan_test" }, { ...methodCall("work", { plan: preview }), bus }))
     expect(error.refusal.code).toBe("PLAN_INVALID")
@@ -638,7 +638,9 @@ describe("the action input checks", () => {
     const blank = await refusal(methodOf(handlers, "plan_comment").run({ issue: "OPS-42", body: "text", site: "   " }, methodCall("work")))
     expect(blank.refusal.code).toBe("INPUT_INVALID")
     expect(blank.refusal.message).toContain("site is blank")
-    const bad = handlerDeps(new FakeJira(), { access: "all", accounts: { work: { site: "not a cloud id!" }, personal: {} } })
+    const badOptions = { access: "all", accounts: { work: { site: "11111111-1111-4111-8111-111111111101" }, personal: {} } }
+    const bad = handlerDeps(new FakeJira(), badOptions)
+    badOptions.accounts.work.site = "not a cloud id!"
     const configured = await refusal(methodOf(bad.handlers, "plan_comment").run({ issue: "OPS-42", body: "text" }, methodCall("work")))
     expect(configured.refusal.code).toBe("OPTIONS_INVALID")
   })

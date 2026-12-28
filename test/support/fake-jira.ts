@@ -68,7 +68,7 @@ const FIXTURE_ACCOUNTS: Readonly<Record<string, FakeAccount>> = {
     person: ana,
     sites: [
       {
-        cloudId: "cloud-work-1",
+        cloudId: "11111111-1111-4111-8111-111111111101",
         url: "https://acme-work.atlassian.net",
         issues: [
           {
@@ -98,7 +98,7 @@ const FIXTURE_ACCOUNTS: Readonly<Record<string, FakeAccount>> = {
         ],
       },
       {
-        cloudId: "cloud-work-2",
+        cloudId: "11111111-1111-4111-8111-111111111102",
         url: "https://ops-work.atlassian.net",
         issues: [
           {
@@ -131,7 +131,7 @@ const FIXTURE_ACCOUNTS: Readonly<Record<string, FakeAccount>> = {
     person: anaHome,
     sites: [
       {
-        cloudId: "cloud-personal-1",
+        cloudId: "22222222-2222-4222-8222-222222222201",
         url: "https://ana-home.atlassian.net",
         issues: [
           {

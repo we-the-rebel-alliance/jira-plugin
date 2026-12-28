@@ -22,7 +22,7 @@ const SINCE = "2026-11-25T11:30:00.000Z"
 /** One input per supported plan method and one per write that is not a commit: T1 replays each of them. */
 const RPC_INPUTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   probe: { source: "jira" },
-  accounts_add: { alias: "a0123456789ab", profile: { site: "cloud-dyn-1" }, label: "Dynamic Jira" },
+  accounts_add: { alias: "a0123456789ab", profile: {}, label: "Dynamic Jira" },
   accounts_remove: { alias: "a0123456789ab" },
   issues_read: { source: "issues" },
   sprints_read: { source: "sprints" },

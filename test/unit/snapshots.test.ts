@@ -40,7 +40,7 @@ describe("the issues snapshot", () => {
     })
     expect(answer.data.truncated).toBe(false)
     // One search on the profile's site, and nothing else.
-    expect(fake.calls.filter((entry) => entry.tool === "searchJiraIssuesUsingJql").map((entry) => entry.input.cloudId)).toEqual(["cloud-work-1"])
+    expect(fake.calls.filter((entry) => entry.tool === "searchJiraIssuesUsingJql").map((entry) => entry.input.cloudId)).toEqual(["11111111-1111-4111-8111-111111111101"])
   })
 
   test("an account with no site is refused with the option that names one", async () => {
@@ -68,14 +68,14 @@ describe("the sprints snapshot", () => {
     ])
     expect(fake.calls.map((entry) => entry.tool)).toEqual(["getAccessibleAtlassianResources", "listJiraBoards", "listJiraBoardSprints"])
     const sprintsCall = fake.calls.find((entry) => entry.tool === "listJiraBoardSprints")
-    expect(sprintsCall?.input).toEqual({ cloudId: "cloud-work-1", boardId: 7, state: "all", maxResults: 50 })
+    expect(sprintsCall?.input).toEqual({ cloudId: "11111111-1111-4111-8111-111111111101", boardId: 7, state: "all", maxResults: 50 })
   })
 
   test("scopes boards and sprints to the account's own site, even when two accounts share a board id", async () => {
     const fake = new FakeJira()
     fake.set("personal", {
       person: { accountId: "acc-personal-ana", displayName: "Ana Silva" },
-      sites: [{ cloudId: "cloud-personal-1", url: "https://ana-home.atlassian.net", issues: [] }],
+      sites: [{ cloudId: "22222222-2222-4222-8222-222222222201", url: "https://ana-home.atlassian.net", issues: [] }],
       boards: [
         {
           id: 7,
@@ -84,7 +84,7 @@ describe("the sprints snapshot", () => {
         },
       ],
     })
-    const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: { site: "cloud-work-1" }, personal: { site: "cloud-personal-1" } } })
+    const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: { site: "11111111-1111-4111-8111-111111111101" }, personal: { site: "22222222-2222-4222-8222-222222222201" } } })
     const work = (await handlers.sprints_read.run({ source: "sprints" }, methodCall("work"))) as Snapshot
     const personal = (await handlers.sprints_read.run({ source: "sprints" }, methodCall("personal"))) as Snapshot
     expect(work.data.rows.map((row) => row["board"])).toEqual(["Ops board", "Ops board"])
@@ -92,7 +92,7 @@ describe("the sprints snapshot", () => {
       { board: "Home board", board_id: "7", sprint: "Home sprint", sprint_id: "700", state: "active", start: "2026-11-18T00:00:00.000Z", end: "2026-12-02T00:00:00.000Z", completed: null },
     ])
     const calls = fake.calls.filter((entry) => entry.tool === "listJiraBoards")
-    expect(calls.map((entry) => entry.input.cloudId)).toEqual(["cloud-work-1", "cloud-personal-1"])
+    expect(calls.map((entry) => entry.input.cloudId)).toEqual(["11111111-1111-4111-8111-111111111101", "22222222-2222-4222-8222-222222222201"])
   })
 
   test("reads past ten boards as a truncated sample without following pages, keeping every sprint state", async () => {
@@ -118,7 +118,7 @@ describe("the site boundary for snapshots", () => {
     const ana = { accountId: "acc-work-ana", displayName: "Ana Silva" }
     fake.set("work", {
       person: ana,
-      sites: [{ cloudId: "cloud-work-1", url: "https://acme-work.atlassian.net", products: ["confluence"], issues: [] }],
+      sites: [{ cloudId: "11111111-1111-4111-8111-111111111101", url: "https://acme-work.atlassian.net", products: ["confluence"], issues: [] }],
     })
     const { handlers } = handlerDeps(fake)
     for (const [method, handler] of [["issues_read", handlers.issues_read], ["sprints_read", handlers.sprints_read]] as const) {
@@ -137,7 +137,7 @@ describe("the issues snapshot's link and screening", () => {
     const kai = { accountId: "acc-work-kai", displayName: "Kai Mensah" }
     const base = { updated: "2026-11-25T10:00:00.000+0000", status: "To Do", category: "To Do", type: "Task", priority: "Low", assignee: ana, reporter: kai }
     const site: FakeSite = {
-      cloudId: "cloud-work-1",
+      cloudId: "11111111-1111-4111-8111-111111111101",
       url: "https://real-work.atlassian.net",
       issues: [
         { ...base, id: "1", key: "OPS-1", summary: "Clean" },
