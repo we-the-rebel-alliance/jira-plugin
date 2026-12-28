@@ -33,7 +33,7 @@ export function handlerDeps(
   const aliases = profiles.map((profile) => profile.alias)
   const names = serverNames(aliases)
   const servers = new Map<string, ServerEntry>(aliases.map((alias) => [names.get(alias) ?? alias, { kind: serverKind }]))
-  const owners = new OwnerCache()
+  const owners = new OwnerCache({ persist: false })
   const deps: HandlerDeps = {
     manifest,
     version,

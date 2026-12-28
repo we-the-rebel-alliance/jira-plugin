@@ -286,7 +286,7 @@ export async function accountSignals(
   aliases: readonly string[],
   names: ReadonlyMap<string, string>,
   servers: ReadonlyMap<string, ServerEntry>,
-  owners: { get(alias: string): { readonly id: string; readonly label: string } | undefined },
+  owners: { get(alias: string): { readonly id: string; readonly label: string } | undefined; delete?(alias: string): void },
 ): Promise<{ readonly signals: Record<string, AccountSignal>; readonly problem?: string }> {
   let list: Awaited<ReturnType<typeof ctx.list>> | undefined
   try {
@@ -300,8 +300,10 @@ export async function accountSignals(
   for (const alias of aliases) {
     const name = names.get(alias) ?? alias
     const entry = servers.get(name)
-    const state = entry?.kind === "conflict" ? { state: "error" as const, reason: `mcp.servers.${name} is set to another address (${entry.url ?? "an unknown address"})` } : signalOf(list?.data.find((server: ServerInfo) => server.name === name)?.status)
-    const owner = owners.get(alias)
+    const serverStatus = list?.data.find((server: ServerInfo) => server.name === name)?.status
+    const state = entry?.kind === "conflict" ? { state: "error" as const, reason: `mcp.servers.${name} is set to another address (${entry.url ?? "an unknown address"})` } : signalOf(serverStatus)
+    if (entry?.kind !== "conflict" && serverStatus?.status === "needs_auth") owners.delete?.(alias)
+    const owner = state.state === "ready" ? owners.get(alias) : undefined
     signals[alias] = { ...state, ...(owner === undefined ? {} : { owner }) }
   }
   return { signals }

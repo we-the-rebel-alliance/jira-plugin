@@ -220,7 +220,7 @@ describe("dynamic multi-account lifecycle on primary jira RPC handlers", () => {
   test("adds and removes dynamic accounts without restart, preserves sibling static accounts, and clears OwnerCache on remove", async () => {
     const { ctx, removals, storage } = fakeAccountsCtx()
     const servers = new Map<string, ServerEntry>([["jira-work", { kind: "plugin" }]])
-    const owners = new OwnerCache()
+    const owners = new OwnerCache({ persist: false })
     const removedAliases: string[] = []
     const dynamic = createJiraDynamicAccounts(ctx, {
       manifest,
@@ -374,7 +374,7 @@ describe("dynamic multi-account lifecycle on primary jira RPC handlers", () => {
 
 describe("OwnerCache clearing and owner-swap cursor protection", () => {
   test("watchAccountStatus clears OwnerCache when an alias leaves ready and triggers onChange", async () => {
-    const owners = new OwnerCache()
+    const owners = new OwnerCache({ persist: false })
     owners.set("work", { id: "atlassian:acc-work-ana", label: "Ana Silva" })
     const states: string[] = []
     let currentStatus: "connected" | "needs_auth" = "connected"

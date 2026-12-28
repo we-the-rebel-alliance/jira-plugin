@@ -76,25 +76,80 @@ describe("the Jira activity page", () => {
     expect(fake.calls.filter((entry) => entry.tool === "searchJiraIssuesUsingJql")).toEqual([])
   })
 
-  test("one site's failure becomes a failed entry while the other sites still list", async () => {
-    const { deps } = handlerDeps(new FakeJira(), { access: "all", accounts: { work: {}, personal: {} } })
+  test("one site's failure becomes a kept failed entry, keeps more false when readable sites are exhausted, and retries on the next poll", async () => {
+    const fake = new FakeJira()
+    const { deps } = handlerDeps(fake, { access: "all", accounts: { work: {}, personal: {} } })
     const base = deps.provider
+    let failSite2 = true
     const handlers = createHandlers({
       ...deps,
       provider: {
         ...base,
         call: async (alias, tool, input, context) => {
-          if (tool === "searchJiraIssuesUsingJql" && input.cloudId === "cloud-work-2") {
+          if (failSite2 && tool === "searchJiraIssuesUsingJql" && input.cloudId === "cloud-work-2") {
             throw new ProviderError("UNAVAILABLE", "the site did not answer", "Try again later.")
           }
           return base.call(alias, tool, input, context)
         },
       },
     })
-    const page = await call(handlers, { source: "jira" })
-    expect(page.events.map((event) => event.title)).toEqual(["OPS-42: Queue migration notes", "OPS-43: Rehearsal passed"])
-    expect(page.failed).toEqual([{ external_id: "cloud-work-2", code: "UNAVAILABLE" }])
-    expect(page.more).toBe(true)
+    const first = await call(handlers, { source: "jira" })
+    expect(first.events.map((event) => event.title)).toEqual(["OPS-42: Queue migration notes", "OPS-43: Rehearsal passed"])
+    expect(first.failed).toEqual([{ external_id: "cloud-work-2", code: "UNAVAILABLE", kept: true }])
+    expect(first.more).toBe(false)
+
+    // Once the failed site recovers, passing the returned cursor retries it without repeating site 1.
+    failSite2 = false
+    const second = await call(handlers, { source: "jira", cursor: first.cursor })
+    expect(second.failed).toBeUndefined()
+    expect(second.events.map((event) => event.title)).toEqual(["OPS-44: Handover"])
+    expect(second.more).toBe(false)
+  })
+
+  test("failed sites do not set more when all sites fail, while real pagination keeps more true", async () => {
+    const fake = new FakeJira()
+    const { deps } = handlerDeps(fake, { access: "all", accounts: { work: {}, personal: {} } })
+    const base = deps.provider
+    let failAll = true
+    let failSite2 = false
+    const handlers = createHandlers({
+      ...deps,
+      provider: {
+        ...base,
+        call: async (alias, tool, input, context) => {
+          if (tool === "searchJiraIssuesUsingJql" && (failAll || (failSite2 && input.cloudId === "cloud-work-2"))) {
+            throw new ProviderError("UNAVAILABLE", "the site did not answer", "Try again later.")
+          }
+          return base.call(alias, tool, input, context)
+        },
+      },
+    })
+    const allFailed = await call(handlers, { source: "jira" })
+    expect(allFailed.events).toEqual([])
+    expect(allFailed.failed).toEqual([
+      { external_id: "cloud-work-1", code: "UNAVAILABLE", kept: true },
+      { external_id: "cloud-work-2", code: "UNAVAILABLE", kept: true },
+    ])
+    expect(allFailed.more).toBe(false)
+
+    // Real unread pagination on site 1 keeps more: true even while site 2 fails with kept: true.
+    failAll = false
+    failSite2 = true
+    const paged = await call(handlers, { source: "jira", limit: 1, cursor: allFailed.cursor })
+    expect(paged.events.map((event) => event.title)).toEqual(["OPS-42: Queue migration notes"])
+    expect(paged.failed).toEqual([{ external_id: "cloud-work-2", code: "UNAVAILABLE", kept: true }])
+    expect(paged.more).toBe(true)
+
+    const tail = await call(handlers, { source: "jira", limit: 1, cursor: paged.cursor })
+    expect(tail.events.map((event) => event.title)).toEqual(["OPS-43: Rehearsal passed"])
+    expect(tail.failed).toEqual([{ external_id: "cloud-work-2", code: "UNAVAILABLE", kept: true }])
+    expect(tail.more).toBe(false)
+
+    failSite2 = false
+    const retried = await call(handlers, { source: "jira", cursor: tail.cursor })
+    expect(retried.failed).toBeUndefined()
+    expect(retried.events.map((event) => event.title)).toEqual(["OPS-44: Handover"])
+    expect(retried.more).toBe(false)
   })
 
   test("the personal account reads its own site and owner", async () => {
@@ -325,8 +380,8 @@ describe("the Jira activity page", () => {
     })
     const page = await call(handlers, { source: "jira" })
     expect(page.events.map((event) => event.title)).toEqual(["OPS-42: Queue migration notes", "OPS-43: Rehearsal passed"])
-    expect(page.failed).toEqual([{ external_id: "cloud-work-2", code: "RATE_LIMITED", retryAfterSec: 45 }])
-    expect(page.more).toBe(true)
+    expect(page.failed).toEqual([{ external_id: "cloud-work-2", code: "RATE_LIMITED", retryAfterSec: 45, kept: true }])
+    expect(page.more).toBe(false)
 
     const unknownHandlers = createHandlers({
       ...deps,
@@ -341,7 +396,8 @@ describe("the Jira activity page", () => {
       },
     })
     const normalizedPage = await call(unknownHandlers, { source: "jira" })
-    expect(normalizedPage.failed).toEqual([{ external_id: "cloud-work-2", code: "UNAVAILABLE", retryAfterSec: 15 }])
+    expect(normalizedPage.failed).toEqual([{ external_id: "cloud-work-2", code: "UNAVAILABLE", retryAfterSec: 15, kept: true }])
+    expect(normalizedPage.more).toBe(false)
   })
 
   test("an account-level rate limit with retryAfterSec surfaces a RegisterError carrying retryAfterSec", async () => {

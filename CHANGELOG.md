@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-beta.8 (2026-12-28)
+
+- Updates `@we-the-rebel-alliance/plugin-contract` to `v0.0.0-beta.8` (`e8a2dbce6b531a683e8015b1d7c0f1b91029b831`) and rebuilds the bundle while keeping the single-entry awake plugin and pinned Atlassian OAuth scopes unchanged.
+- Persists per-alias owner metadata under `$XDG_STATE_HOME/jira/owners/` (`0700` directory, `0600` files, atomic writes, `O_NOFOLLOW`, no secrets) so `status` reports the learned owner after a restart without calling Atlassian; clears entries on `needs_auth`, `needs_sign_in` or dynamic removal while preserving them across transient outages.
+- Marks cursor-tracked `events_list` `failed[]` entries with `kept: true` and sets `more` only for unread pagination on readable sites, preserving each failed site's position in the cursor so the next poll retries it.
+
 ## 0.0.0-beta.7
 
 - Updates `@we-the-rebel-alliance/plugin-contract` to `v0.0.0-beta.5` (runtime account guard and tool prompting updates) and rebuilds the bundle.
