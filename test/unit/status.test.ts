@@ -27,7 +27,7 @@ describe("the status answer", () => {
     const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
     expect(answer).toEqual({
       name: "jira",
-      version: "0.0.0-beta.7",
+      version: "0.0.0-beta.8",
       host: {
         version: "2.6.7",
         range: "2.6.7",
@@ -159,7 +159,7 @@ describe("the /jira text", () => {
     await handlers.probe.run({ source: "jira" }, methodCall("work"))
     const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
     expect(formatStatus(answer)).toBe(
-      ["Jira 0.0.0-beta.7 on OpenCode 2.6.7 (2.6.7).", "State: needs_sign_in.", "- work: ready", "- personal: needs_sign_in", "Agents without the access rules: none.", "Next step: Open /mcps, choose jira-personal and sign in, or run: opencode mcp auth jira-personal"].join("\n"),
+      ["Jira 0.0.0-beta.8 on OpenCode 2.6.7 (2.6.7).", "State: needs_sign_in.", "- work: ready", "- personal: needs_sign_in", "Agents without the access rules: none.", "Next step: Open /mcps, choose jira-personal and sign in, or run: opencode mcp auth jira-personal"].join("\n"),
     )
   })
 })

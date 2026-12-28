@@ -11,7 +11,7 @@ interface WatchOptions {
   readonly names?: ReadonlyMap<string, string>
   /** Live getter for alias-to-server names so dynamically added accounts are watched without restarting. */
   readonly getNames?: () => ReadonlyMap<string, string>
-  /** Optional owner cache whose entry is cleared whenever an alias leaves `ready`. */
+  /** Optional owner cache whose entry is cleared when an alias requires sign-in or is removed. */
   readonly owners?: { delete(alias: string): void }
   /** Optional callback invoked when an alias transitions to a new state (after `owners` cleanup and `emit`). */
   readonly onChange?: (alias: string, state: AccountState) => Promise<void> | void
@@ -70,7 +70,7 @@ export function watchAccountStatus(ctx: Pick<Plugin.Context, "event" | "mcp">, e
           const state = signalOf(entry.status).state
           if (last.get(alias) === state) continue
           last.set(alias, state)
-          if (state !== "ready") options.owners?.delete(alias)
+          if (state === "needs_sign_in") options.owners?.delete(alias)
           await emit("account", { account: alias, state }).catch(() => undefined)
           await options.onChange?.(alias, state)
         }

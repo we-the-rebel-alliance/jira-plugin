@@ -50,6 +50,9 @@ function withMcpState(context: Plugin.Context, status: "connected" | "needs_auth
 
 async function runHostWithState(definition: Plugin.Plugin, status: "connected" | "needs_auth", ids: readonly string[]) {
   const project = mkdtempSync(join(tmpdir(), "plugin-skill-project-"))
+  const stateHome = mkdtempSync(join(tmpdir(), "plugin-skill-state-"))
+  const previousStateHome = process.env.XDG_STATE_HOME
+  process.env.XDG_STATE_HOME = stateHome
   const plugin: Plugin.Plugin = {
     id: definition.id,
     setup: (context) => definition.setup(withMcpState(context, status)),
@@ -99,6 +102,9 @@ async function runHostWithState(definition: Plugin.Plugin, status: "connected" |
       await host.close()
     }
   } finally {
+    if (previousStateHome === undefined) delete process.env.XDG_STATE_HOME
+    else process.env.XDG_STATE_HOME = previousStateHome
+    rmSync(stateHome, { recursive: true, force: true })
     rmSync(project, { recursive: true, force: true })
   }
 }

@@ -63,13 +63,13 @@ owner and alias list of an account, and the plugin's status. Raw pass-through to
   the connection. It is not for the plugin contract, conformance or `plugin-kit`, which
   `we-the-rebel-alliance/plugin-contract` holds, and it reaches no other Atlassian product or non-Jira tracker such as
   Linear, GitHub or Notion.
-- **Publishes:** the GitHub Release at tag `v0.0.0-beta.7`: the plugin tarball
-  `we-the-rebel-alliance-jira-plugin-0.0.0-beta.7.tgz` at version 0.0.0-beta.7 with capabilities manifest schema v2,
-  `conformance.json` from plugin-contract v0.0.0-beta.5, and `SHA256SUMS` over both. Nothing is published to npm.
+- **Publishes:** the GitHub Release at tag `v0.0.0-beta.8`: the plugin tarball
+  `we-the-rebel-alliance-jira-plugin-0.0.0-beta.8.tgz` at version 0.0.0-beta.8 with capabilities manifest schema v2,
+  `conformance.json` from plugin-contract v0.0.0-beta.8, and `SHA256SUMS` over both. Nothing is published to npm.
 - **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.6.7), with OpenCode 2.6.7 the supported beta target,
   `tested` empty pending release qualification, and other versions starting and reporting untested status, refusing
-  only when a required API is missing; `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta.5, at commit
-  `3081bcae078bbaa07cdee097e6dc96427004bce5`; and Atlassian's Jira MCP server
+  only when a required API is missing; `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta.8, at commit
+  `e8a2dbce6b531a683e8015b1d7c0f1b91029b831`; and Atlassian's Jira MCP server
   at `https://mcp.atlassian.com/v2/mcp?tools=all` through OpenCode's MCP transport. It calls no Jira REST API directly.
   This connector is Jira only and reaches no other Atlassian product.
 - **Run by:** the OpenCode hosts that install it: the host that serves a team and a person's own OpenCode. `deploy`
@@ -79,7 +79,7 @@ owner and alias list of an account, and the plugin's status. Raw pass-through to
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.5/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.8/docs/reference/presentation.md).
 The host chooses an available account method and verifies the selected account after approval.
 Show only the scopes the current connection requests, then the scopes the provider actually grants.
 
@@ -110,7 +110,7 @@ Show only the scopes the current connection requests, then the scopes the provid
 
 ```sh
 # Install the plugin, then restart OpenCode.
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.7
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.0-beta.8
 ```
 
 Open `/mcps`, choose `jira` (or `jira-<alias>`) and sign in, or run `opencode mcp auth jira`. In an app that has no `/mcps`, open its list of MCP servers in the settings and sign in there. Then run `/jira` for the state and the next step. Ask the agent for a work item by key, call
@@ -300,7 +300,7 @@ tests, `plugin-kit check` and the pack test. The host-binding steps take one rep
 
 ## Release
 
-`v0.0.0-beta.7` is a beta release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
+`v0.0.0-beta.8` is a beta release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
 `release.yml`. Nothing is published to npm: a consumer pins the tag, and the committed `dist/` is what the tag installs.
 
 ## Licence

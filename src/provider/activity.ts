@@ -358,14 +358,14 @@ export async function readActivity(read: Read, alias: string, input: unknown, no
   const need = request.limit + 1
   const reads: { site: Site; from: Position; result: SiteRead }[] = []
   const failedSites: { site: Site; from: Position }[] = []
-  const failed: { external_id: string; code: string; retryAfterSec?: number }[] = []
+  const failed: { external_id: string; code: string; retryAfterSec?: number; kept: true }[] = []
   for (const entry of sites) {
     const from = state.sites.get(entry.cloudId) ?? { t: state.start, i: "" }
     try {
       reads.push({ site: entry, from, result: await siteChanges(read, alias, entry, from, now, end, need) })
     } catch (error) {
-      // One site the provider cannot answer this time is a failed[] entry: the other sites' events are still delivered,
-      // and this site's position stays where it was, so the next read retries it.
+      // One site the provider cannot answer this time is a failed[] entry with kept: true: the other sites' events are
+      // still delivered, and this site's position stays in the cursor so the next read retries it.
       failedSites.push({ site: entry, from })
       const retryAfterSec =
         error instanceof SourceError && typeof error.retryAfterSec === "number" && Number.isSafeInteger(error.retryAfterSec) && error.retryAfterSec >= 0
@@ -375,6 +375,7 @@ export async function readActivity(read: Read, alias: string, input: unknown, no
         external_id: entry.cloudId,
         code: error instanceof SourceError ? (errorCodeOf(error.code) ?? "UNAVAILABLE") : "UNAVAILABLE",
         ...(retryAfterSec === undefined ? {} : { retryAfterSec }),
+        kept: true,
       })
     }
   }
@@ -421,7 +422,8 @@ export async function readActivity(read: Read, alias: string, input: unknown, no
     const current = positions.get(entry.site.cloudId) ?? entry.from
     if (end > current.t) positions.set(entry.site.cloudId, { t: end, i: "" })
   }
-  const more = failed.length > 0 || consumed < merged.length || reads.some((entry) => !entry.result.exhausted)
+  // A failed site stays in the cursor with kept: true so the next poll retries it; do not set more: true only for failures.
+  const more = consumed < merged.length || reads.some((entry) => !entry.result.exhausted)
   const cursor = encodeState(binding, { start: state.start, sites: positions })
   return eventsListResult({ source: SOURCE, account: alias, owner: who.owner }, listed.map((change) => change.event), cursor, more, {
     refused,

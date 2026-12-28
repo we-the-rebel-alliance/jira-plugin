@@ -53,7 +53,7 @@ describe("the packed tarball", () => {
     expect(paths.some((path) => path.startsWith("fixtures/") || path.startsWith("node_modules/") || path.endsWith(".ts"))).toBe(false)
     const notice = execFileSync("tar", ["-xOzf", join(work, packed.filename), "package/NOTICE"], { cwd: work, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 })
     expect(notice).toContain("yaml 2.9.1 (ISC)")
-    expect(notice).toContain("@we-the-rebel-alliance/plugin-contract 0.0.0-beta.5 (MIT)")
+    expect(notice).toContain("@we-the-rebel-alliance/plugin-contract 0.0.0-beta.8 (MIT)")
     expect(notice).toContain("zod 4.6.7 (MIT)")
     expect(notice).toContain("Public Suffix List (MPL-2.0)")
     expect(packed.size).toBeLessThan(320 * 1024)
@@ -94,26 +94,33 @@ describe("the packed tarball", () => {
       mkdirSync(join(project, "node_modules", "@opencode"), { recursive: true })
       symlinkSync(join(root, "node_modules", "@opencode", "plugin"), join(project, "node_modules", "@opencode", "plugin"))
 
-      const host = await createHost({
-        directory: installed,
-        version: "2.6.7",
-        pluginId: "jira",
-        options: { access: "all", accounts: { work: {}, personal: {} } },
-      })
+      const previousStateHome = process.env.XDG_STATE_HOME
+      process.env.XDG_STATE_HOME = env.XDG_STATE_HOME
       try {
-        expect(host.failure).toBeUndefined()
-        expect(host.definition?.id).toBe("jira")
-        // Every method the installed manifest declares and the register owns is a tool, named in the plugin's
-        // namespace: the pass-through MCP rows belong to the vendor's server and register none.
-        const own = Object.keys(pkg.capabilities.methods)
-          .filter((method) => !method.startsWith("mcp:"))
-          .map((method) => `jira_${method}`)
-          .sort()
-        expect(host.tools.map((tool) => tool.id).sort()).toEqual(own)
-        const answer = await host.call("status", {})
-        expect(answer.ok).toBe(true)
+        const host = await createHost({
+          directory: installed,
+          version: "2.6.7",
+          pluginId: "jira",
+          options: { access: "all", accounts: { work: {}, personal: {} } },
+        })
+        try {
+          expect(host.failure).toBeUndefined()
+          expect(host.definition?.id).toBe("jira")
+          // Every method the installed manifest declares and the register owns is a tool, named in the plugin's
+          // namespace: the pass-through MCP rows belong to the vendor's server and register none.
+          const own = Object.keys(pkg.capabilities.methods)
+            .filter((method) => !method.startsWith("mcp:"))
+            .map((method) => `jira_${method}`)
+            .sort()
+          expect(host.tools.map((tool) => tool.id).sort()).toEqual(own)
+          const answer = await host.call("status", {})
+          expect(answer.ok).toBe(true)
+        } finally {
+          await host.close()
+        }
       } finally {
-        await host.close()
+        if (previousStateHome === undefined) delete process.env.XDG_STATE_HOME
+        else process.env.XDG_STATE_HOME = previousStateHome
       }
     },
   )

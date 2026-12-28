@@ -70,9 +70,9 @@ caller's input schema and a builder that checks the input and answers the one ca
 
 ## What is cached
 
-- **Per-alias owner.** The last `atlassianUserInfo` owner a `probe`, `accounts_list` or `events_list` page read, in
-  memory, for `status`. Status never calls Atlassian. A page always reads the owner itself, so the cache can label
-  status but never an event.
+- **Per-alias owner.** The last `atlassianUserInfo` owner a `probe`, `accounts_list` or `events_list` page read,
+  persisted per alias under `$XDG_STATE_HOME/jira/owners/` (mode `0600`, atomic write, no secrets), for `status`. Status
+  never calls Atlassian. A page always reads the owner itself, so the cache can label status but never an event.
 - **No content.** Work items, pages and cursors are not cached: the cursor is the consumer's, and every read asks the
   provider.
 - **No credential.** The plugin never holds one.
