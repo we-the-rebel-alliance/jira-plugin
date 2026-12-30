@@ -33,14 +33,14 @@ signed-in account, and commits recheck both and the profile.
 ## Publishes
 
 A release is the GitHub Release at an annotated tag `v<version>` on a `master` commit whose CI passed.
-`v0.0.11` is a release for OpenCode 2.6.7; it carries:
+`v0.0.12` is a release for OpenCode 2.6.7; it carries:
 
-- `we-the-rebel-alliance-jira-plugin-0.0.11.tgz`, the `npm pack` of the plugin at version 0.0.11, with
+- `we-the-rebel-alliance-jira-plugin-0.0.12.tgz`, the `npm pack` of the plugin at version 0.0.12, with
   capabilities manifest schema v2. It holds the committed `dist/index.js`, the skills, the assets and the licence files.
 - `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.8.3.
 - `SHA256SUMS`, the SHA-256 hashes of the tarball and `conformance.json`.
 
-Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.11`; the
+Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.12`; the
 committed `dist/` is what the tag installs, so an install builds nothing.
 
 ## Consumes

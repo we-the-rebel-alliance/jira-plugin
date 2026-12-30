@@ -151,9 +151,9 @@ describe("the contract pin", () => {
 })
 
 describe("the install line", () => {
-  test("names the beta target tag and claims no absence of releases", () => {
+  test("names the release tag and claims no absence of releases", () => {
     const text = read("README.md")
-    expect(text).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.11")
+    expect(text).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.12")
     expect(text).not.toMatch(/no release/i)
     expect(text).not.toMatch(/there is no release/i)
   })
@@ -195,5 +195,12 @@ describe("model-facing text", () => {
     expect(text).toContain("Confluence")
     expect(text).toMatch(/say once/i)
     expect(text).toMatch(/Do not search Jira for a stand-in/i)
+  })
+
+  test("the skills cover every declared source and action", () => {
+    const jira = read("skills/jira/SKILL.md")
+    for (const source of manifest.sources) expect(jira, `skills/jira/SKILL.md has no ${source.id} source`).toContain(source.id)
+    const write = read("skills/jira-write/SKILL.md")
+    for (const action of manifest.actions) expect(write, `skills/jira-write/SKILL.md has no ${action.id} action`).toContain(action.id)
   })
 })

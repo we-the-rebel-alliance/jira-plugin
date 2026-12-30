@@ -251,8 +251,9 @@ A preview checks the input and that the action's vendor tool is available to the
 profile's site, or the only Jira site the sign-in reaches), binds that membership and the signed-in provider account,
 and answers the plan with `site` and `binding`; it never calls a write tool. Several sites and no choice is refused at
 the preview with `INPUT_INVALID` and a next step listing them, never guessed. A commit rechecks the profile, signed-in
-account and site membership with those same read operations inside its own grant, then asserts its own write tool; a
-malformed or missing `site` in the plan is refused with `PLAN_INVALID`, never quietly replaced by the only site. A
+account and site membership with those same read operations inside its own fenced rules, then asserts its own write
+tool; a malformed or missing `site` in the plan is refused with `PLAN_INVALID`, never quietly replaced by the only site.
+A
 changed profile or lost site membership is `PLAN_INVALID`, and a changed signed-in account is `ACCOUNT_MISMATCH`.
 Permissions are allow-by-default under `all`; `ask-changes` asks before every commit, `read-only` denies commits, and an
 explicit user rule or manifest `effect: "deny"` always applies. If the person declines a change, no commit runs; a
@@ -299,9 +300,9 @@ remove the credential in OpenCode's own connection settings.
 
 ### The pass-through MCP tools
 
-The `mcp:<tool>` rows are Atlassian's own tools, one server per alias. This plugin declares their class so access and grants
+The `mcp:<tool>` rows are Atlassian's own tools, one server per alias. This plugin declares their class so access rules
 can treat them correctly, but it registers no tool and no handler for them: the vendor's server owns their schemas and
-their calls. The alias selects the server, so a rule or grant for `work` never reaches `personal`'s tools.
+their calls. The alias selects the server, so a rule for `work` never reaches `personal`'s tools.
 
 - **read:** search and read work items, boards, sprints, dashboards, filters, projects, versions, statuses, users,
   comments, changelogs, worklogs, link types, remote links and attachment metadata. These stay under the read rules.

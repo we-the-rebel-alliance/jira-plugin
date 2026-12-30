@@ -2,13 +2,13 @@
 
 ## What a release is
 
-A release is an annotated tag `v<version>` on a `master` commit whose CI passed. `v0.0.11` is a release for
+A release is an annotated tag `v<version>` on a `master` commit whose CI passed. `v0.0.12` is a release for
 OpenCode 2.6.7. The version is the one in `package.json`.
 
 Releases are not published to npm. A consumer pins the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.11
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.12
 ```
 
 The committed `dist/` is what the tag installs, so an install needs no build.

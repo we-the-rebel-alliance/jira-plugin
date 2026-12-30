@@ -2,7 +2,7 @@
 
 ## Before you start
 
-- OpenCode 2.6.7, the release this beta supports. Another OpenCode version is not refused: the plugin starts and
+- OpenCode 2.6.7, the release this plugin supports. Another OpenCode version is not refused: the plugin starts and
   `status` reports it as untested. Only a missing host function refuses, naming it. `allowUntestedHost` is accepted and
   has no effect. `tested` stays empty until binary verification of 2.6.7 exists.
 - A Jira Cloud site, and a person who can sign in to it.
@@ -10,14 +10,14 @@
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.11
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.12
 ```
 
 Or name it in the OpenCode configuration:
 
 ```json
 {
-  "plugins": [{ "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.11" }]
+  "plugins": [{ "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.12" }]
 }
 ```
 
@@ -51,7 +51,7 @@ Name each account alias in `options.accounts`:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.11",
+      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.12",
       "options": {
         "access": "ask-changes",
         "accounts": {
