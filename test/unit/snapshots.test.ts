@@ -8,7 +8,13 @@ import { handlerDeps, methodCall, TEST_OPTIONS } from "../support/deps.ts"
 
 interface Snapshot {
   readonly account: string
-  readonly data: { readonly columns: readonly { key: string; label: string }[]; readonly rows: readonly Record<string, unknown>[]; readonly truncated: boolean }
+  readonly data: {
+    readonly columns: readonly { key: string; label: string }[]
+    readonly rows: readonly Record<string, unknown>[]
+    readonly truncated: boolean
+    readonly items: readonly Record<string, unknown>[]
+    readonly editable: boolean
+  }
   readonly asOf: string
   readonly trust: string
 }
@@ -45,9 +51,17 @@ describe("the issues snapshot", () => {
 
   test("an account with no site is refused with the option that names one", async () => {
     const { handlers } = handlerDeps(new FakeJira(), { access: "all", accounts: { work: {}, personal: {} } })
-    const error = await refusal(handlers.issues_read.run({ source: "issues" }, methodCall("work")))
-    expect(error.refusal.code).toBe("OPTIONS_INVALID")
-    expect(error.refusal.next).toContain("options.accounts.work.site")
+    for (const [method, source] of [
+      ["issues_read", "issues"],
+      ["sprints_read", "sprints"],
+      ["boards_read", "boards"],
+      ["versions_read", "versions"],
+      ["filters_read", "filters"],
+    ] as const) {
+      const error = await refusal(handlers[method].run({ source }, methodCall("work")))
+      expect(error.refusal.code, method).toBe("OPTIONS_INVALID")
+      expect(error.refusal.next, method).toContain("options.accounts.work.site")
+    }
   })
 
   test("another source's name is SOURCE_UNKNOWN", async () => {
@@ -112,6 +126,66 @@ describe("the sprints snapshot", () => {
   })
 })
 
+describe("the boards, versions and filters snapshots", () => {
+  test("boards_read answers the visible boards as a table and checks the site", async () => {
+    const { handlers, fake } = handlerDeps()
+    const answer = (await handlers.boards_read.run({ source: "boards" }, methodCall("work"))) as Snapshot
+    expect(answer.account).toBe("work")
+    expect(answer.asOf).toBe(new Date(NOW).toISOString())
+    expect(answer.trust).toBe("untrusted")
+    if (!("columns" in answer.data)) throw new Error("boards_read did not answer a table")
+    expect(answer.data.columns.map((column) => column.key)).toEqual(["id", "name", "type", "project"])
+    expect(answer.data.rows).toEqual([{ id: "7", name: "Ops board", type: "scrum", project: null }])
+    expect(fake.calls.map((entry) => entry.tool)).toEqual(["getAccessibleAtlassianResources", "listJiraBoards"])
+    const error = await refusal(handlers.boards_read.run({ source: "versions" }, methodCall("work")))
+    expect(error.refusal.code).toBe("SOURCE_UNKNOWN")
+  })
+
+  test("versions_read answers project versions as a table across the site's projects", async () => {
+    const { handlers, fake } = handlerDeps()
+    const answer = (await handlers.versions_read.run({ source: "versions" }, methodCall("work"))) as Snapshot
+    if (!("columns" in answer.data)) throw new Error("versions_read did not answer a table")
+    expect(answer.data.columns.map((column) => column.key)).toEqual(["project", "id", "name", "released", "archived", "release_date"])
+    expect(answer.data.rows).toEqual([
+      { project: "OPS", id: "OPS-v1", name: "1.0.0", released: "true", archived: "false", release_date: "2026-11-01" },
+      { project: "OPS", id: "OPS-v2", name: "1.1.0", released: "false", archived: "false", release_date: "2026-12-01" },
+    ])
+    expect(fake.calls.map((entry) => entry.tool)).toEqual(["getAccessibleAtlassianResources", "listJiraProjects", "getJiraProjectVersions"])
+    expect(fake.calls.find((entry) => entry.tool === "getJiraProjectVersions")?.input).toEqual({
+      cloudId: "11111111-1111-4111-8111-111111111101",
+      projectIdOrKey: "OPS",
+      maxResults: 50,
+    })
+  })
+
+  test("filters_read answers the contract's list output and refuses another source name", async () => {
+    const { handlers, fake } = handlerDeps()
+    const answer = (await handlers.filters_read.run({ source: "filters" }, methodCall("work"))) as Snapshot
+    expect(answer.account).toBe("work")
+    expect(answer.asOf).toBe(new Date(NOW).toISOString())
+    expect(answer.trust).toBe("untrusted")
+    expect(answer.data).toEqual({
+      items: [{ id: "10001", text: "My open issues", note: "assignee = currentUser() AND statusCategory != Done" }],
+      editable: false,
+    })
+    expect(fake.calls.map((entry) => entry.tool)).toEqual(["getAccessibleAtlassianResources", "listJiraFilters"])
+    const error = await refusal(handlers.filters_read.run({ source: "boards" }, methodCall("work")))
+    expect(error.refusal.code).toBe("SOURCE_UNKNOWN")
+  })
+
+  test("a malformed answer from a new snapshot tool is UNAVAILABLE", async () => {
+    const { deps } = handlerDeps()
+    const base = deps.provider
+    const handlersWith = (await import("../../src/handlers/index.ts")).createHandlers({
+      ...deps,
+      provider: { ...base, call: async (alias, tool, input, context) => (tool === "listJiraFilters" ? { data: { nope: true } } : base.call(alias, tool, input, context)) },
+    })
+    const error = await handlersWith.filters_read.run({ source: "filters" }, methodCall("work")).catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(RegisterError)
+    expect((error as RegisterError).refusal.code).toBe("UNAVAILABLE")
+  })
+})
+
 describe("the site boundary for snapshots", () => {
   test("a configured site that is another Atlassian product is refused before any Jira read", async () => {
     const fake = new FakeJira()
@@ -121,12 +195,18 @@ describe("the site boundary for snapshots", () => {
       sites: [{ cloudId: "11111111-1111-4111-8111-111111111101", url: "https://acme-work.atlassian.net", products: ["confluence"], issues: [] }],
     })
     const { handlers } = handlerDeps(fake)
-    for (const [method, handler] of [["issues_read", handlers.issues_read], ["sprints_read", handlers.sprints_read]] as const) {
-      const error = await refusal(handler.run({ source: method === "issues_read" ? "issues" : "sprints" }, methodCall("work")))
-      expect(error.refusal.code).toBe("OPTIONS_INVALID")
-      expect(error.refusal.message).toContain("not a Jira site")
+    for (const [method, source] of [
+      ["issues_read", "issues"],
+      ["sprints_read", "sprints"],
+      ["boards_read", "boards"],
+      ["versions_read", "versions"],
+      ["filters_read", "filters"],
+    ] as const) {
+      const error = await refusal(handlers[method].run({ source }, methodCall("work")))
+      expect(error.refusal.code, method).toBe("OPTIONS_INVALID")
+      expect(error.refusal.message, method).toContain("not a Jira site")
     }
-    expect(fake.calls.map((entry) => entry.tool)).toEqual(["getAccessibleAtlassianResources", "getAccessibleAtlassianResources"])
+    expect(fake.calls.map((entry) => entry.tool)).toEqual(Array.from({ length: 5 }, () => "getAccessibleAtlassianResources"))
   })
 })
 
@@ -282,7 +362,7 @@ describe("the table builder", () => {
 
 test("the snapshots take the account alias and no site input of their own", async () => {
   const { handlers } = handlerDeps(new FakeJira(), TEST_OPTIONS)
-  for (const handler of [handlers.issues_read, handlers.sprints_read]) {
+  for (const handler of [handlers.issues_read, handlers.sprints_read, handlers.boards_read, handlers.versions_read, handlers.filters_read]) {
     const properties = (handler.input as { properties: Record<string, unknown> }).properties
     expect(Object.keys(properties)).toEqual(["source"])
   }

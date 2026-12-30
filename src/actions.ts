@@ -23,6 +23,10 @@ const ACTION_TOOLS = {
   issueLink: "createJiraIssueLink",
   issueWatch: "watchJiraIssue",
   issueDelete: "deleteJiraIssue",
+  commentUpdate: "addOrEditJiraIssueComment",
+  issueAssign: "editJiraIssue",
+  sprintUpdate: "manageJiraSprint",
+  versionCreate: "manageJiraProjectVersion",
 } as const
 
 /** The input a commit builds and the preview shows: one vendor tool and its input, and nothing else. */
@@ -166,6 +170,45 @@ const STARTED = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-
 
 /** A time spent Jira reads, such as `2h 30m` or `1d`: at most two components, and a known unit each. */
 const SPENT = /^(?:\d+(?:\.\d+)?[wdhm](?:\s+\d+(?:\.\d+)?[wdhm])?|\d+)$/
+
+/** A date Jira's version tool reads: `yyyy-mm-dd`. */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
+
+/** A positive integer field, or undefined when absent; refused when not a positive integer. */
+function positiveInt(input: Readonly<Record<string, unknown>>, key: string): number | undefined {
+  const raw = given(input, key)
+  if (raw === undefined) return undefined
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) {
+    throw no("INPUT_INVALID", `${key} must be a positive integer`, `Pass ${key} as a whole number of at least 1.`)
+  }
+  return raw
+}
+
+/** A boolean field, or undefined when absent; refused when not a boolean. */
+function booleanField(input: Readonly<Record<string, unknown>>, key: string): boolean | undefined {
+  const raw = given(input, key)
+  if (raw === undefined) return undefined
+  if (typeof raw !== "boolean") throw no("INPUT_INVALID", `${key} must be true or false`, `Pass ${key} as a boolean.`)
+  return raw
+}
+
+/** A story-points map: bounded issue keys to finite non-negative numbers. */
+function storyPointsOf(input: Readonly<Record<string, unknown>>, key: string): Readonly<Record<string, number>> | undefined {
+  const raw = given(input, key)
+  if (raw === undefined) return undefined
+  if (!isRecord(raw)) throw no("INPUT_INVALID", `${key} must be an object mapping issue keys to numbers`, `Pass ${key} as { "OPS-42": 3 }.`)
+  const entries = Object.entries(raw)
+  if (entries.length > 50) throw no("INPUT_INVALID", `${key} has ${entries.length} entries, over 50`, `Pass at most 50 entries in ${key}.`)
+  const kept: Record<string, number> = {}
+  for (const [issue, value] of entries) {
+    if (!ISSUE_KEY.test(issue)) throw no("INPUT_INVALID", `${key} names ${JSON.stringify(issue)}, which is not a Jira issue key`, "Use issue keys such as OPS-42 as the map's keys.")
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+      throw no("INPUT_INVALID", `${key} value for ${issue} is not a non-negative number`, "Pass each estimate as a number of zero or more.")
+    }
+    kept[issue] = value
+  }
+  return kept
+}
 
 /** What the site field says, on an action's input, so action schemas never drift. */
 const SITE_DESCRIPTION = "The Jira cloud id to write to. Omit it to use the alias profile's site, or the only Jira site the sign-in reaches; the preview checks the site."
@@ -493,8 +536,252 @@ const ISSUE_DELETE: TypedAction = {
       : `Delete ${String(request["issue"])} ("${issueTitle}") on Jira site ${siteId}.`,
 }
 
+const COMMENT_UPDATE: TypedAction = {
+  id: "jira.comment-update",
+  suffix: "comment_update",
+  what: "edit an existing Jira comment",
+  reaches: "everyone who can see the work item is shown the revised text, and every account the comment mentions is emailed again",
+  pinnedSignIn: true,
+  input: {
+    type: "object",
+    properties: {
+      issue: ISSUE,
+      comment_id: { type: "string", title: "Comment id", minLength: 1, maxLength: 128, description: "The id of the existing comment to edit, as listJiraIssueComments returns it." },
+      body: { type: "string", title: "Comment", minLength: 1, maxLength: 32767, description: "The comment's revised text, as Markdown, exactly as it will replace the old body." },
+      format: { type: "string", title: "Format", enum: ["markdown", "html"], description: "The body's format; Markdown by default." },
+      site: SITE,
+    },
+    required: ["issue", "comment_id", "body"],
+    additionalProperties: false,
+  },
+  build: (input) => {
+    const issue = issueKey(input, "issue")
+    const commentId = bounded(input, "comment_id", 128)
+    if (commentId === undefined) throw no("INPUT_INVALID", "comment_id must be a non-empty string", "Pass the existing comment's id as comment_id.")
+    const body = bounded(input, "body", 32767)
+    if (body === undefined) throw no("INPUT_INVALID", "body must be a non-empty string", "Pass the revised comment text as body.")
+    const format = input["format"]
+    if (format !== undefined && format !== "markdown" && format !== "html") {
+      throw no("INPUT_INVALID", `format ${JSON.stringify(format)} is not markdown or html`, "Pass format as markdown or html, or leave it out.")
+    }
+    const html = format === "html"
+    return {
+      request: { issue, comment_id: commentId, body, ...(format === undefined ? {} : { format }) },
+      call: {
+        tool: ACTION_TOOLS.commentUpdate,
+        input: { issueIdOrKey: issue, commentId, commentBody: body, ...(html ? { contentFormat: "html" } : {}) },
+      },
+    }
+  },
+  changeSummary: (request, siteId) => `Update comment ${String(request["comment_id"])} on ${String(request["issue"])} on Jira site ${siteId}.`,
+}
+
+const ISSUE_ASSIGN: TypedAction = {
+  id: "jira.issue-assign",
+  suffix: "issue_assign",
+  what: "assign or unassign a Jira work item",
+  reaches: "everyone who can see the work item, and its new assignee is emailed",
+  pinnedSignIn: true,
+  input: {
+    type: "object",
+    properties: {
+      issue: ISSUE,
+      assignee: {
+        type: "object",
+        title: "Assignee",
+        properties: {
+          id: { type: "string", title: "Account id", minLength: 1, maxLength: 255 },
+          name: { type: "string", title: "Name", minLength: 1, maxLength: 255, description: "An email or display name Jira resolves among the project's assignable users." },
+        },
+        additionalProperties: false,
+        description: "The person to assign it to; pass id or name, never both.",
+      },
+      unassign: { type: "boolean", title: "Unassign", description: "True to clear the assignee; omit or false to assign someone." },
+      site: SITE,
+    },
+    required: ["issue"],
+    additionalProperties: false,
+  },
+  build: (input) => {
+    const issue = issueKey(input, "issue")
+    const assignee = personOf(input, "assignee")
+    const clear = booleanField(input, "unassign") === true
+    if (assignee !== undefined && clear) throw no("INPUT_INVALID", "the change names both an assignee and unassign", "Pass assignee to assign someone, or unassign: true to clear it, not both.")
+    if (assignee === undefined && !clear) throw no("INPUT_INVALID", "the change names neither an assignee nor unassign", "Pass assignee as { id } or { name }, or unassign: true.")
+    const value = clear ? null : "id" in assignee! ? { accountId: String(assignee!["id"]) } : String(assignee!["name"])
+    return {
+      request: { issue, ...(assignee === undefined ? { unassign: true } : { assignee }) },
+      call: { tool: ACTION_TOOLS.issueAssign, input: { issueIdOrKey: issue, fields: { assignee: value } } },
+    }
+  },
+  changeSummary: (request, siteId) => `${request["unassign"] === true ? "Unassign" : "Assign"} ${String(request["issue"])} on Jira site ${siteId}.`,
+}
+
+const SPRINT_UPDATE: TypedAction = {
+  id: "jira.sprint-update",
+  suffix: "sprint_update",
+  what: "change a Jira sprint",
+  reaches: "every board and report that shows the sprint, and the people working on its issues",
+  pinnedSignIn: true,
+  input: {
+    type: "object",
+    properties: {
+      action: { type: "string", title: "Action", enum: ["create", "addIssues", "start", "update", "close"], description: "The sprint lifecycle step: create, addIssues, start, update or close." },
+      board_id: { type: "integer", title: "Board id", minimum: 1, description: "The numeric board id. Required for create; listJiraBoards lists boards." },
+      sprint_id: { type: "integer", title: "Sprint id", minimum: 1, description: "The numeric sprint id. Required for addIssues, start, update and close; listJiraBoardSprints lists sprints." },
+      name: { type: "string", title: "Name", maxLength: 255, description: "The sprint's name. Required for create." },
+      goal: { type: "string", title: "Goal", maxLength: 1024, description: "The sprint's goal." },
+      start_date: { type: "string", title: "Start", maxLength: 64, description: "The sprint's start time, as an ISO 8601 time with a zone." },
+      end_date: { type: "string", title: "End", maxLength: 64, description: "The sprint's end time, as an ISO 8601 time with a zone." },
+      issues: { type: "array", title: "Issues", maxItems: 50, items: { type: "string", title: "Issue", maxLength: 200 }, description: "The work item keys to move into the sprint for addIssues or start." },
+      story_points: { type: "object", title: "Story points", description: "Optional issue key to estimate map applied before adding issues or starting.", additionalProperties: { type: "number", title: "Points" } },
+      site: SITE,
+    },
+    required: ["action"],
+    additionalProperties: false,
+  },
+  build: (input) => {
+    const action = bounded(input, "action", 32) as string | undefined
+    if (action === undefined || !["create", "addIssues", "start", "update", "close"].includes(action)) {
+      throw no("INPUT_INVALID", `action ${JSON.stringify(input["action"])} is not a Jira sprint action`, "Pass action as create, addIssues, start, update or close.")
+    }
+    const boardId = positiveInt(input, "board_id")
+    const sprintId = positiveInt(input, "sprint_id")
+    const name = bounded(input, "name", 255)
+    const goal = bounded(input, "goal", 1024)
+    const startDate = bounded(input, "start_date", 64)
+    const endDate = bounded(input, "end_date", 64)
+    if (startDate !== undefined && !STARTED.test(startDate)) throw no("INPUT_INVALID", `start_date ${JSON.stringify(startDate)} is not an ISO 8601 time with a zone`, "Pass start_date as a time such as 2026-01-01T09:00:00.000+0000.")
+    if (endDate !== undefined && !STARTED.test(endDate)) throw no("INPUT_INVALID", `end_date ${JSON.stringify(endDate)} is not an ISO 8601 time with a zone`, "Pass end_date as a time such as 2026-01-01T09:00:00.000+0000.")
+    const issueKeys = textsOf(input, "issues", 50, 200)
+    if (issueKeys !== undefined) for (const key of issueKeys) if (!ISSUE_KEY.test(key)) throw no("INPUT_INVALID", `issues entry ${JSON.stringify(key)} is not a Jira issue key`, "Pass issues as work item keys such as OPS-42.")
+    const storyPoints = storyPointsOf(input, "story_points")
+    if (action === "create") {
+      if (boardId === undefined) throw no("INPUT_INVALID", "create requires board_id", "Pass the numeric board id as board_id.")
+      if (name === undefined) throw no("INPUT_INVALID", "create requires name", "Pass the sprint's name as name.")
+    } else if (sprintId === undefined) {
+      throw no("INPUT_INVALID", `${action} requires sprint_id`, "Pass the numeric sprint id as sprint_id.")
+    }
+    if (action === "addIssues" && (issueKeys === undefined || issueKeys.length === 0)) {
+      throw no("INPUT_INVALID", "addIssues requires issues", "Pass the work item keys as issues.")
+    }
+    if (sprintId !== undefined && boardId !== undefined && action !== "create") {
+      throw no("INPUT_INVALID", "board_id is only used with create", "Leave board_id out for this sprint action.")
+    }
+    const request = {
+      action,
+      ...(boardId === undefined ? {} : { board_id: boardId }),
+      ...(sprintId === undefined ? {} : { sprint_id: sprintId }),
+      ...(name === undefined ? {} : { name }),
+      ...(goal === undefined ? {} : { goal }),
+      ...(startDate === undefined ? {} : { start_date: startDate }),
+      ...(endDate === undefined ? {} : { end_date: endDate }),
+      ...(issueKeys === undefined ? {} : { issues: issueKeys }),
+      ...(storyPoints === undefined ? {} : { story_points: storyPoints }),
+    }
+    return {
+      request,
+      call: {
+        tool: ACTION_TOOLS.sprintUpdate,
+        input: {
+          action,
+          ...(boardId === undefined ? {} : { boardId }),
+          ...(sprintId === undefined ? {} : { sprintId }),
+          ...(name === undefined ? {} : { name }),
+          ...(goal === undefined ? {} : { goal }),
+          ...(startDate === undefined ? {} : { startDate }),
+          ...(endDate === undefined ? {} : { endDate }),
+          ...(issueKeys === undefined ? {} : { issueIdsOrKeys: issueKeys }),
+          ...(storyPoints === undefined ? {} : { storyPoints }),
+        },
+      },
+    }
+  },
+  changeSummary: (request, siteId) =>
+    `Sprint ${String(request["action"])}${request["sprint_id"] === undefined ? "" : ` on sprint ${String(request["sprint_id"])}`}${request["name"] === undefined ? "" : ` "${clipLine(String(request["name"]))}"`} on Jira site ${siteId}.`,
+}
+
+const VERSION_CREATE: TypedAction = {
+  id: "jira.version-create",
+  suffix: "version_create",
+  what: "create a Jira project version",
+  reaches: "the whole project's release list and filters, and the team who assign work to versions",
+  pinnedSignIn: true,
+  input: {
+    type: "object",
+    properties: {
+      project: { type: "string", title: "Project", minLength: 1, maxLength: 64, description: "The project key or numeric id, such as OPS." },
+      name: { type: "string", title: "Name", minLength: 1, maxLength: 255, description: "The version's name, such as v2.1.0." },
+      description: { type: "string", title: "Description", maxLength: 16384, description: "What the version includes." },
+      release_date: { type: "string", title: "Release date", maxLength: 10, description: "The release date as yyyy-mm-dd." },
+      start_date: { type: "string", title: "Start date", maxLength: 10, description: "The start date as yyyy-mm-dd." },
+      released: { type: "boolean", title: "Released", description: "Whether the version is released." },
+      archived: { type: "boolean", title: "Archived", description: "Whether the version is archived." },
+      driver: { type: "string", title: "Driver", maxLength: 128, description: "The Atlassian account id (AAID) of the version driver, not a display name." },
+      site: SITE,
+    },
+    required: ["project", "name"],
+    additionalProperties: false,
+  },
+  build: (input) => {
+    const project = bounded(input, "project", 64)
+    if (project === undefined) throw no("INPUT_INVALID", "project must be a non-empty string", "Pass the project's key or id as project.")
+    const name = bounded(input, "name", 255)
+    if (name === undefined) throw no("INPUT_INVALID", "name must be a non-empty string", "Pass the version's name as name.")
+    const description = bounded(input, "description", 16384)
+    const releaseDate = bounded(input, "release_date", 10)
+    if (releaseDate !== undefined && !DATE_ONLY.test(releaseDate)) throw no("INPUT_INVALID", `release_date ${JSON.stringify(releaseDate)} is not a yyyy-mm-dd date`, "Pass release_date as yyyy-mm-dd.")
+    const startDate = bounded(input, "start_date", 10)
+    if (startDate !== undefined && !DATE_ONLY.test(startDate)) throw no("INPUT_INVALID", `start_date ${JSON.stringify(startDate)} is not a yyyy-mm-dd date`, "Pass start_date as yyyy-mm-dd.")
+    const released = booleanField(input, "released")
+    const archived = booleanField(input, "archived")
+    const driver = bounded(input, "driver", 128)
+    const request = {
+      project,
+      name,
+      ...(description === undefined ? {} : { description }),
+      ...(releaseDate === undefined ? {} : { release_date: releaseDate }),
+      ...(startDate === undefined ? {} : { start_date: startDate }),
+      ...(released === undefined ? {} : { released }),
+      ...(archived === undefined ? {} : { archived }),
+      ...(driver === undefined ? {} : { driver }),
+    }
+    return {
+      request,
+      call: {
+        tool: ACTION_TOOLS.versionCreate,
+        input: {
+          action: "create",
+          projectIdOrKey: project,
+          name,
+          ...(description === undefined ? {} : { description }),
+          ...(releaseDate === undefined ? {} : { releaseDate }),
+          ...(startDate === undefined ? {} : { startDate }),
+          ...(released === undefined ? {} : { released }),
+          ...(archived === undefined ? {} : { archived }),
+          ...(driver === undefined ? {} : { driver }),
+        },
+      },
+    }
+  },
+  changeSummary: (request, siteId) => `Create version "${clipLine(String(request["name"]))}" in ${String(request["project"])} on Jira site ${siteId}.`,
+}
+
 /** Every typed action, in the order the manifest declares them. */
-const ACTIONS: readonly TypedAction[] = [COMMENT, ISSUE_CREATE, ISSUE_UPDATE, ISSUE_TRANSITION, WORKLOG_ADD, ISSUE_LINK, ISSUE_WATCH, ISSUE_DELETE]
+const ACTIONS: readonly TypedAction[] = [
+  COMMENT,
+  ISSUE_CREATE,
+  ISSUE_UPDATE,
+  ISSUE_TRANSITION,
+  WORKLOG_ADD,
+  ISSUE_LINK,
+  ISSUE_WATCH,
+  ISSUE_DELETE,
+  COMMENT_UPDATE,
+  ISSUE_ASSIGN,
+  SPRINT_UPDATE,
+  VERSION_CREATE,
+]
 
 /** The typed action a declared preview or commit method belongs to, by its `plan_` or `commit_` suffix. */
 export function actionForMethod(method: string): TypedAction | undefined {

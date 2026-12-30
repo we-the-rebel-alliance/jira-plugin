@@ -28,8 +28,9 @@ sign-in; one alias's token never reads another's sites or reaches another's pass
 `events_list` reads that site only; the read fails with `OPTIONS_INVALID` if the sign-in does not reach it. When it is
 unset, `events_list` reads every Jira site the sign-in reaches, up to eight.
 
-`issues_read` and `sprints_read` take the alias's `site` and require one: neither is a discovery read, so an alias with
-no `site` is refused with `OPTIONS_INVALID` and a next step naming the option. They check the configured cloud id against
+`issues_read`, `sprints_read`, `boards_read`, `versions_read` and `filters_read` take the alias's `site` and require one:
+none is a discovery read, so an alias with no `site` is refused with `OPTIONS_INVALID` and a next step naming the
+option. They check the configured cloud id against
 the Jira resources `getAccessibleAtlassianResources` lists, so a site for another product or one the sign-in does not
 reach is refused with `OPTIONS_INVALID` before a Jira read.
 
@@ -42,9 +43,8 @@ reachable sites and no chosen site is refused at the preview with `INPUT_INVALID
 the profile, the signed-in account and site membership before it writes; a change to any of them refuses the stale plan
 with `PLAN_INVALID` or `ACCOUNT_MISMATCH`.
 
-Pass-through read tools are not narrowed by `site`: their own `cloudId` input decides what they read. Raw non-read
-pass-through tools a typed action commits ask on every direct call; other
-pass-through tools follow their class, and changes covered by a typed action go through it.
+Pass-through read tools are not narrowed by `site`: their own `cloudId` input decides what they read. Every
+pass-through tool follows its class and the access level; changes covered by a typed action go through it.
 
 ## Sign-in and revocation
 
@@ -54,7 +54,7 @@ remove that Jira credential in OpenCode's own connection settings, then reload O
 
 ## Picking an account
 
-Pass `account` as the alias on the account-scoped methods: `events_list`, `probe`, both snapshots and every typed
+Pass `account` as the alias on the account-scoped methods: `events_list`, `probe`, all five snapshots and every typed
 action preview (`plan_*`, including `plan_revoke`). A typed action commit (`commit_*` and `revoke`) takes only
 `{ planId }`; passing `account` is refused with `PLAN_INVALID`. With two aliases and none named, an account-scoped call
 is refused with `ACCOUNT_REQUIRED`; an alias the plugin does not serve is `ACCOUNT_UNKNOWN`. `status` takes no account

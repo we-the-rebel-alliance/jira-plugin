@@ -12,9 +12,9 @@
 - The plugin itself makes no HTTP request, reads no local file for a call, and uploads nothing. `events_list`, `probe`,
   the snapshots and the typed actions read through the same MCP tools as any other call.
 - Attachment upload (`uploadAttachmentToJiraIssue`) and download (`downloadJiraIssueAttachment`) are raw pass-through
-  tools: `uploadAttachmentToJiraIssue` (`write`) and `createJiraIssueRemoteIssueLink` (`write`) ask every time even
-  when a saved rule allows the plugin, `downloadJiraIssueAttachment` (`export`) asks under `all` and `ask-changes`,
-  and all three are denied under `read-only`. Attachment metadata stays readable through the vendor's read tools.
+  tools: upload and `createJiraIssueRemoteIssueLink` are `write`, and download is `export`. They follow their class:
+  allowed by default under `all` unless a user rule denies or asks, asked under `ask-changes`, and denied under
+  `read-only`. Attachment metadata stays readable through the vendor's read tools.
 - A page's links point only at `*.atlassian.net` hosts. A link elsewhere is dropped from the event.
 
 ## Scopes
@@ -58,7 +58,7 @@ refuse with `UNAVAILABLE` and say so; use OpenCode's own sign-out or credential 
 
 ## Typed actions and the pass-through tools
 
-The plugin declares eight typed actions plus `jira.revoke`, each with a preview and a commit. Every other change would
+The plugin declares twelve typed actions plus `jira.revoke`, each with a preview and a commit. Every other change would
 be a raw pass-through tool of Atlassian's own server, and those non-read tools follow their class. The two differ in what the
 plugin can see:
 
@@ -74,20 +74,21 @@ plugin can see:
   separate tested undo action; none is claimed here.
 - **A pass-through `mcp:` tool** is the vendor's own call: its schema and its call belong to that server, and the plugin
   cannot plan it, preview it or nudge an app after it. Read pass-through tools stay available under the read rules.
-  Non-read pass-through tools follow their class and the access rules, except that the eight raw tools a typed action
-  commits carry `effect: "ask"` (only a commit's own fresh inner call id runs without a second question), and
-  `uploadAttachmentToJiraIssue` and `createJiraIssueRemoteIssueLink` ask every time even when a saved rule allows the
-  plugin.
+  Non-read pass-through tools follow their class and the access rules, including the action-backed raw tools and the
+  attachment tools.
 
 What the plugin controls, for both, is the classification and the access rules:
 
-- every typed commit and `revoke` carries `effect: "ask"`, so it asks even under `all`; `revoke` then refuses;
-- `ask-changes` asks before every permitted write, send, delete, admin and export action, per alias;
-- `read-only` denies them, and a non-read RPC method is refused even with a confirmation;
+- permissions are allow-by-default under `all`: every non-denied method and tool runs without a forced prompt;
+- an explicit user OpenCode rule (`ask` or `deny`) and a manifest `effect: "deny"` always apply;
+- `ask-changes` asks before every mutating method and pass-through tool, per alias;
+- `read-only` denies every mutating call, and a non-read RPC method is refused even with a confirmation;
+- `revoke` refuses with `UNAVAILABLE` because OpenCode holds the sign-in;
 - a grant or rule for one alias never reaches another alias's tools.
 
-The weekly report reads only the two table snapshots: the work items assigned to the person and the boards' sprints,
-each capped at 64 KB. Neither reads a description, a comment or a sprint's content.
+The snapshot sources read bounded samples capped at 64 KB: the work items assigned to the person, the boards' sprints,
+boards and project versions as tables, and saved filters as a list. None reads an issue description, a comment or a
+sprint's content beyond the bounded fields shown.
 
 The write workflow is the skill's: plan the change, say what it reaches, commit it only when the person asked for it.
 

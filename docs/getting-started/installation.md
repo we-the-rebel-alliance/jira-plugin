@@ -10,14 +10,14 @@
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.10
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.11
 ```
 
 Or name it in the OpenCode configuration:
 
 ```json
 {
-  "plugins": [{ "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.10" }]
+  "plugins": [{ "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.11" }]
 }
 ```
 
@@ -37,9 +37,9 @@ read:me read:account offline_access read:jira:agent-interface write:jira:agent-i
 Atlassian then loads no delete or management tool. Tools behind `delete:jira:agent-interface` and
 `manage:jira:agent-interface` appear only on an entry configured with those scopes; neither version requests them by
 default. The plugin still declares those tools, with their classes and
-effects, so a wider sign-in of the person's own stays governed by the same access rules; the eight raw tools a typed
-action commits ask on every direct call, and attachment upload and download follow their `write` and `export`
-classes. On a plugin-managed server the
+effects, so a wider sign-in of the person's own stays governed by the same access rules; every raw pass-through tool
+follows its class under allow-by-default permissions, and attachment upload and download follow their `write` and
+`export` classes. On a plugin-managed server the
 `plan_issue_delete` preview refuses with `UNAVAILABLE` before any Jira read, because the pinned scopes do not grant
 `deleteJiraIssue`.
 
@@ -51,7 +51,7 @@ Name each account alias in `options.accounts`:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.10",
+      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.11",
       "options": {
         "access": "ask-changes",
         "accounts": {
@@ -66,15 +66,16 @@ Name each account alias in `options.accounts`:
 
 The alias `work` is the MCP server `jira-work`, and `personal` is `jira-personal`. Each has its own sign-in: open
 `/mcps`, choose that server and sign in (or run `opencode mcp auth <server>`) once per alias. The `site` field is optional and is a Jira site's cloud id; it narrows `events_list` and
-typed action previews and commits, both snapshots require it, and a typed action preview or commit checks the site
+typed action previews and commits, every snapshot requires it, and a typed action preview or commit checks the site
 against the Jira resources the sign-in reaches. [Accounts](../accounts.md) has the rules for aliases, sites and an
 entry the person already has.
 
 ## Access
 
 `options.access` is `all` (the default), `ask-changes` or `read-only`, and it decides what every read, preview and
-typed commit may do; every typed commit asks under `all` too, and the eight raw tools a typed action commits
-ask on every direct call, and `read-only` refuses them. [Configuration](../configuration.md#access) has the class table and the per-alias recipes.
+typed commit may do. Permissions are allow-by-default under `all`; `ask-changes` asks before every change, `read-only`
+refuses changes, and an explicit user rule or manifest `effect: "deny"` always applies. [Configuration](../configuration.md#access)
+has the class table and the per-alias recipes.
 
 ## Check the install
 

@@ -27,7 +27,7 @@ describe("the status answer", () => {
     const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
     expect(answer).toEqual({
       name: "jira",
-      version: "0.0.10",
+      version: "0.0.11",
       host: {
         version: "2.6.7",
         range: "2.6.7",
@@ -159,7 +159,7 @@ describe("the /jira text", () => {
     await handlers.probe.run({ source: "jira" }, methodCall("work"))
     const answer = (await handlers.status.run({}, methodCall("work"))) as StatusAnswer
     expect(formatStatus(answer)).toBe(
-      ["Jira 0.0.10 on OpenCode 2.6.7 (2.6.7).", "State: needs_sign_in.", "- work: ready", "- personal: needs_sign_in", "Agents without the access rules: none.", "Next step: Open /mcps, choose jira-personal and sign in, or run: opencode mcp auth jira-personal"].join("\n"),
+      ["Jira 0.0.11 on OpenCode 2.6.7 (2.6.7).", "State: needs_sign_in.", "- work: ready", "- personal: needs_sign_in", "Agents without the access rules: none.", "Next step: Open /mcps, choose jira-personal and sign in, or run: opencode mcp auth jira-personal"].join("\n"),
     )
   })
 })
@@ -375,7 +375,7 @@ describe("host gate and forced questions", () => {
     let rpcHandlers: Record<string, (input: unknown, ctx: unknown) => Promise<unknown>> = {}
     const asks: { readonly action: string; readonly metadata?: { readonly required?: unknown; readonly input?: unknown }; readonly save?: unknown }[] = []
     const regCtx: RegisterContext = {
-      options: { access: "all", accounts: { work: {}, personal: {} } },
+      options: { access: "ask-changes", accounts: { work: {}, personal: {} } },
       agent: {
         list: async () => ({ data: agents }),
         get: async () => ({ data: { permissions: agents[0]!.permissions } }),

@@ -17,7 +17,7 @@ The plugin's options, generated from `capabilities.options`.
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.10",
+      "package": "github:we-the-rebel-alliance/jira-plugin#v0.0.11",
       "options": {
         "access": "ask-changes",
         "accounts": { "work": { "site": "2f1c9a3e-4b2d-4c1a-9f7e-8d6b5a4c3e21" }, "personal": {} }
@@ -32,37 +32,31 @@ account, the MCP server `jira`.
 
 ## Access
 
-`options.access` is the person's ceiling. A method's class decides what the level does, and a method's `effect`
-narrows it further:
-
-- every typed action commit and `revoke` declares `effect: "ask"`, so it asks even under `all`; `revoke` still refuses
-  with `UNAVAILABLE`, because the plugin cannot revoke a host-held Jira sign-in;
-- the eight raw tools a typed action commits (`addOrEditJiraIssueComment`,
-  `createJiraIssue`, `editJiraIssue`, `transitionJiraIssue`, `addOrEditJiraIssueWorklog`, `createJiraIssueLink`,
-  `watchJiraIssue` and `deleteJiraIssue`) carry `effect: "ask"` so every direct call asks, while a commit's own
-  in-flight call runs without a second question; every other
-  non-read pass-through tool follows its class;
-- previews and read tools have no narrowing effect.
+`options.access` is the person's ceiling. Permissions are allow-by-default under `all`: every non-denied method and
+pass-through tool runs without forcing a prompt, while explicit user OpenCode rules (`ask` or `deny`), `effect: "deny"`
+in the manifest, and the stricter access levels always apply.
 
 | Class | `all` | `ask-changes` | `read-only` |
 |---|---|---|---|
 | `read` | allow | allow | allow |
 | `write` | allow | ask | deny |
-| `send` | ask | ask | deny |
-| `share` | ask | ask | deny |
-| `delete` | ask | ask | deny |
-| `export` | ask | ask | deny |
-| `admin` | ask | ask | deny |
+| `send` | allow | ask | deny |
+| `share` | allow | ask | deny |
+| `delete` | allow | ask | deny |
+| `export` | allow | ask | deny |
+| `admin` | allow | ask | deny |
 
-The pass-through MCP tools are per alias: a rule for `work` never matches `personal`'s tools. Read pass-through tools
-follow the `read` row. The eight raw tools a typed action commits carry `effect: "ask"` under `all` and `ask-changes`,
-so every direct call asks; only the commit's own fresh inner call id runs without a second question. `uploadAttachmentToJiraIssue` and
-`createJiraIssueRemoteIssueLink` also ask every time, even when a saved rule allows the plugin. Every other non-read pass-through tool follows its class: `write` runs under `all` and asks under
-`ask-changes`, while `delete`, `admin` and `export` ask under `all` and `ask-changes`, including attachment download (`export`). `read-only` denies every non-read pass-through tool at the rule level, and
-a `read-only` plugin also refuses a non-read method over RPC, even with a confirmation.
+Under `all`, a declared method or pass-through tool runs without a forced question unless the person adds a rule, an
+operator policy denies it, or the manifest marks it `effect: "deny"`. Under `ask-changes`, every mutating method or
+tool asks first, including each typed action commit and each non-read pass-through tool. Under `read-only`, every
+mutating method or tool is denied, and a non-read RPC call is refused even with a confirmation. A person's own agent
+rules come after the generated block and win for one method; status names the agents whose later rules widen a
+generated `deny` or `ask`.
 
-A person's own agent rules come after the generated block and still win for one method; status names the agents whose
-later rules widen a generated `ask` or `deny`.
+The pass-through MCP tools are per alias: a rule for `work` never matches `personal`'s tools. Every raw pass-through
+tool follows its declared class, including the action-backed raw tools and the attachment tools
+(`uploadAttachmentToJiraIssue` is `write` and `downloadJiraIssueAttachment` is `export`). A typed action's preview
+writes nothing and stays a `read`; its commit is the change and follows its class.
 
 ### Recipes
 
@@ -70,9 +64,7 @@ A method's action is `jira.<method>` for the plugin's own methods, and `<server>
 `default` account's server is `jira`, so `getJiraIssue` is `jira_getJiraIssue`. A rule after the generated block wins
 for one method; put it in the agent that needs it, not at the top level.
 
-For the eight action-backed raw pass-through tools, the vendor's own tool asks every time; the action shows more before
-you decide. Every other non-read pass-through tool follows its class; an explicit rule can still narrow one of them,
-and a rule on a typed commit removes that action:
+An explicit rule narrows one tool, and a rule on a typed commit removes that action:
 
 ```json
 {
@@ -102,5 +94,5 @@ writes nothing: deny the commit, or the whole access level.
 { "action": "jira_commit_comment", "resource": "*", "effect": "deny" }
 ```
 
-`deny` also hides the tool from the model. For the eight changes with typed actions, the vendor's own tool asks every
-time; the action shows more before you decide.
+`deny` also hides the tool from the model. An `ask-changes` level, or an explicit `ask` rule, shows the confirmation
+before any mutating call runs; a typed action shows more in its preview before you commit.

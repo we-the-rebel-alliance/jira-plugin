@@ -1,15 +1,15 @@
-// The shared MCP action allowance: action-backed pass-through writes are narrowed to ask in the manifest so the
-// kit's shared guard asks for every direct raw call while a commit's own fresh inner call id runs without a second question.
+// Allow-by-default permissions under plugin-contract v0.8.3: under `access: "all"` a passing session rule runs a
+// declared tool without forcing a prompt; `ask-changes` asks for every mutating call; `read-only` denies them; and a
+// typed commit's own fresh inner call id runs under its allowance without a second question.
 import type { Plugin } from "@opencode/plugin"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { toolAction } from "@we-the-rebel-alliance/plugin-contract/access"
 import { checkManifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
-import { createMcpActionAllowance, register, type McpActionAllowance, type RegisterContext } from "@we-the-rebel-alliance/plugin-contract/register"
+import { createMcpActionAllowance, register, type RegisterContext } from "@we-the-rebel-alliance/plugin-contract/register"
 import { describe, expect, test } from "vitest"
 import { manifest } from "../../src/manifest.ts"
-import { classifyMcpCall } from "../../src/mcp-classify.ts"
 import { createProvider, type ServerEntry } from "../../src/provider/atlassian.ts"
 import { handlerDeps } from "../support/deps.ts"
 import { FakeJira } from "../support/fake-jira.ts"
@@ -25,11 +25,13 @@ const ROUTES: Readonly<Record<string, string>> = {
   createJiraIssueLink: "jira.issue-link",
   watchJiraIssue: "jira.issue-watch",
   deleteJiraIssue: "jira.issue-delete",
+  manageJiraSprint: "jira.sprint-update",
+  manageJiraProjectVersion: "jira.version-create",
 }
 
-const GUARDED_RAW_WRITES: readonly string[] = Object.keys(ROUTES)
+const ACTION_BACKED_RAW_WRITES: readonly string[] = Object.keys(ROUTES)
 
-const allowanceFor = (aliases: readonly string[]): McpActionAllowance =>
+const allowanceFor = (aliases: readonly string[]) =>
   createMcpActionAllowance({ plugin: manifest.plugin.name, aliases, manifest, routes: ROUTES })
 
 interface EvaluateEvent {
@@ -38,16 +40,16 @@ interface EvaluateEvent {
   readonly resources: readonly string[]
   readonly metadata?: Record<string, unknown> | undefined
   readonly source?: { readonly type?: string; readonly messageID?: string; readonly id?: string } | undefined
-  effect: "allow" | "deny" | "ask"
+  effect: "allow" | "ask" | "deny"
   message?: string | undefined
 }
 
-async function hookHost(): Promise<{ evaluate: (event: EvaluateEvent) => void | Promise<void>; dispose: () => Promise<void> }> {
-  const agents = [{ id: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] }]
+async function hookHost(access: "all" | "ask-changes" | "read-only" = "all", permissions: readonly Record<string, string>[] = [{ action: "*", resource: "*", effect: "allow" }]) {
+  const agents = [{ id: "build", permissions: [...permissions] }]
   const evaluateHooks: ((event: EvaluateEvent) => void | Promise<void>)[] = []
   const { handlers } = handlerDeps(new FakeJira())
   const context = {
-    options: { access: "all", accounts: { work: {}, personal: {} } },
+    options: { access, accounts: { work: {}, personal: {} } },
     agent: {
       async list() {
         return { data: agents }
@@ -97,7 +99,6 @@ async function hookHost(): Promise<{ evaluate: (event: EvaluateEvent) => void | 
   const allowance = allowanceFor(["work", "personal"])
   const registration = await register(context, manifest, handlers, {
     mcpGuard: allowance,
-    classifyMcpCall,
     execution: { path: join(mkdtempSync(join(tmpdir(), "jira-raw-")), "execution.sqlite") },
   })
   expect(evaluateHooks.length).toBeGreaterThan(0)
@@ -122,32 +123,37 @@ const expectAsked = (event: EvaluateEvent): void => {
 }
 
 describe("the Jira shared action allowance", () => {
-  test("a direct raw Jira action write asks every time", async () => {
-    expect([...GUARDED_RAW_WRITES].sort()).toEqual([
+  test("the allowance covers every action-backed raw tool for every alias", () => {
+    expect([...ACTION_BACKED_RAW_WRITES].sort()).toEqual([
       "addOrEditJiraIssueComment",
       "addOrEditJiraIssueWorklog",
       "createJiraIssue",
       "createJiraIssueLink",
       "deleteJiraIssue",
       "editJiraIssue",
+      "manageJiraProjectVersion",
+      "manageJiraSprint",
       "transitionJiraIssue",
       "watchJiraIssue",
     ])
     const allowance = allowanceFor(["default", "work", "personal"])
     for (const alias of ["default", "work", "personal"]) {
-      for (const tool of GUARDED_RAW_WRITES) {
+      for (const tool of ACTION_BACKED_RAW_WRITES) {
         const route = allowance.routeFor(actionFor(alias, tool))
         expect(route).toBeDefined()
         expect(allowance.actions).toContain(actionFor(alias, tool))
       }
     }
-    const { evaluate, dispose } = await hookHost()
+  })
+
+  test("under access all direct raw writes run without a forced question", async () => {
+    const { evaluate, dispose } = await hookHost("all")
     try {
       for (const alias of ["work", "personal"]) {
-        for (const tool of GUARDED_RAW_WRITES) {
+        for (const tool of [...ACTION_BACKED_RAW_WRITES, "uploadAttachmentToJiraIssue", "createJiraIssueRemoteIssueLink"]) {
           const event = eventFor(alias, tool, "call_direct")
           await evaluate(event)
-          expectAsked(event)
+          expect(event.effect, `${alias}:${tool}`).toBe("allow")
         }
       }
     } finally {
@@ -155,12 +161,39 @@ describe("the Jira shared action allowance", () => {
     }
   })
 
-  test("the guard ignores reads, non-action raw writes, plugin methods and unrelated tools", async () => {
-    const { evaluate, dispose } = await hookHost()
+  test("under ask-changes every mutating raw tool asks with required metadata", async () => {
+    const { evaluate, dispose } = await hookHost("ask-changes")
+    try {
+      for (const alias of ["work", "personal"]) {
+        for (const tool of [...ACTION_BACKED_RAW_WRITES, "uploadAttachmentToJiraIssue", "createJiraIssueRemoteIssueLink"]) {
+          const event = eventFor(alias, tool, "call_direct")
+          await evaluate(event)
+          expectAsked(event)
+        }
+      }
+      const read = eventFor("work", "getJiraIssue", "call_read")
+      await evaluate(read)
+      expect(read.effect).toBe("allow")
+    } finally {
+      await dispose()
+    }
+  })
+
+  test("under read-only a mutating raw tool is denied", async () => {
+    const { evaluate, dispose } = await hookHost("read-only")
+    try {
+      const event = eventFor("work", "uploadAttachmentToJiraIssue", "call_readonly")
+      await evaluate(event)
+      expect(event.effect).toBe("deny")
+    } finally {
+      await dispose()
+    }
+  })
+
+  test("the evaluate hook ignores unrelated tools and plugin methods", async () => {
+    const { evaluate, dispose } = await hookHost("ask-changes")
     try {
       const untouched: EvaluateEvent[] = [
-        eventFor("work", "getJiraIssue", "call_read", "allow"),
-        eventFor("work", "manageJiraSprint", "call_raw_other", "allow"),
         { ...eventFor("work", "getJiraIssue", "call_commit"), action: "jira.commit_comment", effect: "ask" },
         { ...eventFor("work", "getJiraIssue", "call_plan"), action: "jira.plan_comment", effect: "allow" },
         { ...eventFor("work", "getJiraIssue", "call_other"), action: "linear_create_issue", effect: "ask" },
@@ -175,87 +208,6 @@ describe("the Jira shared action allowance", () => {
     }
   })
 
-  test("uploadAttachmentToJiraIssue and createJiraIssueRemoteIssueLink ask every time under an allow-all rule and make no call when declined", async () => {
-    const ran: string[] = []
-    const asks: { action: string; required?: unknown }[] = []
-    const evaluateHooks: ((event: EvaluateEvent) => void | Promise<void>)[] = []
-    const tools: { id: string; execute: (input: unknown, ctx: unknown) => Promise<unknown> }[] = [
-      { id: actionFor("work", "uploadAttachmentToJiraIssue"), execute: async () => { ran.push("uploadAttachmentToJiraIssue"); return { output: { ok: true } } } },
-      { id: actionFor("work", "createJiraIssueRemoteIssueLink"), execute: async () => { ran.push("createJiraIssueRemoteIssueLink"); return { output: { ok: true } } } },
-      { id: actionFor("work", "manageJiraSprint"), execute: async () => { ran.push("manageJiraSprint"); return { output: { ok: true } } } },
-    ]
-    const agents = [{ id: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] }]
-    const { handlers } = handlerDeps(new FakeJira())
-    const context = {
-      options: { access: "all", accounts: { work: {} } },
-      agent: {
-        list: async () => ({ data: agents }),
-        get: async () => ({ data: { permissions: agents[0]?.permissions ?? [] } }),
-        transform: async () => ({ dispose: async () => {} }),
-      },
-      tool: {
-        list: async () => tools,
-        register: async (def: (typeof tools)[number]) => { tools.push(def); return { dispose: async () => {} } },
-        transform: async (callback: (editor: { list(): readonly (typeof tools)[number][]; update(id: string, change: (tool: (typeof tools)[number]) => void): void; namespace(values: unknown): void; add(tool: (typeof tools)[number]): void }) => void) => {
-          callback({
-            list: () => tools,
-            update: (id, change) => {
-              const target = tools.find((item) => item.id === id)
-              if (target !== undefined) change(target)
-            },
-            namespace: () => {},
-            add: (tool) => { tools.push(tool) },
-          })
-          return { dispose: async () => {} }
-        },
-      },
-      session: {
-        get: async () => ({ agent: "build", permissions: [] }),
-      },
-      permission: {
-        hook: async (name: string, callback: (event: EvaluateEvent) => void | Promise<void>) => {
-          if (name === "evaluate") evaluateHooks.push(callback)
-          return { dispose: async () => {} }
-        },
-        assert: async (input: Omit<EvaluateEvent, "effect">) => {
-          const event: EvaluateEvent = { ...input, effect: "allow" }
-          for (const hook of evaluateHooks) await hook(event)
-          if (event.effect === "deny") throw new Error(event.message ?? "Permission denied")
-          if (event.effect === "ask") {
-            asks.push({ action: event.action, required: event.metadata?.["required"] })
-            throw new Error("User declined")
-          }
-        },
-        list: async () => [],
-        reply: async () => {},
-      },
-      rpc: {
-        register: async () => ({ events: { emit: async () => {} }, dispose: async () => {} }),
-      },
-    } as unknown as RegisterContext
-    const allowance = allowanceFor(["work"])
-    const registration = await register(context, manifest, handlers, {
-      mcpGuard: allowance,
-      classifyMcpCall,
-      execution: { path: join(mkdtempSync(join(tmpdir(), "jira-forced-")), "execution.sqlite") },
-    })
-    try {
-      const callCtx = { sessionID: "example-ses-jira", agent: "build", messageID: "example-msg-1", id: "example-call-1", signal: new AbortController().signal, progress: async () => undefined }
-      for (const name of ["uploadAttachmentToJiraIssue", "createJiraIssueRemoteIssueLink"]) {
-        const action = actionFor("work", name)
-        const tool = tools.find((item) => item.id === action)!
-        await expect(tool.execute({ issueIdOrKey: "EXAMPLE-1" }, callCtx)).rejects.toThrow(/declined/)
-        expect(asks.at(-1)).toEqual({ action, required: true })
-        expect(ran).toEqual([])
-      }
-      const sprint = tools.find((item) => item.id === actionFor("work", "manageJiraSprint"))!
-      await sprint.execute({ name: "example-sprint" }, callCtx)
-      expect(ran).toEqual(["manageJiraSprint"])
-    } finally {
-      await registration.dispose()
-    }
-  })
-
   test("a matched inner call is allowed only for the dispatched tool id, and the allowance does not leak", async () => {
     const allowance = allowanceFor(["default", "work", "personal"])
     const expected = actionFor("work", "addOrEditJiraIssueComment")
@@ -266,7 +218,7 @@ describe("the Jira shared action allowance", () => {
     release()
     expect(allowance.allows("call_inner", expected)).toBe(false)
 
-    const { evaluate, dispose } = await hookHost()
+    const { evaluate, dispose } = await hookHost("ask-changes")
     try {
       const allowed = eventFor("work", "addOrEditJiraIssueComment", "call_inner", "ask")
       const wrongTool = eventFor("work", "createJiraIssue", "call_inner")
@@ -318,26 +270,11 @@ describe("the Jira shared action allowance", () => {
     expect(allowance.allows("call_outer", action)).toBe(false)
   })
 
-  test("the manifest keeps action-backed rows asking, other raw writes by class, and no ask gap on own methods", () => {
+  test("the manifest validates and declares no ask effect under allow-by-default permissions", () => {
     const checked = checkManifest(manifest)
     expect(checked.ok, checked.ok ? "" : checked.problems.join("; ")).toBe(true)
-    for (const action of manifest.actions) {
-      expect(manifest.methods[action.commit]?.effect, `${action.commit} asks`).toBe("ask")
-      if (action.id === "jira.revoke") continue
-      const tool = GUARDED_RAW_WRITES.find((name) => (manifest.methods[action.commit]?.operations ?? []).includes(name))
-      expect(tool, `${action.id} names a guarded raw write`).toBeDefined()
-      expect(manifest.methods[`mcp:${tool}`]?.effect, `${tool} raw tool asks on every direct call`).toBe("ask")
-    }
     for (const [name, method] of Object.entries(manifest.methods)) {
-      if (name.startsWith("mcp:")) {
-        if (method.class === "read") expect(method.effect, `${name} read stays allowed`).toBeUndefined()
-        else if (GUARDED_RAW_WRITES.includes(name.slice("mcp:".length))) expect(method.effect, `${name} is action-backed`).toBe("ask")
-        else if (method.class === "write") expect(method.effect, `${name} non-action write follows its class`).toBeUndefined()
-        else expect(method.effect, `${name} strict non-action raw tool asks`).toBe("ask")
-        continue
-      }
-      if (method.commits !== undefined || name === "revoke" || name === "accounts_add" || name === "accounts_remove") expect(method.effect, `${name} asks`).toBe("ask")
-      else expect(method.effect, `${name} has no unexpected effect`).toBeUndefined()
+      expect(method.effect, `${name} carries no stale ask`).toBeUndefined()
     }
   })
 })

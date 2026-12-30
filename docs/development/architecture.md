@@ -5,14 +5,14 @@
 | Layer | Does |
 |---|---|
 | `src/index.ts` | the one `Plugin.define` and `setup`: host gate, accounts, provider, handlers and skills, then one `register` call |
-| `src/handlers/` | one handler per declared method: `status`, `accounts_list`, `probe`, `events_list`, `issues_read`, `sprints_read`, and the revoke pair, which refuses because OpenCode owns revocation |
-| `src/actions.ts` | the eight typed actions: their checked input, the preview and the commit |
+| `src/handlers/` | one handler per declared method: `status`, `accounts_list`, `probe`, `events_list`, the five snapshot reads, and the revoke pair, which refuses because OpenCode owns revocation |
+| `src/actions.ts` | the twelve typed actions: their checked input, the preview and the commit |
 | `src/skills.ts` | reads, checks and registers `skills/` at setup |
 | `src/owners.ts`, `src/redact.ts`, `src/errors.ts` | the owner cache for status, one-line redaction and the handler refusal mapping |
-| `src/provider/` | the provider client (`atlassian.ts`), Jira's activity walk (`activity.ts`), the two snapshots (`snapshots.ts`) and the site rule (`sites.ts`) |
+| `src/provider/` | the provider client (`atlassian.ts`), Jira's activity walk (`activity.ts`), the snapshots (`snapshots.ts`) and the site rule (`sites.ts`) |
 | `src/table.ts` | the contract's `table` output, built within its own byte ceiling |
 | `src/values.ts` | the small readers every provider module shares |
-| `src/sources.ts` | the three source names a read may take |
+| `src/sources.ts` | the six source names a read may take |
 | `src/accounts.ts` | the mcp servers, the `site` profile and status signals |
 | `src/status.ts`, `src/command.ts` | the status answer assembly and the `/jira` text |
 | `src/watch.ts` | the `mcp.status.changed` watcher that emits `account` |
@@ -46,14 +46,14 @@ activity walk and the account wiring all use.
 merged oldest-first page, and the cursor bound to the alias, the exact signed-in Atlassian account id and the site
 profile scope, holding each site's last position. It reads through the provider and never names the endpoint.
 
-`src/provider/snapshots.ts` holds the two table reads. Each takes the alias's own site, checks it is a Jira resource the
-sign-in reaches through `getAccessibleAtlassianResources`, runs bounded Jira reads, builds the contract's `table`
-through `src/table.ts`, and answers the snapshot envelope. `src/provider/sites.ts` holds the Jira-only site filter, the
+`src/provider/snapshots.ts` holds the five snapshot reads. Each takes the alias's own site, checks it is a Jira
+resource the sign-in reaches through `getAccessibleAtlassianResources`, runs bounded Jira reads, builds the contract's
+`table` through `src/table.ts` or its `list` for filters, and answers the snapshot envelope. `src/provider/sites.ts` holds the Jira-only site filter, the
 profile's site rule and the snapshot's one-site rule.
 
 ## The typed actions
 
-`src/actions.ts` declares eight typed actions in one table. Each row holds the action's id, the vendor tool, the
+`src/actions.ts` declares twelve typed actions in one table. Each row holds the action's id, the vendor tool, the
 caller's input schema and a builder that checks the input and answers the one call the commit sends.
 
 - A preview handler (`plan_<action>`) runs the builder, checks the action's vendor tool is available to the alias

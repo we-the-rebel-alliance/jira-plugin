@@ -26,6 +26,9 @@ const RPC_INPUTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = 
   accounts_remove: { alias: "a0123456789ab" },
   issues_read: { source: "issues" },
   sprints_read: { source: "sprints" },
+  boards_read: { source: "boards" },
+  versions_read: { source: "versions" },
+  filters_read: { source: "filters" },
   plan_comment: { issue: "OPS-42", body: "The migration is ready for review." },
   plan_issue_create: { project: "OPS", summary: "Rehearsal notes", type: "Task" },
   plan_issue_update: { issue: "OPS-42", summary: "Queue migration notes, revised" },
@@ -34,6 +37,10 @@ const RPC_INPUTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = 
   plan_issue_link: { link_type: "Relates", inward: "OPS-42", outward: "OPS-43" },
   plan_issue_watch: { issue: "OPS-42" },
   plan_issue_delete: { issue: "OPS-42" },
+  plan_comment_update: { issue: "OPS-42", comment_id: "9001", body: "The migration is ready to ship." },
+  plan_issue_assign: { issue: "OPS-42", assignee: { name: "Ana Silva" } },
+  plan_sprint_update: { action: "update", sprint_id: 101, name: "Sprint 42", goal: "Ship the migration" },
+  plan_version_create: { project: "OPS", name: "1.2.0", release_date: "2026-12-15" },
 }
 
 function refusedCode(result: { ok: boolean; code?: string }): string {
@@ -84,9 +91,15 @@ async function computed() {
   const probeWork = await run("probe", RPC_INPUTS["probe"] ?? {})
   const probeIssues = await run("probe", { source: "issues" })
   const probeSprints = await run("probe", { source: "sprints" })
+  const probeBoards = await run("probe", { source: "boards" })
+  const probeVersions = await run("probe", { source: "versions" })
+  const probeFilters = await run("probe", { source: "filters" })
   await handlers.probe.run({ source: "jira" }, methodCall("personal"))
   const issues = await run("issues_read", RPC_INPUTS["issues_read"] ?? {})
   const sprints = await run("sprints_read", RPC_INPUTS["sprints_read"] ?? {})
+  const boards = await run("boards_read", RPC_INPUTS["boards_read"] ?? {})
+  const versions = await run("versions_read", RPC_INPUTS["versions_read"] ?? {})
+  const filters = await run("filters_read", RPC_INPUTS["filters_read"] ?? {})
 
   const actions: unknown[] = []
   for (const action of manifest.actions) {
@@ -131,7 +144,7 @@ async function computed() {
 
   return {
     $comment:
-      "Recorded from the plugin's own handlers over a fake Atlassian MCP boundary: two mcp accounts (work and personal), three sources, probes, the two table snapshots, one preview and commit per action, and the status answer. Case labels use `case`, and actors carry role and id only, so `plugin-kit record --check` reads no personal field. Every person, site, work item, sprint and key is invented.",
+      "Recorded from the plugin's own handlers over a fake Atlassian MCP boundary: two mcp accounts (work and personal), six sources, probes, the four table snapshots and the list snapshot, one preview and commit per action, and the status answer. Case labels use `case`, and actors carry role and id only, so `plugin-kit record --check` reads no personal field. Every person, site, work item, sprint, board, version, filter and key is invented.",
     plugin: PACKAGE,
     accounts: {
       real: false,
@@ -169,6 +182,18 @@ async function computed() {
       "jira.sprints": {
         snapshot: { input: { source: "sprints", account: "work" }, answer: sprints },
         probe: { input: { source: "sprints", account: "work" }, answer: probeSprints },
+      },
+      "jira.boards": {
+        snapshot: { input: { source: "boards", account: "work" }, answer: boards },
+        probe: { input: { source: "boards", account: "work" }, answer: probeBoards },
+      },
+      "jira.versions": {
+        snapshot: { input: { source: "versions", account: "work" }, answer: versions },
+        probe: { input: { source: "versions", account: "work" }, answer: probeVersions },
+      },
+      "jira.filters": {
+        snapshot: { input: { source: "filters", account: "work" }, answer: filters },
+        probe: { input: { source: "filters", account: "work" }, answer: probeFilters },
       },
     },
     events: { emitted: ["changed", "account"], status },

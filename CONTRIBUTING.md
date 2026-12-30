@@ -1,8 +1,8 @@
 # Contributing
 
 This repository is a plugin on
-[plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0, pinned at tag `v0.8.1`, commit
-`ac7885054679c116c4df5633dfd6a258063fd324`, and follows
+[plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0, pinned at tag `v0.8.3`, commit
+`cccf84a31421717b335bde9f7d06bf86e5a863ec`, and follows
 [the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md).
 Read the standard and `AGENTS.md` before changing anything; where this file is silent, they decide.
 
@@ -74,4 +74,4 @@ committing: a changed page shape or status answer is a behaviour change.
 
 Releases are prepared on `master` and published by an annotated tag `v<version>` on a green commit of `master`, which
 starts `.github/workflows/release.yml` and attaches the `npm pack` tarball (`*.tgz`), `conformance.json` and
-`SHA256SUMS` to the GitHub Release. Nothing is published to npm. `v0.0.10` is a release for OpenCode 2.6.7.
+`SHA256SUMS` to the GitHub Release. Nothing is published to npm. `v0.0.11` is a release for OpenCode 2.6.7.

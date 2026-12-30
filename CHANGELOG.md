@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.11] - 2026-12-30
+
+- Updates `@we-the-rebel-alliance/plugin-contract` to `v0.8.3` (`cccf84a31421717b335bde9f7d06bf86e5a863ec`) and rebuilds the bundle and generated docs.
+- Adopts allow-by-default permissions under `options.access: "all"`: declared methods and pass-through tools run without forcing prompts, `ask-changes` asks for mutating calls, `read-only` denies them, and explicit user OpenCode rules, operator policies and manifest `effect: "deny"` still apply. Removes the stale `effect: "ask"` declarations and the per-call forced classification.
+- Expands the snapshot sources with `jira.boards` and `jira.versions` (contract `table`) and `jira.filters` (contract `list`), backed by `boards_read`, `versions_read` and `filters_read` and the declared Jira MCP read tools.
+- Expands the preview-then-commit typed actions with `jira.comment-update`, `jira.issue-assign`, `jira.sprint-update` (create, addIssues, start, update, close) and `jira.version-create`, each backed by a declared Jira MCP write tool with real handlers, schemas, event bindings, tests and conformance fixture entries.
+- Updates the access documentation, skills and reference pages for the new permission model and capability counts.
+
 ## 0.0.10 (2026-12-28)
 
 - Updates `@we-the-rebel-alliance/plugin-contract` to `v0.8.1` (`ac7885054679c116c4df5633dfd6a258063fd324`) and rebuilds the bundle.

@@ -83,9 +83,7 @@ describe("the restored pass-through tools in the docs", () => {
     for (const tool of restored) {
       const method = manifest.methods[`mcp:${tool}`]
       expect(method, tool).toBeDefined()
-      expect(method?.effect, `${tool} carries no deny row`).not.toBe("deny")
-      if (method?.class === "write") expect(method?.effect, `${tool} follows its write class`).toBeUndefined()
-      else expect(method?.effect, `${tool} asks under its strict class`).toBe("ask")
+      expect(method?.effect, `${tool} carries no ask or deny row`).toBeUndefined()
     }
     expect(manifest.methods["mcp:uploadAttachmentToJiraIssue"]?.class).toBe("write")
     expect(manifest.methods["mcp:downloadJiraIssueAttachment"]?.class).toBe("export")
@@ -94,7 +92,7 @@ describe("the restored pass-through tools in the docs", () => {
     expect(security).toContain("uploadAttachmentToJiraIssue")
     expect(security).not.toContain('carries `effect: "deny"`')
     const configuration = read("docs/configuration.md")
-    expect(configuration).toContain("every other\n  non-read pass-through tool follows its class")
+    expect(configuration).toContain("allow-by-default")
   })
 })
 
@@ -155,7 +153,7 @@ describe("the contract pin", () => {
 describe("the install line", () => {
   test("names the beta target tag and claims no absence of releases", () => {
     const text = read("README.md")
-    expect(text).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.10")
+    expect(text).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.11")
     expect(text).not.toMatch(/no release/i)
     expect(text).not.toMatch(/there is no release/i)
   })

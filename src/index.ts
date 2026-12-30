@@ -26,7 +26,6 @@ import { agentsFromHost, registerJiraCommand } from "./command.ts"
 import type { HandlerDeps } from "./handlers/deps.ts"
 import { createHandlers } from "./handlers/index.ts"
 import { manifest, version } from "./manifest.ts"
-import { classifyMcpCall } from "./mcp-classify.ts"
 import { OwnerCache } from "./owners.ts"
 import { createProvider, type ServerEntry } from "./provider/atlassian.ts"
 import { registerSkills } from "./skills.ts"
@@ -42,6 +41,8 @@ const ACTION_ROUTES = {
   createJiraIssueLink: "jira.issue-link",
   watchJiraIssue: "jira.issue-watch",
   deleteJiraIssue: "jira.issue-delete",
+  manageJiraSprint: "jira.sprint-update",
+  manageJiraProjectVersion: "jira.version-create",
 } as const
 
 /** Keep `createMcpActionAllowance` aligned with dynamically added or removed aliases without restarting. */
@@ -156,7 +157,6 @@ export default Plugin.define({
     const registration = await (hostRegister ?? register)(ctx, manifest, handlers, {
       telemetry: { version },
       mcpGuard: mcpAllowance,
-      classifyMcpCall,
       getAccounts: () => dynamic.profiles(),
     })
 
