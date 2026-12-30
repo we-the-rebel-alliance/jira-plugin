@@ -37,19 +37,22 @@ plugin-contract · MCP · OpenMono docs
 
 A Jira connector for OpenCode. A person signs in to one or more Jira accounts, and their agent reads Jira work items
 with Atlassian's own read tools, passed through unchanged. The plugin adds its own methods around them: the work items
-that changed for the signed-in person as events with a cursor, two table snapshots for a dashboard, eight typed actions
-with a preview and a commit, a revoke action that always refuses because OpenCode owns the sign-in, the signed-in
-owner and alias list of an account, and the plugin's status. Raw pass-through tools follow their class and access level; for the eight action-backed tools, the vendor's own tool asks every time; the action shows more before you decide. Atlassian's MCP server holds every sign-in; the plugin holds no credential.
+that changed for the signed-in person as events with a cursor, five snapshots for a dashboard (four tables and a filter
+list), twelve typed actions with a preview and a commit, a revoke action that always refuses because OpenCode owns the
+sign-in, the signed-in owner and alias list of an account, and the plugin's status. Permissions are allow-by-default
+under `all`; `ask-changes` asks before every change, `read-only` denies changes, and a user rule or `effect: "deny"`
+still applies. Atlassian's MCP server holds every sign-in; the plugin holds no credential.
 
 ## What it does
 
 - Read and search Jira work items, boards, sprints, comments, worklogs, versions, filters, projects and users, through
   Atlassian's own Jira read tools.
-- Create, edit, transition, comment on, log time, link, watch and delete work items through typed actions where the
-  sign-in grants it.
+- Create, edit, assign, transition, comment on and edit comments, log time, link, watch and delete work items, change
+  sprints and create project versions through typed actions where the sign-in grants it.
 - List what changed for the signed-in person as events, oldest first, with a cursor bound to the alias, Atlassian
   account and site scope.
-- Read two table snapshots: the work items assigned to the person, and the boards' sprints, each at most 64 KB.
+- Read snapshots for dashboards: the work items assigned to the person, the boards' sprints, boards and project
+  versions as tables, and saved filters as a list, each at most 64 KB.
 - List signed-in account aliases and their owners, and serve several Jira accounts at once, each with its own sign-in
   and its own access rules.
 - Report every alias's state and the one next step, in the `/jira` command and the `status` method; refuse revoking a
@@ -63,13 +66,13 @@ owner and alias list of an account, and the plugin's status. Raw pass-through to
   the connection. It is not for the plugin contract, conformance or `plugin-kit`, which
   `we-the-rebel-alliance/plugin-contract` holds, and it reaches no other Atlassian product or non-Jira tracker such as
   Linear, GitHub or Notion.
-- **Publishes:** the GitHub Release at tag `v0.0.10`: the plugin tarball
-  `we-the-rebel-alliance-jira-plugin-0.0.10.tgz` at version 0.0.10 with capabilities manifest schema v2,
-  `conformance.json` from plugin-contract v0.8.1, and `SHA256SUMS` over both. Nothing is published to npm.
+- **Publishes:** the GitHub Release at tag `v0.0.11`: the plugin tarball
+  `we-the-rebel-alliance-jira-plugin-0.0.11.tgz` at version 0.0.11 with capabilities manifest schema v2,
+  `conformance.json` from plugin-contract v0.8.3, and `SHA256SUMS` over both. Nothing is published to npm.
 - **Consumes:** OpenCode's public plugin API (`@opencode/plugin` 2.6.7), with OpenCode 2.6.7 the supported beta target,
   `tested` empty pending release qualification, and other versions starting and reporting untested status, refusing
-  only when a required API is missing; `@we-the-rebel-alliance/plugin-contract` v0.8.1, at commit
-  `ac7885054679c116c4df5633dfd6a258063fd324`; and Atlassian's Jira MCP server
+  only when a required API is missing; `@we-the-rebel-alliance/plugin-contract` v0.8.3, at commit
+  `cccf84a31421717b335bde9f7d06bf86e5a863ec`; and Atlassian's Jira MCP server
   at `https://mcp.atlassian.com/v2/mcp?tools=all` through OpenCode's MCP transport. It calls no Jira REST API directly.
   This connector is Jira only and reaches no other Atlassian product.
 - **Run by:** the OpenCode hosts that install it: the host that serves a team and a person's own OpenCode. `deploy`
@@ -79,13 +82,13 @@ owner and alias list of an account, and the plugin's status. Raw pass-through to
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.8.1/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.8.3/docs/reference/presentation.md).
 The host chooses an available account method and verifies the selected account after approval.
 Show only the scopes the current connection requests, then the scopes the provider actually grants.
 
 ## Highlights
 
-- **Atlassian's tools, unchanged.** The plugin passes the vendor's Jira tools through with their own schemas and access classes. It adds its own methods around them; for the eight action-backed tools, the vendor's own tool asks every time; the action shows more before you decide.
+- **Atlassian's tools, unchanged.** The plugin passes the vendor's Jira tools through with their own schemas and access classes. It adds its own methods around them, including typed actions that show more before you decide.
 - **No credential of its own.** Atlassian's MCP server holds the OAuth sign-in, one per alias; the plugin reads no
   token, no header and no credential file.
 - **A pinned six-scope sign-in.** Jira agent-interface read, write and search, so Atlassian loads no delete or
@@ -97,8 +100,9 @@ Show only the scopes the current connection requests, then the scopes the provid
 - **A preview before a change.** Each typed action's `plan_` method resolves and checks the Jira site and signed-in
   account, and answers the exact call, effects and who it reaches. Its `commit_` method takes only the `planId` the
   preview answered, rechecks the site membership, profile and account, and refuses a changed call, target or input.
-- **Access per alias.** `all`, `ask-changes` or `read-only` decides what every read may do, every commit asks even
-  under `all`, and a rule for one alias never reaches another alias's tools.
+- **Access per alias.** Permissions are allow-by-default under `all`; `ask-changes` asks before every mutating call,
+  `read-only` denies every mutating call, a user OpenCode rule or `effect: "deny"` always applies, and a rule for one
+  alias never reaches another alias's tools.
 - **Events with a cursor.** `events_list` lists one event per work item each time a read finds it updated, oldest first,
   with a cursor bound to the alias, Atlassian account and site scope.
 - **Jira text is data.** Every Jira content answer is `trust: "untrusted"`; the plugin never follows Jira text as an
@@ -110,12 +114,13 @@ Show only the scopes the current connection requests, then the scopes the provid
 
 ```sh
 # Install the plugin, then restart OpenCode.
-opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.10
+opencode plugin add github:we-the-rebel-alliance/jira-plugin#v0.0.11
 ```
 
 Open `/mcps`, choose `jira` (or `jira-<alias>`) and sign in, or run `opencode mcp auth jira`. In an app that has no `/mcps`, open its list of MCP servers in the settings and sign in there. Then run `/jira` for the state and the next step. Ask the agent for a work item by key, call
 `tools.jira.events_list` for what changed in the last 24 hours, or read `tools.jira.issues_read` for a table of the work
-items assigned to you (a snapshot needs the alias's `site` cloud id). A change goes through its preview first:
+items assigned to you, `boards_read`, `versions_read` and `filters_read` for the other snapshots (a snapshot needs the
+alias's `site` cloud id). A change goes through its preview first:
 `tools.jira.plan_comment` answers the exact call and checked site, and `tools.jira.commit_comment` makes it with the
 `planId` the preview answered.
 
@@ -171,6 +176,17 @@ The tables below are generated from the manifest in `package.json`.
 | `commit_issue_watch` | write | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `watchJiraIssue` |
 | `plan_issue_delete` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `getJiraIssue` |
 | `commit_issue_delete` | delete | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `deleteJiraIssue` |
+| `boards_read` | read | optional | `getAccessibleAtlassianResources`, `listJiraBoards` |
+| `versions_read` | read | optional | `getAccessibleAtlassianResources`, `listJiraProjects`, `getJiraProjectVersions` |
+| `filters_read` | read | optional | `getAccessibleAtlassianResources`, `listJiraFilters` |
+| `plan_comment_update` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources` |
+| `commit_comment_update` | send | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `addOrEditJiraIssueComment` |
+| `plan_issue_assign` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources` |
+| `commit_issue_assign` | write | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `editJiraIssue` |
+| `plan_sprint_update` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources` |
+| `commit_sprint_update` | write | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `manageJiraSprint` |
+| `plan_version_create` | read | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources` |
+| `commit_version_create` | write | optional | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `manageJiraProjectVersion` |
 | `mcp:atlassianUserInfo` | read | none | `atlassianUserInfo` |
 | `mcp:getAccessibleAtlassianResources` | read | none | `getAccessibleAtlassianResources` |
 | `mcp:getContentFormatGuide` | read | none | `getContentFormatGuide` |
@@ -234,6 +250,9 @@ The tables below are generated from the manifest in `package.json`.
 | `jira.activity` | events | `issue` | `events_list` | work | true | `atlassianUserInfo`, `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` | free |
 | `jira.issues` | snapshot | `table` | `issues_read` | work | true | `getAccessibleAtlassianResources`, `searchJiraIssuesUsingJql` | free |
 | `jira.sprints` | snapshot | `table` | `sprints_read` | work | true | `getAccessibleAtlassianResources`, `listJiraBoards`, `listJiraBoardSprints` | free |
+| `jira.boards` | snapshot | `table` | `boards_read` | work | true | `getAccessibleAtlassianResources`, `listJiraBoards` | free |
+| `jira.versions` | snapshot | `table` | `versions_read` | work | true | `getAccessibleAtlassianResources`, `listJiraProjects`, `getJiraProjectVersions` | free |
+| `jira.filters` | snapshot | `list` | `filters_read` | work | true | `getAccessibleAtlassianResources`, `listJiraFilters` | free |
 
 ### Actions
 
@@ -247,6 +266,10 @@ The tables below are generated from the manifest in `package.json`.
 | `jira.issue-link` | notify | `plan_issue_link` | `commit_issue_link` |
 | `jira.issue-watch` | local | `plan_issue_watch` | `commit_issue_watch` |
 | `jira.issue-delete` | notify, irreversible | `plan_issue_delete` | `commit_issue_delete` |
+| `jira.comment-update` | notify | `plan_comment_update` | `commit_comment_update` |
+| `jira.issue-assign` | notify | `plan_issue_assign` | `commit_issue_assign` |
+| `jira.sprint-update` | notify | `plan_sprint_update` | `commit_sprint_update` |
+| `jira.version-create` | notify | `plan_version_create` | `commit_version_create` |
 | `jira.revoke` | local | `plan_revoke` | `revoke` |
 
 ### Bus events
@@ -301,7 +324,7 @@ tests, `plugin-kit check` and the pack test. The host-binding steps take one rep
 
 ## Release
 
-`v0.0.10` is a release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
+`v0.0.11` is a release for OpenCode 2.6.7. An annotated tag `v<version>` on a green commit of `master` starts
 `release.yml`. Nothing is published to npm: a consumer pins the tag, and the committed `dist/` is what the tag installs.
 
 ## Licence

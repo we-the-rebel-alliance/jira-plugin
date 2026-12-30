@@ -685,7 +685,7 @@ describe("event mappings", () => {
         if (binding.promptField !== undefined) expect(Object.hasOwn(binding.input, binding.promptField)).toBe(false)
       }
     }
-    expect(mapped).toBe(6)
+    expect(mapped).toBe(8)
     expect(manifest.actions.filter((action) => action.appliesTo !== undefined).map((action) => action.id)).toEqual([
       "jira.comment",
       "jira.issue-update",
@@ -693,14 +693,22 @@ describe("event mappings", () => {
       "jira.worklog-add",
       "jira.issue-watch",
       "jira.issue-delete",
+      "jira.comment-update",
+      "jira.issue-assign",
     ])
     expect(manifest.actions.filter((action) => action.appliesTo === undefined).map((action) => action.id)).toEqual([
       "jira.issue-create",
       "jira.issue-link",
+      "jira.sprint-update",
+      "jira.version-create",
       "jira.revoke",
     ])
     const comment = manifest.actions.find((action) => action.id === "jira.comment")
     expect(comment?.appliesTo?.events).toEqual([
+      { kind: "issue", input: { issue: "ids.issueKey", site: "ids.site" }, promptField: "body" },
+    ])
+    const commentUpdate = manifest.actions.find((action) => action.id === "jira.comment-update")
+    expect(commentUpdate?.appliesTo?.events).toEqual([
       { kind: "issue", input: { issue: "ids.issueKey", site: "ids.site" }, promptField: "body" },
     ])
     const transition = manifest.actions.find((action) => action.id === "jira.issue-transition")

@@ -7,7 +7,7 @@ This page assumes the plugin is installed and the account is signed in. [Install
 `/jira` prints the plugin's version, the OpenCode release, every alias and one next step:
 
 ```text
-Jira 0.0.10 on OpenCode 2.6.7 (2.6.7).
+Jira 0.0.11 on OpenCode 2.6.7 (2.6.7).
 State: ready.
 - work: ready
 Agents without the access rules: none.
@@ -17,7 +17,7 @@ Next step: nothing to do.
 The `status` method answers the same over RPC:
 
 ```json
-{ "name": "jira", "version": "0.0.10", "host": { "version": "2.6.7", "range": "2.6.7", "tested": [] }, "state": "ready", "accounts": [{ "alias": "work", "state": "ready" }], "unguardedAgents": [], "nextStep": null }
+{ "name": "jira", "version": "0.0.11", "host": { "version": "2.6.7", "range": "2.6.7", "tested": [] }, "state": "ready", "accounts": [{ "alias": "work", "state": "ready" }], "unguardedAgents": [], "nextStep": null }
 ```
 
 ## Read with the agent
@@ -87,8 +87,9 @@ Jira's search exposes a work item's latest update only, so several changes betwe
 
 ## Read a table
 
-Two snapshots answer the contract's `table` output in a snapshot envelope, for a dashboard or a collector. The first
-lists the work items assigned to the person on the account's own site:
+Five snapshots answer the contract's `table` or `list` output in a snapshot envelope, for a dashboard or a collector:
+`issues_read`, `sprints_read`, `boards_read`, `versions_read` and `filters_read`. The first lists the work items
+assigned to the person on the account's own site:
 
 ```json
 { "account": "work", "source": "issues" }
@@ -119,9 +120,10 @@ lists the work items assigned to the person on the account's own site:
 }
 ```
 
-`tools.jira.sprints_read` answers the boards' sprints in the same shape. Both are samples: a truncated table says so,
-and the vendor's JQL and board tools give the rest. The account needs a `site` for either, because neither is a
-discovery read.
+`tools.jira.sprints_read` answers the boards' sprints, `tools.jira.boards_read` the visible boards and
+`tools.jira.versions_read` project versions in the same table shape; `tools.jira.filters_read` answers saved filters
+as the contract's `list` output. All are samples: a truncated table says so, and the vendor's JQL, board, version and
+filter tools give the rest. The account needs a `site` for every snapshot, because none is a discovery read.
 
 ## Preview a change
 

@@ -23,6 +23,28 @@ interface FakeIssue {
   readonly reporter: FakePerson
 }
 
+interface FakeVersion {
+  readonly id: string
+  readonly name: string
+  readonly released: boolean
+  readonly archived?: boolean
+  readonly releaseDate?: string
+  readonly startDate?: string
+}
+
+interface FakeProject {
+  readonly id?: string
+  readonly key: string
+  readonly name: string
+  readonly versions?: readonly FakeVersion[]
+}
+
+interface FakeFilter {
+  readonly id: string
+  readonly name: string
+  readonly jql?: string
+}
+
 export interface FakeSite {
   readonly cloudId: string
   readonly url: string
@@ -31,6 +53,8 @@ export interface FakeSite {
   /** The OAuth scopes the resource lists; omitted when the fake uses products alone. */
   readonly scopes?: readonly string[]
   readonly issues: readonly FakeIssue[]
+  readonly projects?: readonly FakeProject[]
+  readonly filters?: readonly FakeFilter[]
 }
 
 interface FakeSprint {
@@ -120,6 +144,7 @@ const FIXTURE_ACCOUNTS: Readonly<Record<string, FakeAccount>> = {
       {
         id: 7,
         name: "Ops board",
+        type: "scrum",
         sprints: [
           { id: "101", name: "Sprint 42", state: "active", startDate: "2026-11-18T00:00:00.000Z", endDate: "2026-12-02T00:00:00.000Z", completeDate: "" },
           { id: "100", name: "Sprint 41", state: "closed", startDate: "2026-11-04T00:00:00.000Z", endDate: "2026-11-18T00:00:00.000Z", completeDate: "2026-11-17T00:00:00.000Z" },
@@ -166,6 +191,9 @@ const TOOLS = [
   "searchJiraIssuesUsingJql",
   "listJiraBoards",
   "listJiraBoardSprints",
+  "listJiraProjects",
+  "getJiraProjectVersions",
+  "listJiraFilters",
   "addOrEditJiraIssueComment",
   "createJiraIssue",
   "editJiraIssue",
@@ -174,6 +202,8 @@ const TOOLS = [
   "createJiraIssueLink",
   "watchJiraIssue",
   "deleteJiraIssue",
+  "manageJiraSprint",
+  "manageJiraProjectVersion",
 ] as const
 
 /** One issue as Atlassian's search answers it. */
@@ -193,6 +223,25 @@ function issueJson(issue: FakeIssue) {
     },
   }
 }
+
+const projectKeyOf = (key: string): string => key.split("-")[0] ?? key
+
+/** The projects a site carries: its declared ones, or one derived from its issues. */
+function projectsOf(site: FakeSite): FakeProject[] {
+  if (site.projects !== undefined) return [...site.projects]
+  const keys = [...new Set(site.issues.map((issue) => projectKeyOf(issue.key)).filter((key) => key !== ""))]
+  return keys.map((key) => ({
+    id: key === "OPS" ? "10001" : key === "HOME" ? "10002" : key,
+    key,
+    name: key,
+    versions: [
+      { id: `${key}-v1`, name: "1.0.0", released: true, archived: false, releaseDate: "2026-11-01", startDate: "2026-10-01" },
+      { id: `${key}-v2`, name: "1.1.0", released: false, archived: false, releaseDate: "2026-12-01", startDate: "2026-11-15" },
+    ],
+  }))
+}
+
+const DEFAULT_FILTERS: readonly FakeFilter[] = [{ id: "10001", name: "My open issues", jql: "assignee = currentUser() AND statusCategory != Done" }]
 
 export class FakeJira {
   readonly calls: { alias: string; tool: string; input: Readonly<Record<string, unknown>> }[] = []
@@ -263,13 +312,34 @@ export class FakeJira {
         },
       }
     }
+    if (tool === "listJiraProjects") {
+      const site = account.sites.find((entry) => entry.cloudId === input.cloudId)
+      if (site === undefined) throw new Error(`the fake has no site ${String(input.cloudId)} for this account`)
+      const all = projectsOf(site)
+      return { data: { values: all.map((project) => ({ id: project.id ?? project.key, key: project.key, name: project.name })), isLast: true } }
+    }
+    if (tool === "getJiraProjectVersions") {
+      const site = account.sites.find((entry) => entry.cloudId === input.cloudId)
+      if (site === undefined) throw new Error(`the fake has no site ${String(input.cloudId)} for this account`)
+      if (input.versionId !== undefined) throw new Error("the fake reads versions by project only")
+      const project = projectsOf(site).find((entry) => entry.key === input.projectIdOrKey || entry.id === input.projectIdOrKey)
+      if (project === undefined) throw new Error(`the fake has no project ${String(input.projectIdOrKey)}`)
+      const versions = project.versions ?? []
+      return { data: { values: versions, isLast: true } }
+    }
+    if (tool === "listJiraFilters") {
+      const site = account.sites.find((entry) => entry.cloudId === input.cloudId)
+      if (site === undefined) throw new Error(`the fake has no site ${String(input.cloudId)} for this account`)
+      const filters = site.filters ?? DEFAULT_FILTERS
+      return { data: { values: filters, isLast: true } }
+    }
     return this.write(tool, input)
   }
 
   /** The eight write tools the actions run: each answers the shape Atlassian's own tool answers, and records nothing. */
   private write(tool: string, input: Readonly<Record<string, unknown>>): unknown {
     const issue = String(input.issueIdOrKey ?? input.inwardIssue ?? "")
-    if (tool === "addOrEditJiraIssueComment") return { data: { id: "9001", body: input.commentBody } }
+    if (tool === "addOrEditJiraIssueComment") return { data: { id: input.commentId ?? "9001", body: input.commentBody } }
     if (tool === "createJiraIssue") return { data: { id: "1100", key: `${String(input.projectKey)}-45`, self: "https://acme-work.atlassian.net/rest/api/3/issue/1100" } }
     if (tool === "editJiraIssue") return { data: { key: issue, updated: "2026-11-25T12:00:00.000+0000" } }
     if (tool === "transitionJiraIssue") return { data: { key: issue, status: "In Progress" } }
@@ -277,6 +347,8 @@ export class FakeJira {
     if (tool === "createJiraIssueLink") return { data: { linkType: input.linkType, inward: input.inwardIssue, outward: input.outwardIssue } }
     if (tool === "watchJiraIssue") return { data: { key: issue, watching: input.action !== "unwatch" } }
     if (tool === "deleteJiraIssue") return { data: { key: issue, deleted: true } }
+    if (tool === "manageJiraSprint") return { data: { id: input.sprintId ?? 201, name: input.name, action: input.action } }
+    if (tool === "manageJiraProjectVersion") return { data: { id: "20003", name: input.name, action: input.action } }
     throw new Error(`the fake has no tool ${tool}`)
   }
 

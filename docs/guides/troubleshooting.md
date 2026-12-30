@@ -47,10 +47,10 @@ reach. The message names the field. [Configuration](../configuration.md) has the
 ## A change is refused
 
 `PERMISSION_DENIED`: the person's access level, the agent's rules or a host policy do not cover the call.
-[Configuration](../configuration.md#access) has the class table. `read-only` refuses every change, `ask-changes` asks
-before each one, and every typed commit asks even under `all`. For the eight action-backed vendor tools, the vendor's
-own tool asks every time; the action shows more before you decide. Other raw non-read tools follow their class. A typed commit whose nested vendor call is denied
-answers `PERMISSION_DENIED` and is final: do not retry or look for another tool for the same change.
+[Configuration](../configuration.md#access) has the class table. Permissions are allow-by-default under `all`;
+`read-only` refuses every change and `ask-changes` asks before each one. An explicit user rule or a manifest
+`effect: "deny"` always applies. Every raw pass-through tool follows its class. A typed commit whose nested vendor call
+is denied answers `PERMISSION_DENIED` and is final: do not retry or look for another tool for the same change.
 
 ## A plan cannot be committed
 
@@ -69,8 +69,9 @@ with a sign-in that grants the tool, then reload OpenCode, or do not delete work
 
 ## A snapshot names no site
 
-`OPTIONS_INVALID` from `issues_read` or `sprints_read`: a table read is not a discovery read, so the account needs a
-`site`. Set `options.accounts.<alias>.site` to a cloud id `getAccessibleAtlassianResources` lists, then read it again.
+`OPTIONS_INVALID` from `issues_read`, `sprints_read`, `boards_read`, `versions_read` or `filters_read`: a snapshot read
+is not a discovery read, so the account needs a `site`. Set `options.accounts.<alias>.site` to a cloud id
+`getAccessibleAtlassianResources` lists, then read it again.
 A typed action's preview resolves the profile's site or the only site the sign-in reaches, and refuses with
 `INPUT_INVALID` when several sites are reached and none is named; that refusal lists the cloud ids to pass as `site`.
 

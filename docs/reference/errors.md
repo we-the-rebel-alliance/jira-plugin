@@ -33,14 +33,15 @@ carries the same table, generated from this plugin's manifest.
 
 ## What the plugin itself answers
 
-The plugin's own methods and its typed actions answer the codes below; for the eight action-backed vendor tools, the
-vendor's own tool asks every time; the action shows more before you decide. Every other raw non-read pass-through
+The plugin's own methods and its typed actions answer the codes below; permissions are allow-by-default under `all`,
+`ask-changes` asks before every change, `read-only` denies changes, and a user rule or manifest `effect: "deny"` always
+applies. Every raw pass-through
 `mcp:` tool is governed by its class and access rule.
 
 - **The account:** `NEEDS_SIGN_IN`, `ACCOUNT_REQUIRED`, `ACCOUNT_UNKNOWN` and `OPTIONS_INVALID` come from resolving the
   alias, its profile and its server entry.
 - **The read:** `CURSOR_INVALID`, `INPUT_INVALID`, `SOURCE_UNKNOWN`, `RATE_LIMITED` and `UNAVAILABLE` come from
-  `events_list`, `probe` and the two table snapshots.
+  `events_list`, `probe` and the five snapshots.
 - **The action:** `PLAN_INVALID` comes from a commit whose stored plan is not its preview's, or whose profile, site or
   input changed; `ACCOUNT_MISMATCH` from a plan made for another account or a changed signed-in account;
   `GRANT_INVALID` from an action grant that did not verify; and `PERMISSION_DENIED` from an access level, an agent's

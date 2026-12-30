@@ -206,13 +206,11 @@ describe("dynamic multi-account lifecycle on primary jira RPC handlers", () => {
       class: "admin",
       accounts: "none",
       operations: ["accounts.add"],
-      effect: "ask",
     })
     expect(manifest.methods.accounts_remove).toEqual({
       class: "admin",
       accounts: "none",
       operations: ["accounts.remove"],
-      effect: "ask",
     })
     expect(ACCOUNTS_ADD_SCHEMA["additionalProperties"]).toBe(false)
     expect(ACCOUNTS_REMOVE_SCHEMA["additionalProperties"]).toBe(false)

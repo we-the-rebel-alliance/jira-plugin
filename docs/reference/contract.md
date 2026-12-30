@@ -7,15 +7,16 @@ the same five lines; this page says them in full.
 
 A person who works in Jira and wants their OpenCode agent to read Jira work items and change them through typed actions
 in the same session as their other work. The agent reads through Atlassian's own Jira MCP read tools, passed through
-unchanged, under the plugin's `all`, `ask-changes` or `read-only` access level; the eight raw tools a typed action
-commits ask on every direct call, and `read-only` refuses them.
+unchanged, under the plugin's `all`, `ask-changes` or `read-only` access level. Permissions are allow-by-default under
+`all`; `ask-changes` asks before every change, `read-only` denies changes, and a user rule or `effect: "deny"` always
+applies.
 
 The plugin serves several Jira accounts at once. Each alias has its own MCP server (`jira` or `jira-<alias>`) and its
 own sign-in, and an alias's access rule never reaches another alias. It adds its own methods: `events_list` for the work
-items that changed for the signed-in person, `issues_read` and `sprints_read` for two table snapshots, a preview and a
-commit for each of eight typed actions, a `plan_revoke` and `revoke` pair that always refuses because OpenCode owns
-the sign-in, `probe` and `accounts_list` for the signed-in owner and connected aliases, and `status` for the state of
-each alias. Snapshots require the alias's `site` cloud id; action previews resolve one concrete Jira site and bind the
+items that changed for the signed-in person, `issues_read`, `sprints_read`, `boards_read`, `versions_read` and
+`filters_read` for five snapshots, a preview and a commit for each of twelve typed actions, a `plan_revoke` and
+`revoke` pair that always refuses because OpenCode owns the sign-in, `probe` and `accounts_list` for the signed-in
+owner and connected aliases, and `status` for the state of each alias. Snapshots require the alias's `site` cloud id; action previews resolve one concrete Jira site and bind the
 signed-in account, and commits recheck both and the profile.
 
 ## Not for
@@ -32,14 +33,14 @@ signed-in account, and commits recheck both and the profile.
 ## Publishes
 
 A release is the GitHub Release at an annotated tag `v<version>` on a `master` commit whose CI passed.
-`v0.0.10` is a release for OpenCode 2.6.7; it carries:
+`v0.0.11` is a release for OpenCode 2.6.7; it carries:
 
-- `we-the-rebel-alliance-jira-plugin-0.0.10.tgz`, the `npm pack` of the plugin at version 0.0.10, with
+- `we-the-rebel-alliance-jira-plugin-0.0.11.tgz`, the `npm pack` of the plugin at version 0.0.11, with
   capabilities manifest schema v2. It holds the committed `dist/index.js`, the skills, the assets and the licence files.
-- `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.8.1.
+- `conformance.json`, the `plugin-kit check --json` report for plugin-contract v0.8.3.
 - `SHA256SUMS`, the SHA-256 hashes of the tarball and `conformance.json`.
 
-Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.10`; the
+Nothing is published to npm. A consumer pins the tag `github:we-the-rebel-alliance/jira-plugin#v0.0.11`; the
 committed `dist/` is what the tag installs, so an install builds nothing.
 
 ## Consumes
@@ -49,8 +50,8 @@ committed `dist/` is what the tag installs, so an install builds nothing.
   Only a missing host function refuses, naming it. `@opencode/client` and `@opencode/sdk` 2.6.7
   are development dependencies. Every package is pinned in `package-lock.json`.
 - **`@we-the-rebel-alliance/plugin-contract`.** The plugin takes the contract's manifest, access, accounts, cursor,
-  events, outputs and register modules at tag `v0.8.1`, locked in `package-lock.json` to commit
-  `ac7885054679c116c4df5633dfd6a258063fd324`. The runtime modules are bundled
+  events, outputs and register modules at tag `v0.8.3`, locked in `package-lock.json` to commit
+  `cccf84a31421717b335bde9f7d06bf86e5a863ec`. The runtime modules are bundled
   into `dist/index.js`; the conformance suite and `plugin-kit` are development-only.
 - **Atlassian's Jira MCP server.** The one endpoint is `https://mcp.atlassian.com/v2/mcp?tools=all`, reached through
   OpenCode's MCP transport. The `?tools=all` query makes Atlassian publish one named tool per Jira tool, and the six

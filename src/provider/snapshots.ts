@@ -1,20 +1,24 @@
-// The two snapshot reads: the work items assigned to the signed-in person, and the sprints of the boards they can see.
+// The snapshot reads: the work items assigned to the signed-in person, the sprints of the boards they can see, the
+// boards themselves, project versions, and saved filters.
 //
-// A snapshot is the latest state, read on demand, and answers the contract's `table` output inside a snapshot envelope:
-// `{ account, data, asOf, trust }`. Both reads assert only the vendor tools their source declares, and both stop at the
-// source's byte ceiling, so a large answer is a shorter table with `truncated: true`, never a refused read.
+// A snapshot is the latest state, read on demand, and answers a contract output inside a snapshot envelope:
+// `{ account, data, asOf, trust }`. Each read asserts only the vendor tools its source declares, and the table reads
+// stop at the source's byte ceiling, so a large answer is a shorter table with `truncated: true`, never a refused read.
 import { secretKinds } from "@we-the-rebel-alliance/plugin-contract/events"
 import { ProviderError, type Read } from "./atlassian.ts"
 import { readSites, snapshotSite, SITES_TOOL } from "./sites.ts"
 import { ISSUE_KEY } from "../handlers/deps.ts"
-import { ISSUES_SOURCE, SPRINTS_SOURCE } from "../sources.ts"
+import { BOARDS_SOURCE, FILTERS_SOURCE, ISSUES_SOURCE, SPRINTS_SOURCE, VERSIONS_SOURCE } from "../sources.ts"
 import { tableLimitFor, tableOf, type Column, type Table } from "../table.ts"
 import { record, text, unwrap } from "../values.ts"
 
-/** The Jira reads behind the two snapshots, by their vendor tool names. */
+/** The Jira reads behind the snapshots, by their vendor tool names. */
 const SEARCH_TOOL = "searchJiraIssuesUsingJql"
 const BOARDS_TOOL = "listJiraBoards"
 const SPRINTS_TOOL = "listJiraBoardSprints"
+const PROJECTS_TOOL = "listJiraProjects"
+const VERSIONS_TOOL = "getJiraProjectVersions"
+const FILTERS_TOOL = "listJiraFilters"
 
 /** The work items one search reads: Jira's own maximum page. */
 const ISSUE_PAGE = 100
@@ -22,6 +26,10 @@ const ISSUE_PAGE = 100
 const BOARD_PAGE = 50
 const BOARD_LIMIT = 10
 const SPRINT_PAGE = 50
+const PROJECT_PAGE = 50
+const PROJECT_LIMIT = 10
+const VERSION_PAGE = 50
+const FILTER_PAGE = 50
 
 /** An issue table's columns, in the order a person reads them. */
 const ISSUE_COLUMNS: readonly Column[] = [
@@ -48,6 +56,38 @@ const SPRINT_COLUMNS: readonly Column[] = [
   { key: "completed", label: "Completed" },
 ]
 
+/** A board table's columns: the board's identity, type and project location. */
+const BOARD_COLUMNS: readonly Column[] = [
+  { key: "id", label: "Board id" },
+  { key: "name", label: "Board" },
+  { key: "type", label: "Type" },
+  { key: "project", label: "Project" },
+]
+
+/** A versions table's columns: project, version identity, release state and dates. */
+const VERSION_COLUMNS: readonly Column[] = [
+  { key: "project", label: "Project" },
+  { key: "id", label: "Version id" },
+  { key: "name", label: "Version" },
+  { key: "released", label: "Released" },
+  { key: "archived", label: "Archived" },
+  { key: "release_date", label: "Release date" },
+]
+
+/** One snapshot's answer: the account, the contract's output data, when it was read, and its trust. */
+export interface Snapshot {
+  readonly account: string
+  readonly data: Table | ListData
+  readonly asOf: string
+  readonly trust: "untrusted"
+}
+
+/** The contract's `list` output data: items of bounded text and whether a person may edit them. */
+interface ListData {
+  readonly items: readonly { readonly id: string; readonly text: string; readonly note?: string }[]
+  readonly editable: boolean
+}
+
 /** The fields an issue row reads, and nothing more. */
 const ISSUE_FIELDS = ["summary", "updated", "status", "issuetype", "priority", "assignee", "reporter"]
 
@@ -56,14 +96,6 @@ const ASSIGNED_JQL = "assignee = currentUser() ORDER BY updated DESC"
 
 /** An event's url is kept only on Atlassian's own cloud hosts: the same host rule as the activity source. */
 const CLOUD_HOST = /^[a-z0-9][a-z0-9-]*\.atlassian\.net$/
-
-/** One snapshot's answer: the account, the contract's table, when it was read, and its trust. */
-export interface Snapshot {
-  readonly account: string
-  readonly data: Table
-  readonly asOf: string
-  readonly trust: "untrusted"
-}
 
 /** A named person's label: their display name, or their account id, and never their email address. */
 const person = (value: unknown): string | undefined => text(record(value).displayName) ?? text(record(value).accountId) ?? text(record(value).name)
@@ -258,4 +290,116 @@ export async function readSprints(
   }
   const table = tableOf(SPRINT_COLUMNS, rows, tableLimitFor(alias, asOf))
   return { account: alias, data: { ...table, truncated: truncated || table.truncated }, asOf, trust: "untrusted" }
+}
+
+
+/** Clip a list cell to the contract's 200-character bound. */
+const clip200 = (value: string) => (value.length > 200 ? `${value.slice(0, 199)}…` : value)
+
+/** The boards the account can see on its site: one bounded page, with the project location when named. */
+export async function readBoards(
+  read: Read,
+  alias: string,
+  input: Readonly<Record<string, unknown>>,
+  now: number,
+  profileSite: string | undefined,
+): Promise<Snapshot> {
+  sourceOf(input, BOARDS_SOURCE)
+  const asOf = new Date(now).toISOString()
+  const site = await snapshotTarget(read, alias, profileSite)
+  const answer = await read(BOARDS_TOOL, { cloudId: site.cloudId, maxResults: BOARD_PAGE })
+  const allBoards = listUnder(answer, ["values", "boards"])
+  if (allBoards === undefined) throw unreadable(BOARDS_TOOL, "boards_read")
+  const rows: Record<string, string | undefined>[] = []
+  for (const item of allBoards.slice(0, BOARD_PAGE)) {
+    const board = record(item)
+    const location = record(board.location)
+    const row = {
+      id: idOf(board.id),
+      name: text(board.name),
+      type: text(board.type),
+      project: text(location.projectKey) ?? text(location.projectName),
+    }
+    if (carriesSecret(row)) continue
+    rows.push(row)
+  }
+  const table = tableOf(BOARD_COLUMNS, rows, tableLimitFor(alias, asOf))
+  return { account: alias, data: { ...table, truncated: hasMore(answer) || allBoards.length > BOARD_PAGE || table.truncated }, asOf, trust: "untrusted" }
+}
+
+/** One version row for a project and a version as the vendor answered them. */
+function versionRow(project: string, version: unknown) {
+  const data = record(version)
+  return {
+    project,
+    id: idOf(data.id),
+    name: text(data.name),
+    released: typeof data.released === "boolean" ? String(data.released) : undefined,
+    archived: typeof data.archived === "boolean" ? String(data.archived) : undefined,
+    release_date: text(data.releaseDate),
+  }
+}
+
+/** The versions of the projects the account can see on its site, up to ten projects, each read once. */
+export async function readVersions(
+  read: Read,
+  alias: string,
+  input: Readonly<Record<string, unknown>>,
+  now: number,
+  profileSite: string | undefined,
+): Promise<Snapshot> {
+  sourceOf(input, VERSIONS_SOURCE)
+  const asOf = new Date(now).toISOString()
+  const site = await snapshotTarget(read, alias, profileSite)
+  const cloudId = site.cloudId
+  const projectAnswer = await read(PROJECTS_TOOL, { cloudId, maxResults: PROJECT_PAGE })
+  const allProjects = listUnder(projectAnswer, ["values", "projects"])
+  if (allProjects === undefined) throw unreadable(PROJECTS_TOOL, "versions_read")
+  const projects = allProjects.slice(0, PROJECT_LIMIT)
+  const rows: Record<string, string | undefined>[] = []
+  let truncated = hasMore(projectAnswer) || allProjects.length > PROJECT_LIMIT
+  for (const item of projects) {
+    const project = record(item)
+    const key = text(project.key) ?? idOf(project.id)
+    if (key === undefined || key.length > 128) continue
+    const answer = await read(VERSIONS_TOOL, { cloudId, projectIdOrKey: key, maxResults: VERSION_PAGE })
+    const versions = listUnder(answer, ["values", "versions"])
+    if (versions === undefined) throw unreadable(VERSIONS_TOOL, "versions_read")
+    for (const version of versions) {
+      const row = versionRow(key, version)
+      if (carriesSecret(row)) continue
+      rows.push(row)
+    }
+    if (hasMore(answer)) truncated = true
+  }
+  const table = tableOf(VERSION_COLUMNS, rows, tableLimitFor(alias, asOf))
+  return { account: alias, data: { ...table, truncated: truncated || table.truncated }, asOf, trust: "untrusted" }
+}
+
+/** The saved filters visible on the site as the contract's `list` output, bounded to fifty entries. */
+export async function readFilters(
+  read: Read,
+  alias: string,
+  input: Readonly<Record<string, unknown>>,
+  now: number,
+  profileSite: string | undefined,
+): Promise<Snapshot> {
+  sourceOf(input, FILTERS_SOURCE)
+  const asOf = new Date(now).toISOString()
+  const site = await snapshotTarget(read, alias, profileSite)
+  const answer = await read(FILTERS_TOOL, { cloudId: site.cloudId, maxResults: FILTER_PAGE })
+  const allFilters = listUnder(answer, ["values", "filters"])
+  if (allFilters === undefined) throw unreadable(FILTERS_TOOL, "filters_read")
+  const items: { id: string; text: string; note?: string }[] = []
+  for (const entry of allFilters.slice(0, FILTER_PAGE)) {
+    const filter = record(entry)
+    const id = idOf(filter.id)
+    const name = text(filter.name)
+    if (id === undefined || name === undefined || id.length > 128) continue
+    const jql = text(filter.jql)
+    const item = { id: clip200(id), text: clip200(name), ...(jql === undefined ? {} : { note: clip200(jql) }) }
+    if (carriesSecret(item)) continue
+    items.push(item)
+  }
+  return { account: alias, data: { items, editable: false }, asOf, trust: "untrusted" }
 }

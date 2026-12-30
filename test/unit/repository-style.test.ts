@@ -111,7 +111,7 @@ describe("the README", () => {
   })
 
   test("names the release tag a consumer pins", () => {
-    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.10")
+    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.11")
   })
 
   test("every install line in the README and the docs names the package's version", () => {
@@ -151,8 +151,8 @@ describe("the manifest", () => {
     packages?: Record<string, { version?: string; resolved?: string } | undefined>
   }
 
-  test("is on version 0.0.10, private, and publishes nothing to npm", () => {
-    expect(manifest.version).toBe("0.0.10")
+  test("is on version 0.0.11, private, and publishes nothing to npm", () => {
+    expect(manifest.version).toBe("0.0.11")
     expect(manifest.private).toBe(true)
   })
 
@@ -163,13 +163,13 @@ describe("the manifest", () => {
     for (const name of ["@opencode/client", "@opencode/plugin", "@opencode/sdk"]) expect(manifest.devDependencies[name], `${name} is not 2.6.7`).toBe("2.6.7")
   })
 
-  test("pins plugin-contract at commit ac788505 (0.8.1), resolved over git+https", () => {
+  test("pins plugin-contract at commit cccf84a3 (0.8.3), resolved over git+https", () => {
     expect(manifest.devDependencies["@we-the-rebel-alliance/plugin-contract"]).toBe(
-      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.1",
+      "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.3",
     )
     const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
-    expect(entry?.version).toBe("0.8.1")
-    expect(entry?.resolved).toBe("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#ac7885054679c116c4df5633dfd6a258063fd324")
+    expect(entry?.version).toBe("0.8.3")
+    expect(entry?.resolved).toBe("git+https://github.com/we-the-rebel-alliance/plugin-contract.git#cccf84a31421717b335bde9f7d06bf86e5a863ec")
   })
 
   test("resolves no dependency over git+ssh, so an install needs no SSH key", () => {

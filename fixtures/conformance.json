@@ -1,5 +1,5 @@
 {
-  "$comment": "Recorded from the plugin's own handlers over a fake Atlassian MCP boundary: two mcp accounts (work and personal), three sources, probes, the two table snapshots, one preview and commit per action, and the status answer. Case labels use `case`, and actors carry role and id only, so `plugin-kit record --check` reads no personal field. Every person, site, work item, sprint and key is invented.",
+  "$comment": "Recorded from the plugin's own handlers over a fake Atlassian MCP boundary: two mcp accounts (work and personal), six sources, probes, the four table snapshots and the list snapshot, one preview and commit per action, and the status answer. Case labels use `case`, and actors carry role and id only, so `plugin-kit record --check` reads no personal field. Every person, site, work item, sprint, board, version, filter and key is invented.",
   "plugin": "@we-the-rebel-alliance/jira-plugin",
   "accounts": {
     "real": false,
@@ -396,6 +396,176 @@
           "trust": "untrusted"
         }
       }
+    },
+    "jira.boards": {
+      "snapshot": {
+        "input": {
+          "source": "boards",
+          "account": "work"
+        },
+        "answer": {
+          "account": "work",
+          "data": {
+            "columns": [
+              {
+                "key": "id",
+                "label": "Board id"
+              },
+              {
+                "key": "name",
+                "label": "Board"
+              },
+              {
+                "key": "type",
+                "label": "Type"
+              },
+              {
+                "key": "project",
+                "label": "Project"
+              }
+            ],
+            "rows": [
+              {
+                "id": "7",
+                "name": "Ops board",
+                "type": "scrum",
+                "project": null
+              }
+            ],
+            "truncated": false
+          },
+          "asOf": "2026-11-25T12:00:00.000Z",
+          "trust": "untrusted"
+        }
+      },
+      "probe": {
+        "input": {
+          "source": "boards",
+          "account": "work"
+        },
+        "answer": {
+          "source": "boards",
+          "account": "work",
+          "owner": {
+            "id": "atlassian:acc-work-ana",
+            "label": "Ana Silva"
+          },
+          "trust": "untrusted"
+        }
+      }
+    },
+    "jira.versions": {
+      "snapshot": {
+        "input": {
+          "source": "versions",
+          "account": "work"
+        },
+        "answer": {
+          "account": "work",
+          "data": {
+            "columns": [
+              {
+                "key": "project",
+                "label": "Project"
+              },
+              {
+                "key": "id",
+                "label": "Version id"
+              },
+              {
+                "key": "name",
+                "label": "Version"
+              },
+              {
+                "key": "released",
+                "label": "Released"
+              },
+              {
+                "key": "archived",
+                "label": "Archived"
+              },
+              {
+                "key": "release_date",
+                "label": "Release date"
+              }
+            ],
+            "rows": [
+              {
+                "project": "OPS",
+                "id": "OPS-v1",
+                "name": "1.0.0",
+                "released": "true",
+                "archived": "false",
+                "release_date": "2026-11-01"
+              },
+              {
+                "project": "OPS",
+                "id": "OPS-v2",
+                "name": "1.1.0",
+                "released": "false",
+                "archived": "false",
+                "release_date": "2026-12-01"
+              }
+            ],
+            "truncated": false
+          },
+          "asOf": "2026-11-25T12:00:00.000Z",
+          "trust": "untrusted"
+        }
+      },
+      "probe": {
+        "input": {
+          "source": "versions",
+          "account": "work"
+        },
+        "answer": {
+          "source": "versions",
+          "account": "work",
+          "owner": {
+            "id": "atlassian:acc-work-ana",
+            "label": "Ana Silva"
+          },
+          "trust": "untrusted"
+        }
+      }
+    },
+    "jira.filters": {
+      "snapshot": {
+        "input": {
+          "source": "filters",
+          "account": "work"
+        },
+        "answer": {
+          "account": "work",
+          "data": {
+            "items": [
+              {
+                "id": "10001",
+                "text": "My open issues",
+                "note": "assignee = currentUser() AND statusCategory != Done"
+              }
+            ],
+            "editable": false
+          },
+          "asOf": "2026-11-25T12:00:00.000Z",
+          "trust": "untrusted"
+        }
+      },
+      "probe": {
+        "input": {
+          "source": "filters",
+          "account": "work"
+        },
+        "answer": {
+          "source": "filters",
+          "account": "work",
+          "owner": {
+            "id": "atlassian:acc-work-ana",
+            "label": "Ana Silva"
+          },
+          "trust": "untrusted"
+        }
+      }
     }
   },
   "events": {
@@ -405,7 +575,7 @@
     ],
     "status": {
       "name": "jira",
-      "version": "0.0.10",
+      "version": "0.0.11",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",
@@ -862,6 +1032,229 @@
           "trust": "untrusted"
         }
       }
+    },
+    {
+      "id": "jira.comment-update",
+      "preview": {
+        "answer": {
+          "output": {
+            "account": "work",
+            "action": "jira.comment-update",
+            "site": "11111111-1111-4111-8111-111111111101",
+            "binding": {
+              "accountId": "acc-work-ana",
+              "profileSite": "11111111-1111-4111-8111-111111111101"
+            },
+            "call": {
+              "tool": "addOrEditJiraIssueComment",
+              "input": {
+                "issueIdOrKey": "OPS-42",
+                "commentId": "9001",
+                "commentBody": "The migration is ready to ship.",
+                "cloudId": "11111111-1111-4111-8111-111111111101"
+              }
+            },
+            "input": {
+              "issue": "OPS-42",
+              "comment_id": "9001",
+              "body": "The migration is ready to ship."
+            },
+            "reaches": "everyone who can see the work item is shown the revised text, and every account the comment mentions is emailed again",
+            "trust": "untrusted"
+          },
+          "changes": [
+            "Update comment 9001 on OPS-42 on Jira site 11111111-1111-4111-8111-111111111101.",
+            "Everyone who can see the work item is shown the revised text, and every account the comment mentions is emailed again."
+          ],
+          "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "output": {
+            "action": "jira.comment-update",
+            "tool": "addOrEditJiraIssueComment",
+            "result": {
+              "data": {
+                "id": "9001",
+                "body": "The migration is ready to ship."
+              }
+            },
+            "trust": "untrusted"
+          },
+          "trust": "untrusted"
+        }
+      }
+    },
+    {
+      "id": "jira.issue-assign",
+      "preview": {
+        "answer": {
+          "output": {
+            "account": "work",
+            "action": "jira.issue-assign",
+            "site": "11111111-1111-4111-8111-111111111101",
+            "binding": {
+              "accountId": "acc-work-ana",
+              "profileSite": "11111111-1111-4111-8111-111111111101"
+            },
+            "call": {
+              "tool": "editJiraIssue",
+              "input": {
+                "issueIdOrKey": "OPS-42",
+                "fields": {
+                  "assignee": "Ana Silva"
+                },
+                "cloudId": "11111111-1111-4111-8111-111111111101"
+              }
+            },
+            "input": {
+              "issue": "OPS-42",
+              "assignee": {
+                "name": "Ana Silva"
+              }
+            },
+            "reaches": "everyone who can see the work item, and its new assignee is emailed",
+            "trust": "untrusted"
+          },
+          "changes": [
+            "Assign OPS-42 on Jira site 11111111-1111-4111-8111-111111111101.",
+            "Everyone who can see the work item, and its new assignee is emailed."
+          ],
+          "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "output": {
+            "action": "jira.issue-assign",
+            "tool": "editJiraIssue",
+            "result": {
+              "data": {
+                "key": "OPS-42",
+                "updated": "2026-11-25T12:00:00.000+0000"
+              }
+            },
+            "trust": "untrusted"
+          },
+          "trust": "untrusted"
+        }
+      }
+    },
+    {
+      "id": "jira.sprint-update",
+      "preview": {
+        "answer": {
+          "output": {
+            "account": "work",
+            "action": "jira.sprint-update",
+            "site": "11111111-1111-4111-8111-111111111101",
+            "binding": {
+              "accountId": "acc-work-ana",
+              "profileSite": "11111111-1111-4111-8111-111111111101"
+            },
+            "call": {
+              "tool": "manageJiraSprint",
+              "input": {
+                "action": "update",
+                "sprintId": 101,
+                "name": "Sprint 42",
+                "goal": "Ship the migration",
+                "cloudId": "11111111-1111-4111-8111-111111111101"
+              }
+            },
+            "input": {
+              "action": "update",
+              "sprint_id": 101,
+              "name": "Sprint 42",
+              "goal": "Ship the migration"
+            },
+            "reaches": "every board and report that shows the sprint, and the people working on its issues",
+            "trust": "untrusted"
+          },
+          "changes": [
+            "Sprint update on sprint 101 \"Sprint 42\" on Jira site 11111111-1111-4111-8111-111111111101.",
+            "Every board and report that shows the sprint, and the people working on its issues."
+          ],
+          "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "output": {
+            "action": "jira.sprint-update",
+            "tool": "manageJiraSprint",
+            "result": {
+              "data": {
+                "id": 101,
+                "name": "Sprint 42",
+                "action": "update"
+              }
+            },
+            "trust": "untrusted"
+          },
+          "trust": "untrusted"
+        }
+      }
+    },
+    {
+      "id": "jira.version-create",
+      "preview": {
+        "answer": {
+          "output": {
+            "account": "work",
+            "action": "jira.version-create",
+            "site": "11111111-1111-4111-8111-111111111101",
+            "binding": {
+              "accountId": "acc-work-ana",
+              "profileSite": "11111111-1111-4111-8111-111111111101"
+            },
+            "call": {
+              "tool": "manageJiraProjectVersion",
+              "input": {
+                "action": "create",
+                "projectIdOrKey": "OPS",
+                "name": "1.2.0",
+                "releaseDate": "2026-12-15",
+                "cloudId": "11111111-1111-4111-8111-111111111101"
+              }
+            },
+            "input": {
+              "project": "OPS",
+              "name": "1.2.0",
+              "release_date": "2026-12-15"
+            },
+            "reaches": "the whole project's release list and filters, and the team who assign work to versions",
+            "trust": "untrusted"
+          },
+          "changes": [
+            "Create version \"1.2.0\" in OPS on Jira site 11111111-1111-4111-8111-111111111101.",
+            "The whole project's release list and filters, and the team who assign work to versions."
+          ],
+          "cost": "Changing Jira is free; Atlassian's own rate limits apply.",
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "output": {
+            "action": "jira.version-create",
+            "tool": "manageJiraProjectVersion",
+            "result": {
+              "data": {
+                "id": "20003",
+                "name": "1.2.0",
+                "action": "create"
+              }
+            },
+            "trust": "untrusted"
+          },
+          "trust": "untrusted"
+        }
+      }
     }
   ],
   "rpc": {
@@ -882,6 +1275,15 @@
       },
       "sprints_read": {
         "source": "sprints"
+      },
+      "boards_read": {
+        "source": "boards"
+      },
+      "versions_read": {
+        "source": "versions"
+      },
+      "filters_read": {
+        "source": "filters"
       },
       "plan_comment": {
         "issue": "OPS-42",
@@ -914,6 +1316,28 @@
       },
       "plan_issue_delete": {
         "issue": "OPS-42"
+      },
+      "plan_comment_update": {
+        "issue": "OPS-42",
+        "comment_id": "9001",
+        "body": "The migration is ready to ship."
+      },
+      "plan_issue_assign": {
+        "issue": "OPS-42",
+        "assignee": {
+          "name": "Ana Silva"
+        }
+      },
+      "plan_sprint_update": {
+        "action": "update",
+        "sprint_id": 101,
+        "name": "Sprint 42",
+        "goal": "Ship the migration"
+      },
+      "plan_version_create": {
+        "project": "OPS",
+        "name": "1.2.0",
+        "release_date": "2026-12-15"
       }
     }
   },

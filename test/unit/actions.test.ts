@@ -28,10 +28,27 @@ const INPUTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   "jira.issue-link": { link_type: "Relates", inward: "OPS-42", outward: "OPS-43" },
   "jira.issue-watch": { issue: "OPS-42" },
   "jira.issue-delete": { issue: "OPS-42" },
+  "jira.comment-update": { issue: "OPS-42", comment_id: "9001", body: "The migration is ready to ship." },
+  "jira.issue-assign": { issue: "OPS-42", assignee: { name: "Ana Silva" } },
+  "jira.sprint-update": { action: "update", sprint_id: 101, name: "Sprint 42", goal: "Ship the migration" },
+  "jira.version-create": { project: "OPS", name: "1.2.0", release_date: "2026-12-15" },
 }
 
 /** Every action's id, in the manifest's order, without the revoke pair. */
-const TYPED_ACTIONS = ["jira.comment", "jira.issue-create", "jira.issue-update", "jira.issue-transition", "jira.worklog-add", "jira.issue-link", "jira.issue-watch", "jira.issue-delete"] as const
+const TYPED_ACTIONS = [
+  "jira.comment",
+  "jira.issue-create",
+  "jira.issue-update",
+  "jira.issue-transition",
+  "jira.worklog-add",
+  "jira.issue-link",
+  "jira.issue-watch",
+  "jira.issue-delete",
+  "jira.comment-update",
+  "jira.issue-assign",
+  "jira.sprint-update",
+  "jira.version-create",
+] as const
 
 /** A method's handler, by the name the manifest declares: a missing one is a failed expectation, never undefined. */
 function methodOf(handlers: unknown, name: string): Handler {
@@ -75,6 +92,10 @@ describe("the action declarations", () => {
       "jira.issue-link",
       "jira.issue-watch",
       "jira.issue-delete",
+      "jira.comment-update",
+      "jira.issue-assign",
+      "jira.sprint-update",
+      "jira.version-create",
       "jira.revoke",
     ])
     const { handlers } = handlerDeps()
@@ -98,6 +119,10 @@ describe("the action declarations", () => {
       ["jira.issue-link", ["notify"], "write", false],
       ["jira.issue-watch", ["local"], "write", false],
       ["jira.issue-delete", ["notify", "irreversible"], "delete", false],
+      ["jira.comment-update", ["notify"], "send", false],
+      ["jira.issue-assign", ["notify"], "write", false],
+      ["jira.sprint-update", ["notify"], "write", false],
+      ["jira.version-create", ["notify"], "write", false],
       ["jira.revoke", ["local"], "write", false],
     ]
     for (const [id, effects, klass, reversible] of expectation) {
@@ -153,6 +178,10 @@ describe("every preview", () => {
       ["jira.issue-link", "Link OPS-42 and OPS-43 (Relates) on Jira site 11111111-1111-4111-8111-111111111101."],
       ["jira.issue-watch", "Watch OPS-42 on Jira site 11111111-1111-4111-8111-111111111101."],
       ["jira.issue-delete", 'Delete OPS-42 ("'],
+      ["jira.comment-update", "Update comment 9001 on OPS-42 on Jira site 11111111-1111-4111-8111-111111111101."],
+      ["jira.issue-assign", "Assign OPS-42 on Jira site 11111111-1111-4111-8111-111111111101."],
+      ["jira.sprint-update", 'Sprint update on sprint 101 "Sprint 42" on Jira site 11111111-1111-4111-8111-111111111101.'],
+      ["jira.version-create", 'Create version "1.2.0" in OPS on Jira site 11111111-1111-4111-8111-111111111101.'],
     ]
     for (const [action, prefix] of expected) {
       const declared = manifest.actions.find((entry) => entry.id === action)!
@@ -415,14 +444,14 @@ describe("every commit", () => {
 
   test("commit_issue_transition makes no Jira call and emits no changed event when the person declines", async () => {
     const fake = new FakeJira()
-    const { handlers } = handlerDeps(fake, { access: "all", accounts: { work: {} } })
+    const { handlers } = handlerDeps(fake, { access: "ask-changes", accounts: { work: {} } })
     let rpcHandlers: Record<string, (req: unknown, ctx: unknown) => Promise<unknown>> = {}
     const emitted: unknown[] = []
     const asks: { action: string; required?: unknown }[] = []
     const agents = [{ id: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] }]
     const evaluateHooks: ((event: { action: string; metadata?: Record<string, unknown>; effect: "allow" | "deny" | "ask"; message?: string }) => void | Promise<void>)[] = []
     const context = {
-      options: { access: "all", accounts: { work: {} } },
+      options: { access: "ask-changes", accounts: { work: {} } },
       agent: {
         list: async () => ({ data: agents }),
         get: async () => ({ data: { permissions: agents[0]?.permissions ?? [] } }),
@@ -595,6 +624,14 @@ describe("the action input checks", () => {
     ["jira.comment", { issue: "OPS-42", body: " \t " }, "body is blank"],
     ["jira.issue-create", { project: "OPS", summary: "   ", type: "Task" }, "summary is blank"],
     ["jira.issue-create", { project: "OPS", summary: "One", type: "Task", parent: "not a key" }, "parent"],
+    ["jira.comment-update", { issue: "OPS-42", body: "text" }, "comment_id must be a non-empty string"],
+    ["jira.issue-assign", { issue: "OPS-42" }, "names neither an assignee nor unassign"],
+    ["jira.issue-assign", { issue: "OPS-42", assignee: { name: "Ana" }, unassign: true }, "names both an assignee and unassign"],
+    ["jira.sprint-update", { action: "create", name: "Sprint" }, "create requires board_id"],
+    ["jira.sprint-update", { action: "start" }, "start requires sprint_id"],
+    ["jira.sprint-update", { action: "addIssues", sprint_id: 1 }, "addIssues requires issues"],
+    ["jira.sprint-update", { action: "update", sprint_id: 1, start_date: "tomorrow" }, "is not an ISO 8601 time"],
+    ["jira.version-create", { project: "OPS", name: "1.0", release_date: "15/12/2026" }, "is not a yyyy-mm-dd date"],
   ]
   for (const [id, input, message] of cases) {
     test(`${id} refuses ${message}`, async () => {
@@ -661,6 +698,33 @@ describe("the action input checks", () => {
     expect(error.refusal.message).toContain("is not a text")
     const ok = (await methodOf(handlers, "plan_issue_create").run({ project: "OPS", summary: "One", type: "Task", labels: ["bug"] }, methodCall("work"))) as Preview
     expect(ok.output.call.input.labels).toEqual(["bug"])
+  })
+})
+
+
+test("the new action mappings send the fields their vendor tools declare", async () => {
+  const { handlers } = handlerDeps()
+  const assign = (await methodOf(handlers, "plan_issue_assign").run({ issue: "OPS-42", assignee: { id: "acc-1" } }, methodCall("work"))) as Preview
+  expect(assign.output.call).toEqual({
+    tool: "editJiraIssue",
+    input: { issueIdOrKey: "OPS-42", fields: { assignee: { accountId: "acc-1" } }, cloudId: "11111111-1111-4111-8111-111111111101" },
+  })
+  const unassign = (await methodOf(handlers, "plan_issue_assign").run({ issue: "OPS-42", unassign: true }, methodCall("work"))) as Preview
+  expect(unassign.output.call.input).toEqual({ issueIdOrKey: "OPS-42", fields: { assignee: null }, cloudId: "11111111-1111-4111-8111-111111111101" })
+  const commentUpdate = (await methodOf(handlers, "plan_comment_update").run(INPUTS["jira.comment-update"] ?? {}, methodCall("work"))) as Preview
+  expect(commentUpdate.output.call).toEqual({
+    tool: "addOrEditJiraIssueComment",
+    input: { issueIdOrKey: "OPS-42", commentId: "9001", commentBody: "The migration is ready to ship.", cloudId: "11111111-1111-4111-8111-111111111101" },
+  })
+  const sprint = (await methodOf(handlers, "plan_sprint_update").run({ action: "addIssues", sprint_id: 101, issues: ["OPS-42"], story_points: { "OPS-42": 3 } }, methodCall("work"))) as Preview
+  expect(sprint.output.call).toEqual({
+    tool: "manageJiraSprint",
+    input: { action: "addIssues", sprintId: 101, issueIdsOrKeys: ["OPS-42"], storyPoints: { "OPS-42": 3 }, cloudId: "11111111-1111-4111-8111-111111111101" },
+  })
+  const version = (await methodOf(handlers, "plan_version_create").run(INPUTS["jira.version-create"] ?? {}, methodCall("work"))) as Preview
+  expect(version.output.call).toEqual({
+    tool: "manageJiraProjectVersion",
+    input: { action: "create", projectIdOrKey: "OPS", name: "1.2.0", releaseDate: "2026-12-15", cloudId: "11111111-1111-4111-8111-111111111101" },
   })
 })
 

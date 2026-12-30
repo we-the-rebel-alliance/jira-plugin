@@ -5,7 +5,7 @@ import { accountsAddHandler, accountsRemoveHandler } from "./accounts-manage.ts"
 import { eventsHandler } from "./events.ts"
 import { probeHandler } from "./probe.ts"
 import { planRevokeHandler, revokeHandler } from "./revoke.ts"
-import { issuesHandler, sprintsHandler } from "./snapshots.ts"
+import { boardsHandler, filtersHandler, issuesHandler, sprintsHandler, versionsHandler } from "./snapshots.ts"
 import { statusHandler } from "./status.ts"
 import type { HandlerDeps } from "./deps.ts"
 
@@ -19,6 +19,9 @@ interface JiraHandlers extends HandlerTable {
   readonly events_list: MethodHandler
   readonly issues_read: MethodHandler
   readonly sprints_read: MethodHandler
+  readonly boards_read: MethodHandler
+  readonly versions_read: MethodHandler
+  readonly filters_read: MethodHandler
   readonly plan_revoke: MethodHandler
   readonly revoke: MethodHandler
 }
@@ -48,6 +51,9 @@ export function createHandlers(deps: HandlerDeps): JiraHandlers {
     events_list: eventsHandler(deps),
     issues_read: issuesHandler(deps),
     sprints_read: sprintsHandler(deps),
+    boards_read: boardsHandler(deps),
+    versions_read: versionsHandler(deps),
+    filters_read: filtersHandler(deps),
     plan_revoke: planRevokeHandler(),
     revoke: revokeHandler(),
     ...actionHandlers(deps, actions),

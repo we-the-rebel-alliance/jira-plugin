@@ -40,7 +40,7 @@ describe("the v2 manifest", () => {
   })
 
   test("classifies every source explicitly and advertises only supported signals", () => {
-    expect(manifest.sources.map((source) => source.id)).toEqual(["jira.activity", "jira.issues", "jira.sprints"])
+    expect(manifest.sources.map((source) => source.id)).toEqual(["jira.activity", "jira.issues", "jira.sprints", "jira.boards", "jira.versions", "jira.filters"])
     for (const source of manifest.sources) {
       expect(source.category, `${source.id} category`).toBe("work")
       expect(source.private, `${source.id} privacy`).toBe(true)
@@ -56,9 +56,12 @@ describe("the v2 manifest", () => {
     expect(manifest.sources.find((source) => source.id === "jira.activity")?.identityService).toBe(IDENTITY_SERVICE)
     expect(manifest.sources.find((source) => source.id === "jira.issues")?.signals).toEqual(["bus"])
     expect(manifest.sources.find((source) => source.id === "jira.sprints")?.signals).toBeUndefined()
+    expect(manifest.sources.find((source) => source.id === "jira.boards")?.output).toBe("table")
+    expect(manifest.sources.find((source) => source.id === "jira.versions")?.output).toBe("table")
+    expect(manifest.sources.find((source) => source.id === "jira.filters")?.output).toBe("list")
   })
 
-  test("previews declare only read checks, commits ask under all, and action-backed raw writes are hook-guarded", () => {
+  test("previews declare only read checks and commits declare their own write tool", () => {
     const writes = new Set([
       "addOrEditJiraIssueComment",
       "createJiraIssue",
@@ -68,11 +71,13 @@ describe("the v2 manifest", () => {
       "createJiraIssueLink",
       "watchJiraIssue",
       "deleteJiraIssue",
+      "manageJiraSprint",
+      "manageJiraProjectVersion",
     ])
     for (const action of manifest.actions) {
       const preview = manifest.methods[action.preview]
       const commit = manifest.methods[action.commit]
-      expect(commit?.effect, `${action.commit} asks even under all`).toBe("ask")
+      expect(commit?.effect, `${action.commit} uses allow-by-default under all`).toBeUndefined()
       if (action.id === "jira.revoke") {
         expect(preview?.operations).toBeUndefined()
         expect(commit?.operations).toBeUndefined()
@@ -89,14 +94,9 @@ describe("the v2 manifest", () => {
       expect(commit?.operations).toHaveLength(3)
       expect(writes.has(commit?.operations?.[2] ?? "")).toBe(true)
     }
-    expect(manifest.methods.revoke?.effect).toBe("ask")
+    expect(manifest.methods.revoke?.effect).toBeUndefined()
     for (const [name, method] of Object.entries(manifest.methods)) {
-      if (!name.startsWith("mcp:")) continue
-      const tool = name.slice("mcp:".length)
-      if (method.class === "read") expect(method.effect, `${name} read stays allowed`).toBeUndefined()
-      else if (writes.has(tool)) expect(method.effect, `${name} is hook-guarded ask`).toBe("ask")
-      else if (method.class === "write") expect(method.effect, `${name} non-action write follows its class`).toBeUndefined()
-      else expect(method.effect, `${name} strict non-action raw tool asks`).toBe("ask")
+      expect(method.effect, `${name} declares no ask effect under allow-by-default`).toBeUndefined()
     }
   })
 
