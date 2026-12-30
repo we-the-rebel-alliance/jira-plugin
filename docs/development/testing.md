@@ -48,7 +48,7 @@ that every declared package is imported by the tree or listed with its reason (a
 the standard's own naming).
 `exports.test.ts` reads every exported declaration in `src/`, `test/` and `scripts/`, and fails on one no other file
 names or one declared twice. `host-docs.test.ts` holds every page's status example, host release and range to the
-manifest's exact 2.6.7 beta host, so a page cannot name another release or another range.
+manifest's exact 2.6.7 host, so a page cannot name another release or another range.
 
 ### Conformance
 

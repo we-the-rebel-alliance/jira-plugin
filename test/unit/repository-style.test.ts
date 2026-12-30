@@ -17,7 +17,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url))
 const read = (path: string) => readFileSync(join(root, path), "utf8")
 
 /** The README's sections, in the standard's order. */
-const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"] as const
+const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Capabilities", "Errors", "Development", "Release", "Licence"] as const
 
 /** The five labels every contract carries, in order. */
 const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"] as const
@@ -96,6 +96,7 @@ describe("the README", () => {
 
   test("has the standard's sections, in the standard's order", () => {
     const heads = [...prose(read("README.md")).matchAll(/^##\s+(.+)$/gmu)].map((match) => match[1]?.trim().toLowerCase() ?? "")
+    expect(heads).toEqual(SECTIONS.map((section) => section.toLowerCase()))
     const positions = SECTIONS.map((section) => {
       const at = heads.findIndex((head) => head.startsWith(section.toLowerCase()))
       expect(at, `the README has no \`## ${section}\` section`).toBeGreaterThanOrEqual(0)
@@ -111,7 +112,7 @@ describe("the README", () => {
   })
 
   test("names the release tag a consumer pins", () => {
-    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.11")
+    expect(read("README.md")).toContain("github:we-the-rebel-alliance/jira-plugin#v0.0.12")
   })
 
   test("every install line in the README and the docs names the package's version", () => {
@@ -151,8 +152,8 @@ describe("the manifest", () => {
     packages?: Record<string, { version?: string; resolved?: string } | undefined>
   }
 
-  test("is on version 0.0.11, private, and publishes nothing to npm", () => {
-    expect(manifest.version).toBe("0.0.11")
+  test("is on version 0.0.12, private, and publishes nothing to npm", () => {
+    expect(manifest.version).toBe("0.0.12")
     expect(manifest.private).toBe(true)
   })
 
@@ -289,6 +290,8 @@ const workflow = (path: string) => parseYaml(read(path)) as Workflow
 const reusable = (workflow: string) => `we-the-rebel-alliance/.github/.github/workflows/${workflow}@master`
 /** The commit of we-the-rebel-alliance/.github that the organisation reviewed for the release workflow. */
 const RELEASE_PIN = "676c58ee37ae4d3661ffca68150f37bfe84adabc"
+/** The commit of we-the-rebel-alliance/.github that the organisation reviewed for the plugin CI. */
+const PLUGIN_CI_PIN = "b05dc2ef3d171ecce412b4bae157f82f879744ac"
 /** The commit of we-the-rebel-alliance/.github that publishes the site; the org's reference pins this one by commit. */
 const DOCS_PUBLISH_PIN = "9845d9676dc7424f09171cec82ebefa97e77b88a"
 
@@ -296,7 +299,9 @@ describe("CI", () => {
   test("calls the reusable plugin CI on the public fleet, with the install smoke test on OpenCode 2.6.7", () => {
     const plugin = workflow(".github/workflows/ci.yml").jobs?.plugin
     expect(plugin, "ci.yml has no plugin job").toBeDefined()
-    expect(plugin?.uses, "the plugin job does not call the reusable plugin CI at master").toBe(reusable("reusable-plugin-ci.yml"))
+    expect(plugin?.uses, "the plugin job does not call the reusable plugin CI at the reviewed commit").toBe(
+      `we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@${PLUGIN_CI_PIN}`,
+    )
     expect(plugin?.with, "the plugin job does not name its runner, install and supported release").toMatchObject({
       runner: "boxd-public",
       install: true,

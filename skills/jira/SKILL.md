@@ -7,10 +7,11 @@ description: "Read Jira work items, JQL, comments, logged time, boards, sprints,
 Use this skill when the person asks about their Jira work: an item key or link, a JQL question, a board or sprint,
 comments, logged time, versions or filters, or what changed recently. Every call runs through the account's own Jira
 tools on the vendor's MCP server; the plugin adds `tools.jira.status`, `tools.jira.accounts_list`,
-`tools.jira.probe`, `tools.jira.events_list`, `tools.jira.issues_read`, `tools.jira.sprints_read`,
-`tools.jira.boards_read`, `tools.jira.versions_read`, `tools.jira.filters_read`, and
-`tools.jira.plan_revoke`/`tools.jira.revoke`, which refuse, plus a preview and a commit for each of its twelve typed
-actions.
+`tools.jira.probe`, the six sources `jira.activity` (`tools.jira.events_list`), `jira.issues`
+(`tools.jira.issues_read`), `jira.sprints` (`tools.jira.sprints_read`), `jira.boards` (`tools.jira.boards_read`),
+`jira.versions` (`tools.jira.versions_read`) and `jira.filters` (`tools.jira.filters_read`), and the thirteen actions:
+the twelve typed actions with a `plan_` preview and a `commit_` commit, plus `tools.jira.plan_revoke` and
+`tools.jira.revoke`, which always refuse because OpenCode owns the sign-in. Use the `jira-write` skill for changes.
 
 ## Jira only
 
@@ -57,7 +58,7 @@ tool for it. For a Linear issue, GitHub issue or Notion page, use that service's
 `all` is allow-by-default: every non-denied method runs without forcing a prompt unless the person added a rule or
 policy. `ask-changes` asks before every mutating call, `read-only` denies every mutating call, and a user rule or
 manifest `effect: "deny"` always applies. Every raw pass-through tool follows its class and access level; attachment
-upload is `write` and attachment download is `export`. The level applies per alias. `NEEDS_SIGN_IN` means that alias needs a sign-in: open `/mcps`, choose `jira` (or `jira-<alias>`) and sign in, or run `opencode mcp auth <server>`. `UNAVAILABLE` means the server, the tool or a pinned grant is absent: read `tools.jira.status` and follow
+upload is `write` and attachment download is `export`. The level applies per alias. `NEEDS_SIGN_IN` means that alias needs a sign-in: open `/mcps`, choose `jira` (or `jira-<alias>`) and sign in, or run `opencode mcp auth <server>`. `UNAVAILABLE` means the server or the tool is absent: read `tools.jira.status` and follow
 its next step. The plugin cannot revoke a Jira sign-in: OpenCode owns it, so `tools.jira.plan_revoke` and
 `tools.jira.revoke` refuse; tell the person to remove the credential in OpenCode itself. `PERMISSION_DENIED` is final:
 do not retry or try another tool for the same change. Report a rate limit with the wait it names, and retry once on a

@@ -84,7 +84,7 @@ What the plugin controls, for both, is the classification and the access rules:
 - `ask-changes` asks before every mutating method and pass-through tool, per alias;
 - `read-only` denies every mutating call, and a non-read RPC method is refused even with a confirmation;
 - `revoke` refuses with `UNAVAILABLE` because OpenCode holds the sign-in;
-- a grant or rule for one alias never reaches another alias's tools.
+- a rule for one alias never reaches another alias's tools.
 
 The snapshot sources read bounded samples capped at 64 KB: the work items assigned to the person, the boards' sprints,
 boards and project versions as tables, and saved filters as a list. None reads an issue description, a comment or a
@@ -97,7 +97,7 @@ The write workflow is the skill's: plan the change, say what it reaches, commit 
 Each preview and its result is kept in `opencode/plugin-data/jira/execution.sqlite` inside the person's data folder
 (`$XDG_DATA_HOME`, otherwise `~/.local/share`), readable only by that person's account. It holds the whole preview, with
 message text and names and whatever the question shortens, and no sign-in token or key. A plan can be committed for 15
-minutes, including after a restart, and the commit asks as always; a preview's content is deleted when its commit ends,
-or at the next preview or start after its 15 minutes if nobody commits it; its ids and times and the answer of a
-successful commit stay for at least seven days, and a commit with an unknown outcome stays on record without the
-content, so nothing is sent twice.
+minutes, including after a restart, and the commit follows the access rules as always; a preview's content is deleted
+when its commit ends, or at the next preview or start after its 15 minutes if nobody commits it; its ids and times and
+the answer of a successful commit stay for at least seven days, and a commit with an unknown outcome stays on record
+without the content, so nothing is sent twice.

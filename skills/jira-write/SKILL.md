@@ -4,13 +4,17 @@ description: "Before a Jira change: preview and commit one of the twelve typed a
 ---
 # Changes in Jira
 
-Twelve typed actions are the preview-and-commit path for these changes: `tools.jira.plan_comment`,
-`tools.jira.plan_comment_update`, `tools.jira.plan_issue_create`, `tools.jira.plan_issue_update`,
-`tools.jira.plan_issue_assign`, `tools.jira.plan_issue_transition`, `tools.jira.plan_worklog_add`,
-`tools.jira.plan_issue_link`, `tools.jira.plan_issue_watch`, `tools.jira.plan_issue_delete`,
-`tools.jira.plan_sprint_update` and `tools.jira.plan_version_create`, each committed by the `commit_` method its
-preview names with only the `planId` the preview answered. A preview writes nothing, so plan first
-and read its `changes`, the resolved site, the call and who it reaches before you commit.
+Thirteen actions are declared: the twelve typed actions `jira.comment`, `jira.comment-update`,
+`jira.issue-create`, `jira.issue-update`, `jira.issue-assign`, `jira.issue-transition`, `jira.worklog-add`,
+`jira.issue-link`, `jira.issue-watch`, `jira.issue-delete`, `jira.sprint-update` and `jira.version-create`, plus
+`jira.revoke`, which always refuses because OpenCode owns the sign-in. The twelve typed actions are the
+preview-and-commit path for these changes: `tools.jira.plan_comment`, `tools.jira.plan_comment_update`,
+`tools.jira.plan_issue_create`, `tools.jira.plan_issue_update`, `tools.jira.plan_issue_assign`,
+`tools.jira.plan_issue_transition`, `tools.jira.plan_worklog_add`, `tools.jira.plan_issue_link`,
+`tools.jira.plan_issue_watch`, `tools.jira.plan_issue_delete`, `tools.jira.plan_sprint_update` and
+`tools.jira.plan_version_create`, each committed by the `commit_` method its preview names with only the `planId` the
+preview answered. A preview writes nothing, so plan first and read its `changes`, the resolved site, the call and who
+it reaches before you commit.
 
 Permissions are allow-by-default under `all`: every non-denied method runs without forcing a prompt unless a user
 rule or `effect: "deny"` applies. `ask-changes` asks before every mutating call and `read-only` denies them. Every raw
@@ -65,11 +69,13 @@ when a search matches more than one, or the transition when an item has several.
 - **delete:** permanent and not offered by the pinned sign-in: its preview refuses with `UNAVAILABLE` before any Jira
   read unless an adopted entry's wider sign-in grants `deleteJiraIssue`. Say the sign-in does not grant it; do not look
   for a workaround.
+- **revoke:** always refuses with `UNAVAILABLE`; OpenCode owns the Jira sign-in, so no credential or status changes.
+  Tell the person to remove the credential in OpenCode itself.
 
 ## Access
 
 Permissions are allow-by-default under `all`; `ask-changes` asks for every change, `read-only` denies every commit,
-and an explicit user rule or manifest `effect: "deny"` always applies. The rule is per alias: a grant or rule for one
+and an explicit user rule or manifest `effect: "deny"` always applies. The rule is per alias: a rule for one
 account never reaches another's tools. A typed action's preview is a read and its commit is a change.
 
 The pinned sign-in does not grant `deleteJiraIssue`, nor the project and screen administration tools; a wider adopted

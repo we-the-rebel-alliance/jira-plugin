@@ -78,7 +78,7 @@ describe("the built plugin on OpenCode 2.6.7", () => {
           if (!answer.ok) return
           expect(answer.output).toMatchObject({
             name: "jira",
-            version: "0.0.11",
+            version: "0.0.12",
             host: {
               version: "2.6.7",
               range: "2.6.7",

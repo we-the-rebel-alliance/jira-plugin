@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.12] - 2026-12-30
+
+- Aligns `README.md` to the canonical ten-section layout with `## Capabilities` and `## Errors` generated from the manifest, replacing `## Reference`, and pins the install example to `#v0.0.12`.
+- Removes stale beta and permission wording across the README, docs and skills; documents `v0.8.3` allow-by-default permissions under `options.access: "all"` consistently.
+- Updates both skills to cover all six sources (`jira.activity`, `jira.issues`, `jira.sprints`, `jira.boards`, `jira.versions` and `jira.filters`) and all thirteen actions, including `jira.comment-update`, `jira.issue-assign`, `jira.sprint-update`, `jira.version-create` and `jira.revoke`.
+- Pins `reusable-plugin-ci.yml` to commit `b05dc2ef3d171ecce412b4bae157f82f879744ac` and keeps `reusable-plugin-release.yml` at commit `676c58ee37ae4d3661ffca68150f37bfe84adabc`.
+
 ## [0.0.11] - 2026-12-30
 
 - Updates `@we-the-rebel-alliance/plugin-contract` to `v0.8.3` (`cccf84a31421717b335bde9f7d06bf86e5a863ec`) and rebuilds the bundle and generated docs.
