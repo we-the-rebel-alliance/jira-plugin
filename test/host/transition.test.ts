@@ -72,7 +72,7 @@ async function startHost(options: Readonly<Record<string, unknown>>, jira = new 
     log: { level: "error", emit: () => undefined },
   })
   const session = await host.sessions.create({ location: { directory: project }, agent: "build", permissions: [] })
-  await host.sessions.prompt({ sessionID: session.id, text: "activate the transition test", delivery: "queue" }).catch(() => undefined)
+  await host.sessions.prompt({ sessionID: session.id, text: "activate the transition test", delivery: "queue", resume: false })
   await waitForActivation({
     isActive: async () => {
       const list = (await host.plugin.list({ location: { directory: project } })) as {
