@@ -36,7 +36,11 @@ try {
   if (presentation.connection) {
     assert.equal(connectionView({ ...input, stage: "connected" }).stage, "verifying")
 
-    const scopes = Object.keys(presentation.connection.scopeDescriptions)
+    const connection = presentation.connection
+    const scopes = Object.keys(connection.scopeDescriptions)
+    assert.ok(connection.accountLabel.trim().length > 0, "plugin presentation names the account")
+    assert.match(connection.instructions, /\bsite\b/i, "plugin presentation names the site")
+    assert.match(connection.instructions, /\baccount\b/i, "plugin presentation names the account")
     const account = "Ana Silva"
     const target = {
       host: "alpha-work.atlassian.net",
@@ -55,23 +59,43 @@ try {
     for (const { label, brand } of variants) {
       const base = { presentation, providerIcon, target, account, ...(brand === undefined ? {} : { brand }) }
 
+      // The review screen exposes the plugin-owned sidecar: provider, site instructions, account label and scopes.
+      const reviewInput = { ...base, stage: "review", scopes }
+      const review = connectionView(reviewInput)
+      assert.equal(review.provider, presentation.provider.label, label)
+      assert.equal(review.body, connection.instructions, label)
+      assert.equal(review.access.length, scopes.length, label)
+      for (const surface of [connectionPage(reviewInput), connectionCard(reviewInput, "Continue")]) {
+        assert.ok(surface.includes(presentation.provider.label), label)
+        assert.ok(surface.includes(connection.instructions), label)
+        assert.equal(surface.includes("Sample host"), brand !== undefined, label)
+        for (const scope of scopes) assert.ok(surface.includes(connection.scopeDescriptions[scope]), `${label} ${scope}`)
+      }
+
       // The connected screen shows the intended account and access for the matching target.
       const connectedInput = { ...base, stage: "connected", observation: ready }
       const connected = connectionView(connectedInput)
       assert.equal(connected.stage, "connected", label)
-      assert.equal(connected.accountLabel, presentation.connection.accountLabel, label)
+      assert.equal(connected.accountLabel, connection.accountLabel, label)
       assert.equal(connected.account, account, label)
       assert.equal(connected.access.length, scopes.length, label)
       const connectedPage = connectionPage(connectedInput)
       const connectedCard = connectionCard(connectedInput, "Continue")
       for (const surface of [connectedPage, connectedCard]) {
-        assert.ok(surface.includes(presentation.connection.accountLabel), label)
+        assert.ok(surface.includes(connection.accountLabel), label)
         assert.ok(surface.includes(account), label)
         assert.equal(surface.includes("Sample host"), brand !== undefined, label)
         assert.ok(surface.includes('data-stage="connected"'), label)
       }
       assert.ok(connectedPage.includes("Continue") === false, label)
       assert.ok(connectedCard.includes("Continue"), label)
+
+      // Contract dependency: plugin-contract v0.8.3 connectionView compares target.host and target.workspace but
+      // does not render them, and drops input.account when a connected verification falls to failed. The plugin-owned
+      // sidecar has no target field. Preservation of refusal is asserted on both browser surfaces; the exposed
+      // plugin-owned provider, instructions, labels and scopes are asserted on review, connected and expired above and
+      // below. Rendering the intended site and account on mismatch without implying authorisation needs an upstream
+      // presentation surface that carries the target on a refusal.
 
       // A wrong account with the same display name fails closed on both browser surfaces.
       const wrongAccountInput = { ...base, stage: "connected", observation: { ...ready, target: { ...target, subject: "acc-other-ana" } } }
@@ -85,6 +109,7 @@ try {
         assert.ok(surface.includes('data-stage="failed"'), label)
         assert.ok(surface.includes("Connection failed"), label)
         assert.ok(surface.includes("review the account and try again"), label)
+        assert.ok(surface.includes(presentation.provider.label), label)
         assert.ok(!surface.includes(account), label)
         assert.ok(!surface.includes("Continue"), label)
         assert.ok(!surface.includes("Try again"), label)
@@ -104,6 +129,7 @@ try {
         for (const surface of [connectionPage(otherSiteInput), connectionCard(otherSiteInput, "Try again")]) {
           assert.ok(surface.includes('data-stage="failed"'), label)
           assert.ok(surface.includes("review the account and try again"), label)
+          assert.ok(surface.includes(presentation.provider.label), label)
           assert.ok(!surface.includes(account), label)
           assert.ok(!surface.includes("Try again"), label)
           assert.equal(surface.includes("Sample host"), brand !== undefined, label)
@@ -116,6 +142,7 @@ try {
       assert.equal(expired.stage, "expired", label)
       assert.equal(expired.title, "This request expired", label)
       assert.equal(expired.account, account, label)
+      assert.equal(expired.accountLabel, connection.accountLabel, label)
       assert.deepEqual(expired.access, [], label)
       const expiredPage = connectionPage(expiredInput)
       const expiredCard = connectionCard(expiredInput, "Try again")
@@ -123,7 +150,9 @@ try {
         assert.ok(surface.includes('data-stage="expired"'), label)
         assert.ok(surface.includes("This request expired"), label)
         assert.ok(surface.includes("start a new request"), label)
+        assert.ok(surface.includes(connection.accountLabel), label)
         assert.ok(surface.includes(account), label)
+        assert.ok(surface.includes(presentation.provider.label), label)
         assert.equal(surface.includes("Sample host"), brand !== undefined, label)
       }
       assert.ok(!expiredPage.includes("Try again"), label)

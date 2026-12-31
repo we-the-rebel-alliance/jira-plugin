@@ -82,14 +82,16 @@ async function startHost(options: Readonly<Record<string, unknown>>, jira = new 
     },
     timeoutMs: 30_000,
   })
+  const request = async (method: string, input: unknown) =>
+    (await host.rpc.call({
+      rpcID: "jira",
+      method,
+      input: { sessionID: session.id, input },
+      location: { directory: project },
+    })) as { readonly output?: unknown }
   const call = async (method: string, input: unknown): Promise<RpcAnswer> => {
     try {
-      const answer = (await host.rpc.call({
-        rpcID: "jira",
-        method,
-        input: { sessionID: session.id, input },
-        location: { directory: project },
-      })) as { readonly output?: unknown }
+      const answer = await request(method, input)
       return { ok: true, output: answer.output }
     } catch (cause) {
       const error = cause as { readonly data?: { readonly code?: string }; readonly type?: string; readonly message?: string }
@@ -113,6 +115,7 @@ async function startHost(options: Readonly<Record<string, unknown>>, jira = new 
     jira,
     events,
     call,
+    request,
     sessionID: session.id,
     async close() {
       controller.abort()
@@ -183,6 +186,7 @@ describe("issue transition on the packaged host with a counted two-site provider
         if (!planned.ok) return
         const planId = String(planned.output.planId)
         const before = run.jira.issue("work", SITE_A)
+        const providerCallsBefore = structuredClone(run.jira.calls)
         const responder = answerAsks(run.host, run.sessionID, "deny")
         let answer: RpcAnswer
         try {
@@ -194,7 +198,7 @@ describe("issue transition on the packaged host with a counted two-site provider
         if (!answer.ok) expect(answer.code).toBe("PERMISSION_DENIED")
         expect(responder.asks.some((entry) => entry.action === "jira.commit_issue_transition" && entry.required === true), JSON.stringify(responder.asks)).toBe(true)
         expect(run.jira.transitions).toEqual([])
-        expect(run.jira.calls.filter((entry) => entry.tool === "transitionJiraIssue")).toEqual([])
+        expect(run.jira.calls).toEqual(providerCallsBefore)
         expect(run.jira.issue("work", SITE_A)).toEqual(before)
         expect(run.jira.issue("work", SITE_B).status).toBe("To Do")
         expect(run.events).toEqual([])
@@ -247,9 +251,15 @@ describe("issue transition on the packaged host with a counted two-site provider
           person: WORK_ANA,
           sites: [{ cloudId: SITE_B, url: "https://beta-work.atlassian.net", issues: [initialB] }],
         })
+        const callsBeforeWrongSite = run.jira.calls.length
         answer = await run.call("commit_issue_transition", { planId: wrongSitePlan })
         expect(answer.ok).toBe(false)
-        if (!answer.ok) expect(answer.code).toBe("PLAN_INVALID")
+        if (!answer.ok) {
+          expect(answer.code).toBe("PLAN_INVALID")
+          expect(answer.message).toContain(SITE_A)
+          expect(answer.message).toContain("not a Jira site")
+        }
+        expect(run.jira.calls.slice(callsBeforeWrongSite).map((entry) => entry.tool)).toEqual(["atlassianUserInfo", "getAccessibleAtlassianResources"])
         expect(run.jira.transitions).toEqual([])
         expect(run.jira.issue("work", SITE_B).status).toBe("To Do")
         expect(run.events).toEqual([])
@@ -300,23 +310,28 @@ describe("issue transition on the packaged host with a counted two-site provider
         expect(planned.output.output.call.input.cloudId).toBe(SITE_A)
 
         const approval = answerAsks(run.host, run.sessionID, "approve")
-        let first: RpcAnswer
+        let committed: unknown
         let replay: RpcAnswer
         try {
-          first = await run.call("commit_issue_transition", { planId })
-          expect(first.ok, JSON.stringify(first)).toBe(true)
-          if (!first.ok) return
-          // The caller loses the success reply, then repeats the same plan.
+          // The host commits and persists the result, but the caller's acknowledgement is lost on the way back.
+          const lost = (async () => {
+            const answer = await run.request("commit_issue_transition", { planId })
+            committed = answer.output
+            throw new Error("acknowledgement lost after commit")
+          })()
+          await expect(lost).rejects.toThrow("acknowledgement lost after commit")
+          // Independently verify the transition landed exactly once before replaying the plan.
+          expect(run.jira.transitions).toHaveLength(1)
+          expect(run.jira.transitions[0]).toMatchObject({ alias: "work", cloudId: SITE_A, issue: "OPS-42", status: "In Progress" })
+          expect(run.jira.issue("work", SITE_A).status).toBe("In Progress")
+          expect(run.jira.issue("work", SITE_B).status).toBe("To Do")
           replay = await run.call("commit_issue_transition", { planId })
         } finally {
           await approval.stop()
         }
         expect(approval.asks.some((entry) => entry.action === "jira.commit_issue_transition" && entry.required === true)).toBe(true)
-        expect(run.jira.transitions).toHaveLength(1)
-        expect(run.jira.transitions[0]).toMatchObject({ alias: "work", cloudId: SITE_A, issue: "OPS-42", status: "In Progress" })
-        expect(run.jira.issue("work", SITE_A).status).toBe("In Progress")
-        expect(run.jira.issue("work", SITE_B).status).toBe("To Do")
-        expect(replay).toEqual(first)
+        expect(committed).toBeDefined()
+        expect(replay).toEqual({ ok: true, output: committed })
         expect(run.jira.transitions).toHaveLength(1)
         expect(run.jira.transitions.filter((entry) => entry.cloudId === SITE_B)).toEqual([])
         expect(run.jira.calls.filter((entry) => entry.tool === "transitionJiraIssue").map((entry) => entry.input.cloudId)).toEqual([SITE_A])
