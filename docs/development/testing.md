@@ -62,11 +62,48 @@ RECORD=1 npm test
 Every other run compares the file and fails on a difference, so nothing rewrites it by accident. Review the diff before
 committing: a changed page shape or status answer is a behaviour change.
 
+`test/conformance/synthetic-fixture.ts` builds the trusted programmatic synthetic provider fixture through the public
+`syntheticProviderFixture(...)` factory, with `createFixture(factory = syntheticProviderFixture)` allowing a matching
+public factory to share the same trusted fixture identity. It declares two independent synthetic aliases, `work` and
+`personal`, each with its own site, person and mutable resources, and synthetic profiles and credentials. It supplies
+exact positive inputs for each action preview, the probe, activity, snapshots and dynamic account pair, plus all 55 MCP
+tool descriptors. All twelve typed action commits and all 22 raw mutating MCP tools have explicit expected account,
+operation, target and complete before/after state transitions in `expectedEffects`. Host-local dynamic account
+administration (`accounts_add` and `accounts_remove`) and the always-refused `jira.revoke` pair have no provider effect
+and are not in `expectedEffects`. The adapter validates the tool, server, account and every argument before dispatch,
+derives each recorded effect from the actual call, arguments, mutated state and destination entity, preserves caller
+values, and rejects unknown tools, foreign servers, wrong aliases, unknown extra arguments and malformed payloads.
+
+`test/conformance/synthetic-fixture.test.ts` checks trust, the injected public factory values, completeness, and the
+actual adapter for all 34 provider mutations with exact effects and state. It also has negative controls for changed
+payload fields, missing arguments, wrong servers and accounts, foreign tools, read effect-free behaviour, sibling
+isolation and the independent effect and state helpers.
+
 ### Host
 
 `test/host` loads the committed bundle on OpenCode 2.6.7: registration, the RPC door, the skills, and the adoption of
 a server entry the person already has. `npx plugin-kit check` runs the contract's own T0 and T1 suite on the same host.
 Both bind a host, so on a shared machine run them for one repository at a time.
+
+`test/host/synthetic-fixture.test.ts` packs the package without running a build, byte-checks the packed entry against
+the committed `dist/index.js` and `package.json`, and loads that packed entry on the real OpenCode 2.6.7 SDK host. It
+activates with a queued prompt and `resume: false`, propagates activation errors, checks that no model turn event was
+emitted, and tears the host down. It drives all thirteen action pairs through the registered RPC and permission doors:
+each typed preview is effect-free and carries the exact vendor payload; a declined ask refuses with
+`PERMISSION_DENIED` and one prompt; an approved ask commits once with exact provider attempts, payload, effect, state and
+changed events; replaying the completed plan returns the first answer with zero second attempts, effects, state changes
+or events; and both revoke methods refuse without provider attempts, effects or state changes. Dynamic accounts are
+checked against the actual host state, complete alias lists before and after, and unchanged sibling identities, with
+no provider call or effect for add or remove. The `jira.activity` cursor proves two non-empty distinguishable pages,
+continues after a fresh host restart, rejects a wrong alias and a switched owner, and loses no event ids.
+
+The pinned `@we-the-rebel-alliance/plugin-contract` v0.8.3 generic conformance worker is not run by these focused
+tests. Its synthetic host does not expose the mock MCP backend tools as vendor tool executors for a plugin's own
+provider calls, its mock server list carries no connection status, and its T1 probes expect a positive plan and commit
+for `jira.revoke` and provider effects for the host-local `accounts_add` and `accounts_remove` methods. The direct
+packed host tests above exercise those paths without presenting themselves as `runConformance` and without changing
+the pinned contract, runtime, manifest, recorded fixtures, bundle or workflow. No Jira account, sign-in, outside
+service or real provider call is used.
 
 ### Pack
 
