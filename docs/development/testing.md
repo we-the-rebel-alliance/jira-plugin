@@ -64,24 +64,39 @@ committing: a changed page shape or status answer is a behaviour change.
 
 `test/conformance/synthetic-fixture.ts` builds the trusted programmatic synthetic provider fixture through the public
 `syntheticProviderFixture(...)` factory, with `createFixture(factory = syntheticProviderFixture)` allowing a matching
-public factory to share the same trusted fixture identity. It declares two independent synthetic aliases, `work` and
-`personal`, each with its own site, person and mutable resources, and synthetic profiles and credentials. It supplies
-exact positive inputs for each action preview, the probe, activity, snapshots and dynamic account pair, plus all 55 MCP
-tool descriptors. All twelve typed action commits and all 22 raw mutating MCP tools have explicit expected account,
-operation, target and complete before/after state transitions in `expectedEffects`. Host-local dynamic account
-administration (`accounts_add` and `accounts_remove`) and the always-refused `jira.revoke` pair have no provider effect
-and are not in `expectedEffects`. The adapter validates the tool, server, account and every argument before dispatch,
-derives each recorded effect from the actual call, arguments, mutated state and destination entity, preserves caller
-values, and rejects unknown tools, foreign servers, wrong aliases, unknown extra arguments and malformed payloads.
+public factory to share the same trusted fixture identity. It captures the independent immutable expectation before it
+calls the supplied factory once with one argument, and checks only the public side of that result: the exact own data
+descriptors, no extra keys, symbols or accessors, recursively frozen contents, plugin identity, accounts, state, inputs
+and expected effects. A newer kit that adds `options` and `mcpStatus` is accepted only with both as frozen empty
+objects. The fixture module does not claim to inspect hidden adapters or trust. The caller checks trust with its matching
+public verifier, and an instrumented disposable copy of the exact installed distribution observes the retained adapters
+and tool declarations behind that same module's private table. The combined fixture and caller test proves that
+callbacks, tools, fetch, uncertainty, ownership, extra fields, accessors and copies are rejected, that the original
+specification stays intact, and that the retained callbacks refuse unknown calls without effects.
+
+It declares two independent synthetic aliases, `work` and `personal`, each with its own site, person and mutable
+resources, and synthetic profiles and credentials. It supplies exact positive inputs for each action preview, the probe,
+activity, snapshots and dynamic account pair, plus all 55 MCP tool descriptors. All twelve typed action commits and all
+22 raw mutating MCP tools have explicit expected account, operation, target and complete before/after state transitions
+in `expectedEffects`. Host-local dynamic account administration (`accounts_add` and `accounts_remove`) and the
+always-refused `jira.revoke` pair have no provider effect and are not in `expectedEffects`. The adapter validates the
+tool, server, account and every argument before dispatch, preserves an explicit `null` input at entry instead of
+coercing it to an empty object, derives each recorded effect from the actual call, arguments, mutated state and
+destination entity, preserves caller values, refuses property writes for a missing issue without an effect, honours
+`maxResults` and `startAt` for project pagination, and rejects unknown tools, foreign servers, wrong aliases, unknown
+extra arguments and malformed payloads.
 
 `test/support/jira-fixture-expectation.ts` holds the independent, immutable pre-factory expectation, with
-`test/support/jira-fixture-responses.ts` holding exact work and personal responses. `test/conformance/synthetic-fixture.test.ts`
-checks trust, the complete factory input and callback behaviour, and drives all 34 provider mutations on both profiles
-with exact responses, ordered effects, full state transitions and deep sibling snapshots. It proves every refusal leaves
-zero effects and unchanged state, checks all 33 read tool descriptors faithfully or refuses the unmodelled reads
-honestly, verifies explicit null preservation, and has negative controls for wrong detail, reordered changed entities,
-changed payloads, missing arguments, wrong servers and accounts and foreign tools. Provider attempt tests cover
-refusals around success and a response lost after an applied effect.
+`test/support/jira-fixture-responses.ts` holding exact work and personal mutation responses and
+`test/support/jira-fixture-reads.ts` holding a complete independent answer for every supported read tool on both
+profiles. `test/conformance/synthetic-fixture.test.ts` checks the factory boundary, trust, complete factory inputs and
+callback behaviour, and drives all 34 provider mutations on both profiles with exact responses, ordered effects, full
+state transitions and deep sibling snapshots. It proves every refusal leaves zero effects and unchanged state, checks
+all 33 read tool descriptors with complete answers or honest refusals, proves the actual time filter narrows a search,
+checks project pagination arguments and invalid values, verifies explicit null input and null assignment with an
+independent expected after-state, refuses properties on missing issues, and has negative controls for wrong detail,
+reordered changed entities, changed payloads, missing arguments, wrong servers and accounts and foreign tools. Provider
+attempt tests cover refusals around success, explicit null at entry and a response lost after an applied effect.
 
 ### Host
 
@@ -92,27 +107,38 @@ Both bind a host, so on a shared machine run them for one repository at a time.
 `test/host/synthetic-fixture.test.ts` packs the package without running a build, byte-checks the packed entry against
 the committed `dist/index.js` and `package.json`, and loads that packed entry on the real OpenCode 2.6.7 SDK host. It
 activates with a queued prompt and `resume: false`, propagates activation errors, checks that no model turn event was
-emitted, and tears the host down. It uses explicit per-method permission rules without a blanket allow, and drives all
-thirteen action pairs through the registered RPC and permission doors: each typed preview is effect-free and has the
-exact full answer and vendor payload; declined and approved asks have exact action, resources and chronology before
-provider dispatch; an approved ask commits once with exact full answer, provider attempts, payload, effect detail,
-ordered state, sibling snapshots and changed events; replaying the completed plan returns the first answer with zero
-second attempts, effects, state changes or events; both revoke methods refuse without provider attempts, effects or
-state changes; and a response lost after an applied effect leaves one effect and refuses later replay. All 22 raw
-mutating MCP tools run through the registered permission door on both profiles, including deny, declined ask and
-approved ask controls. Dynamic accounts are checked across reopened storage, complete alias and server registrations,
-declined add and remove, refused add and remove, and unchanged sibling identities, with no provider call or effect for
-add or remove. The `jira.activity` cursor proves two non-empty distinguishable pages, continues after a fresh host
-restart, returns a terminal page after another restart, filters exactly, rejects a wrong alias, a switched owner, a
-tampered cursor and a wrong source, and loses no event ids.
+emitted, and tears the host down. The vendor MCP tools are registered as real tool-domain entries, each asserting its
+own fresh permission before any provider dispatch, as the host's own MCP tool callback does; no test manually asserts a
+permission and calls a separate fake executor. Explicit per-method rules cover only a method and the vendor operations
+it needs. All thirteen action pairs run on both aliases through the registered RPC and permission doors: each typed
+preview is effect-free and has the exact full answer and vendor payload; declined and approved asks are fresh calls with
+exact action, resources and chronology before provider dispatch; an approved ask commits once with exact full answer,
+provider attempts, payload, effect detail, ordered state, sibling snapshots and changed events; replaying the completed
+plan returns the first answer with zero second attempts, effects, state changes or events; both revoke methods refuse on
+both aliases without provider attempts, effects or state changes; and a response lost after an applied effect on either
+alias leaves one effect and refuses later replay. All 22 raw mutating MCP tools run on both aliases through their
+registered callbacks, each proving a fresh decline with no dispatch and a fresh approval with exact response, ordered
+attempts, effect detail, state transition, sibling snapshots and dependency permission, plus explicit deny and
+read-only refusals. Dynamic accounts are checked across reopened storage with complete alias lists, status entries
+including owners, and server registration entries; declined add and remove record full ask details, refused static and
+unknown removes leave storage unchanged, and the work and personal sibling identities stay independent. The
+`jira.activity` test fixes the clock for each call so it can prove the exact cursor state and string, exact ordered raw
+requests including the actual time-filter JQL, two distinguishable non-empty pages, continuation after a restart, an
+exact empty terminal page after another restart, continuation from the final cursor after a fourth restart with an
+exact empty result, exact filtered pages, and wrong alias, switched owner, tampered cursor and wrong source refusals
+with their exact requests and unchanged fixture state. It also checks the complete personal page, owner binding and
+event identities.
 
 The pinned `@we-the-rebel-alliance/plugin-contract` v0.8.3 generic conformance worker is not run by these focused
 tests. Its synthetic host does not expose the mock MCP backend tools as vendor tool executors for a plugin's own
-provider calls, its mock server list carries no connection status, and its T1 probes expect a positive plan and commit
-for `jira.revoke` and provider effects for the host-local `accounts_add` and `accounts_remove` methods. The direct
-packed host tests above exercise those paths without presenting themselves as `runConformance` and without changing
-the pinned contract, runtime, manifest, recorded fixtures, bundle or workflow. No Jira account, sign-in, outside
-service or real provider call is used.
+provider calls, its mock server list carries no connection status, its raw MCP invocation asserts permission separately
+from a registered tool callback, and its T1 probes expect a positive plan and commit for `jira.revoke` and provider
+effects for the host-local `accounts_add` and `accounts_remove` methods. The direct packed host tests above exercise
+those paths through the real registered callbacks without presenting themselves as `runConformance` and without
+changing the pinned contract, runtime, manifest, recorded fixtures, bundle or workflow. The conformance fixture and its
+caller can also be checked with a separate matching public factory from a disposable copy of the kit distribution, as
+the factory test does; no cross-checkout import is added to the plugin. No Jira account, sign-in, outside service or real
+provider call is used.
 
 ### Pack
 

@@ -17,9 +17,16 @@ import {
   type SyntheticProviderFixture,
   type SyntheticProviderFixtureSpec,
 } from "@we-the-rebel-alliance/plugin-contract/conformance"
+import { appendFileSync, cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { isDeepStrictEqual } from "node:util"
 import { describe, expect, test } from "vitest"
 import { manifest } from "../../src/manifest.ts"
 import { EXPECTED_JIRA_FIXTURE } from "../support/jira-fixture-expectation.ts"
+import { EXPECTED_JIRA_READ_RESPONSES, EXPECTED_PERSONAL_READ_RESPONSES, JIRA_READ_REFUSALS } from "../support/jira-fixture-reads.ts"
 import { EXPECTED_PERSONAL_RESPONSES, EXPECTED_WORK_RESPONSES } from "../support/jira-fixture-responses.ts"
 import { atPath, effectProblems, sameJson, stateProblems } from "../support/synthetic-effects.ts"
 import {
@@ -188,9 +195,13 @@ describe("the programmatic Jira syntheticProviderFixture", () => {
     const fixture = createFixture((spec: SyntheticProviderFixtureSpec) => {
       calls += 1
       seen = spec
-      expect(Object.keys(spec).sort()).toEqual(["accounts", "answerAsk", "expectedEffects", "inputs", "mcp", "plugin", "state"])
+      expect(Object.keys(spec).sort()).toEqual(
+        ["accounts", "answerAsk", "expectedEffects", "inputs", "mcp", "mcpStatus", "options", "plugin", "state"],
+      )
       expect(spec.fetch).toBeUndefined()
       expect(spec.uncertain).toBeUndefined()
+      expect((spec as unknown as { readonly options?: unknown }).options).toEqual({})
+      expect((spec as unknown as { readonly mcpStatus?: unknown }).mcpStatus).toEqual({})
       expect(spec.plugin).toBe(expectation.plugin)
       expect(spec.accounts).toEqual(expectation.accounts)
       expect(spec.state).toEqual(expectation.state)
@@ -325,6 +336,361 @@ describe("the programmatic Jira syntheticProviderFixture", () => {
     expect(EXPECTED_JIRA_FIXTURE).toEqual(expectation)
     expect(deepFrozen(EXPECTED_JIRA_FIXTURE)).toBe(true)
   })
+
+  test("validates any injected public factory against the pre-factory reference and proves combined substitutions fail", async () => {
+    interface ObservedSerialized {
+      readonly plugin: string
+      readonly accounts: unknown
+      readonly state: unknown
+      readonly inputs: unknown
+      readonly expectedEffects: unknown
+      readonly mcpTools: unknown
+      readonly hasFetch: boolean
+      readonly hasAnswerAsk: boolean
+      readonly hasMcp: boolean
+      readonly hasMcpCall: boolean
+      readonly options?: unknown
+      readonly mcpStatus?: unknown
+      readonly uncertain?: unknown
+    }
+    interface ObservedFixture {
+      readonly serialized: ObservedSerialized
+      readonly adapters: {
+        readonly fetch?: unknown
+        readonly answerAsk: (ask: { readonly action: string; readonly resources: readonly string[]; readonly probe: string }) => unknown
+        readonly mcpCall: (call: unknown, context: SyntheticProviderContext) => Promise<unknown>
+      }
+    }
+    interface KitCopy {
+      readonly syntheticProviderFixture: (spec: SyntheticProviderFixtureSpec) => SyntheticProviderFixture
+      readonly isTrustedSyntheticFixture: (value: unknown) => boolean
+    }
+    interface SpecSnapshot {
+      readonly plugin: string
+      readonly accounts: unknown
+      readonly state: unknown
+      readonly inputs: unknown
+      readonly expectedEffects: unknown
+      readonly options: unknown
+      readonly mcpStatus: unknown
+      readonly tools: unknown
+      readonly answerAsk: unknown
+      readonly mcpCall: unknown
+    }
+    const kitDist = dirname(
+      fileURLToPath(new URL("../../node_modules/@we-the-rebel-alliance/plugin-contract/dist/conformance.js", import.meta.url)),
+    )
+    const scratch = await mkdtemp(join(tmpdir(), "jira-fixture-kit-"))
+    try {
+      writeFileSync(join(scratch, "package.json"), JSON.stringify({ type: "module" }))
+      const loadKit = async (name: string, instrument: boolean) => {
+        const root = join(scratch, name)
+        cpSync(kitDist, root, { recursive: true })
+        const chunks = join(root, "chunks")
+        const files = readdirSync(chunks)
+          .filter((file) => file.endsWith(".js"))
+          .map((file) => join(chunks, file))
+        const entries = files.filter((file) => readFileSync(file, "utf8").includes("function serializeSyntheticFixture("))
+        expect(entries).toHaveLength(1)
+        const entry = entries[0]
+        if (entry === undefined) throw new Error("the copied kit has no synthetic serialization chunk")
+        if (instrument) appendFileSync(entry, "\nexport {serializeSyntheticFixture as observeRealFixture}\n")
+        const mod = (await import(pathToFileURL(join(root, "conformance.js")).href)) as unknown as KitCopy
+        const observe = instrument
+          ? ((await import(pathToFileURL(entry).href)) as unknown as { readonly observeRealFixture: (fixture: SyntheticProviderFixture) => ObservedFixture }).observeRealFixture
+          : undefined
+        expect(mod.syntheticProviderFixture).not.toBe(syntheticProviderFixture)
+        return { mod, observe }
+      }
+      const clean = await loadKit("clean", false)
+      const probe = await loadKit("probe", true)
+      const snapshotSpec = (spec: SyntheticProviderFixtureSpec): SpecSnapshot => {
+        const held = spec as unknown as Record<string, unknown>
+        return {
+          plugin: spec.plugin,
+          accounts: structuredClone(spec.accounts),
+          state: structuredClone(spec.state),
+          inputs: structuredClone(spec.inputs),
+          expectedEffects: structuredClone(spec.expectedEffects),
+          options: structuredClone(held["options"] ?? {}),
+          mcpStatus: structuredClone(held["mcpStatus"] ?? {}),
+          tools: structuredClone(spec.mcp?.tools ?? []),
+          answerAsk: spec.answerAsk,
+          mcpCall: spec.mcp?.call,
+        }
+      }
+      const expectSpecIntact = (spec: SyntheticProviderFixtureSpec, original: SpecSnapshot): void => {
+        const held = spec as unknown as Record<string, unknown>
+        expect(spec.plugin).toBe(original.plugin)
+        expect(spec.accounts).toEqual(original.accounts)
+        expect(spec.state).toEqual(original.state)
+        expect(spec.inputs).toEqual(original.inputs)
+        expect(spec.expectedEffects).toEqual(original.expectedEffects)
+        expect(held["options"] ?? {}).toEqual(original.options)
+        expect(held["mcpStatus"] ?? {}).toEqual(original.mcpStatus)
+        expect(spec.mcp?.tools).toEqual(original.tools)
+        expect(spec.answerAsk).toBe(original.answerAsk)
+        expect(spec.mcp?.call).toBe(original.mcpCall)
+      }
+      const expectedSerialized = (original: SpecSnapshot, observed: ObservedSerialized) => ({
+        plugin: original.plugin,
+        accounts: original.accounts,
+        state: original.state,
+        inputs: original.inputs,
+        expectedEffects: original.expectedEffects,
+        mcpTools: original.tools,
+        hasFetch: false,
+        hasAnswerAsk: true,
+        hasMcp: true,
+        hasMcpCall: true,
+        ...(Object.hasOwn(observed, "options") ? { options: original.options, mcpStatus: original.mcpStatus } : {}),
+        ...(Object.hasOwn(observed, "uncertain") ? { uncertain: undefined } : {}),
+      })
+
+      let original: SpecSnapshot | undefined
+      let originalSpec: SyntheticProviderFixtureSpec | undefined
+      let called = 0
+      let arity = 0
+      const fixture = createFixture(function factory(spec) {
+        called += 1
+        arity = arguments.length
+        originalSpec = spec
+        original = snapshotSpec(spec)
+        return probe.mod.syntheticProviderFixture(spec)
+      })
+      expect(called).toBe(1)
+      expect(arity).toBe(1)
+      if (original === undefined || originalSpec === undefined) throw new Error("the probe factory was not called")
+      expectSpecIntact(originalSpec, original)
+      expect(probe.mod.isTrustedSyntheticFixture(fixture)).toBe(true)
+      expect(isTrustedSyntheticFixture(fixture)).toBe(false)
+      expect(clean.mod.isTrustedSyntheticFixture(fixture)).toBe(false)
+      expect(Object.isFrozen(fixture)).toBe(true)
+      if (probe.observe === undefined) throw new Error("the probe kit has no observer")
+      const observed = probe.observe(fixture)
+      expect(observed.serialized).toEqual(expectedSerialized(original, observed.serialized))
+      expect(observed.serialized.mcpTools).toEqual(EXPECTED_JIRA_FIXTURE.mcp.tools)
+      expect(observed.adapters.answerAsk).toBe(original.answerAsk)
+      expect(observed.adapters.mcpCall).toBe(original.mcpCall)
+      expect(observed.adapters.fetch).toBeUndefined()
+      expect(observed.adapters.answerAsk({ action: "jira.unknown_probe", resources: ["unknown:*"], probe: "refusal" })).toBe("deny")
+      expect(observed.adapters.answerAsk({ action: "jira.unknown_probe", resources: ["unknown:*"], probe: "approval" })).toBe("approve")
+      const callbackState = createJiraFixtureState() as unknown as Record<string, unknown>
+      const callbackBefore = structuredClone(callbackState)
+      const callbackEffects: SyntheticEffectInput[] = []
+      const callbackContext: SyntheticProviderContext = {
+        state: callbackState,
+        account: "work",
+        credentials: { work: "synthetic-jira-work", personal: "synthetic-jira-personal" },
+        recordEffect(effect) {
+          callbackEffects.push(effect)
+        },
+      }
+      const callbackAnswer = await observed.adapters.mcpCall(
+        {
+          server: "jira-work",
+          account: "work",
+          tool: "addOrEditJiraIssueComment",
+          arguments: structuredClone(EXPECTED_JIRA_FIXTURE.actionVendorPayloads["commit_comment"]),
+        },
+        callbackContext,
+      )
+      expect(callbackAnswer).toEqual(EXPECTED_WORK_RESPONSES["commit_comment"])
+      expect(effectProblems(callbackEffects, callbackBefore, callbackState, EXPECTED_JIRA_FIXTURE.expectedEffects["commit_comment"])).toEqual([])
+      const refusedState = createJiraFixtureState() as unknown as Record<string, unknown>
+      const refusedBefore = structuredClone(refusedState)
+      const refusedEffects: SyntheticEffectInput[] = []
+      await expect(
+        observed.adapters.mcpCall(
+          { server: "unrelated-synthetic-server", account: "work", tool: "unknown_probe", arguments: {} },
+          {
+            state: refusedState,
+            account: "work",
+            credentials: { work: "synthetic-jira-work", personal: "synthetic-jira-personal" },
+            recordEffect(effect) {
+              refusedEffects.push(effect)
+            },
+          },
+        ),
+      ).rejects.toThrow()
+      expect(refusedEffects).toEqual([])
+      expect(refusedState).toEqual(refusedBefore)
+
+      const foreign = createFixture(function factory(spec) {
+        originalSpec = spec
+        original = snapshotSpec(spec)
+        return clean.mod.syntheticProviderFixture(spec)
+      })
+      expect(clean.mod.isTrustedSyntheticFixture(foreign)).toBe(true)
+      expect(probe.mod.isTrustedSyntheticFixture(foreign)).toBe(false)
+      expect(isTrustedSyntheticFixture(foreign)).toBe(false)
+      expect(originalSpec).toBeDefined()
+      if (originalSpec !== undefined && original !== undefined) expectSpecIntact(originalSpec, original)
+      expect(() => probe.observe?.(foreign)).toThrow(/UNTRUSTED|not created/)
+
+      type MutableSpec = Record<string, unknown>
+      const publicMutations: readonly (readonly [string, (spec: MutableSpec) => MutableSpec])[] = [
+        ["identity", (spec) => ({ ...spec, plugin: "wrong-fixture-name" })],
+        ["state", (spec) => ({ ...spec, state: { ...(spec["state"] as MutableSpec), unexpected: true } })],
+        ["inputs", (spec) => ({ ...spec, inputs: { ...(spec["inputs"] as MutableSpec), extra_method: {} } })],
+        ["uncertain", (spec) => ({ ...spec, uncertain: { method: "unexpected_method" } })],
+        [
+          "accounts",
+          (spec) => {
+            const accounts = [...((spec["accounts"] as unknown[]) ?? []), { alias: "unrelated", profile: {} }]
+            return { ...spec, accounts }
+          },
+        ],
+        [
+          "effects",
+          (spec) => ({
+            ...spec,
+            expectedEffects: {
+              ...(spec["expectedEffects"] as MutableSpec),
+              extra_method: { operation: "unrelated", account: "work", target: "wrong", state: { path: ["wrong"], after: 1 } },
+            },
+          }),
+        ],
+      ]
+      for (const [name, mutate] of publicMutations) {
+        let calls = 0
+        let args = 0
+        let captured: SpecSnapshot | undefined
+        let capturedSpec: SyntheticProviderFixtureSpec | undefined
+        expect(
+          () =>
+            createFixture(function factory(spec) {
+              calls += 1
+              args = arguments.length
+              capturedSpec = spec
+              captured = snapshotSpec(spec)
+              return probe.mod.syntheticProviderFixture(mutate(spec as unknown as MutableSpec) as unknown as SyntheticProviderFixtureSpec)
+            }),
+          name,
+        ).toThrow(/SYNTHETIC_FIXTURE_INVALID/)
+        expect(calls, name).toBe(1)
+        expect(args, name).toBe(1)
+        expect(captured, name).toBeDefined()
+        if (capturedSpec !== undefined && captured !== undefined) expectSpecIntact(capturedSpec, captured)
+      }
+
+      const privateMutations: readonly (readonly [string, (spec: MutableSpec) => MutableSpec])[] = [
+        ["answerAsk", (spec) => ({ ...spec, answerAsk: () => "approve" })],
+        ["fetch", (spec) => ({ ...spec, fetch: () => ({ status: 200, body: {} }) })],
+        ["mcpCall", (spec) => ({ ...spec, mcp: { ...(spec["mcp"] as MutableSpec), call: () => null } })],
+        ["tools-empty", (spec) => ({ ...spec, mcp: { ...(spec["mcp"] as MutableSpec), tools: [] } })],
+        ["tools-unknown", (spec) => ({ ...spec, mcp: { ...(spec["mcp"] as MutableSpec), tools: [{ name: "unknown_probe" }] } })],
+      ]
+      for (const [name, mutate] of privateMutations) {
+        let calls = 0
+        let args = 0
+        let captured: SpecSnapshot | undefined
+        let capturedSpec: SyntheticProviderFixtureSpec | undefined
+        let mutatedFixture: SyntheticProviderFixture | undefined
+        expect(() => {
+          mutatedFixture = createFixture(function factory(spec) {
+            calls += 1
+            args = arguments.length
+            capturedSpec = spec
+            captured = snapshotSpec(spec)
+            return probe.mod.syntheticProviderFixture(mutate(spec as unknown as MutableSpec) as unknown as SyntheticProviderFixtureSpec)
+          })
+        }, name).not.toThrow()
+        expect(calls, name).toBe(1)
+        expect(args, name).toBe(1)
+        if (capturedSpec === undefined || captured === undefined || mutatedFixture === undefined) {
+          throw new Error(`the hidden ${name} trial did not run`)
+        }
+        expectSpecIntact(capturedSpec, captured)
+        expect(probe.mod.isTrustedSyntheticFixture(mutatedFixture), name).toBe(true)
+        expect(isTrustedSyntheticFixture(mutatedFixture), name).toBe(false)
+        const hiddenObservation = probe.observe(mutatedFixture)
+        const dataMatches = isDeepStrictEqual(hiddenObservation.serialized, expectedSerialized(captured, hiddenObservation.serialized))
+        const callbacksMatch =
+          hiddenObservation.adapters.answerAsk === captured.answerAsk &&
+          hiddenObservation.adapters.mcpCall === captured.mcpCall &&
+          hiddenObservation.adapters.fetch === undefined
+        expect(dataMatches && callbacksMatch, `${name} hidden substitution was not detected`).toBe(false)
+      }
+
+      const ownMutations: readonly (readonly [string, (value: SyntheticProviderFixture, getters: { count: number }) => SyntheticProviderFixture])[] = [
+        ["null-accounts", (value) => Object.freeze({ ...value, accounts: null }) as unknown as SyntheticProviderFixture],
+        [
+          "hidden-uncertain",
+          (value) => {
+            const copy: Record<PropertyKey, unknown> = { ...value }
+            Object.defineProperty(copy, "uncertain", { value: Object.freeze({ method: "extra" }) })
+            return Object.freeze(copy) as unknown as SyntheticProviderFixture
+          },
+        ],
+        ["extra-field", (value) => Object.freeze({ ...value, extra: null }) as unknown as SyntheticProviderFixture],
+        [
+          "hidden-symbol",
+          (value) => {
+            const copy: Record<PropertyKey, unknown> = { ...value }
+            Object.defineProperty(copy, Symbol("extra"), { value: true })
+            return Object.freeze(copy) as unknown as SyntheticProviderFixture
+          },
+        ],
+        ["extra-undefined", (value) => Object.freeze({ ...value, uncertain: undefined }) as unknown as SyntheticProviderFixture],
+        ["mutable-state", (value) => Object.freeze({ ...value, state: { ...value.state } })],
+        [
+          "nested-undefined",
+          (value) => Object.freeze({ ...value, inputs: Object.freeze({ ...value.inputs, extra: undefined }) }) as unknown as SyntheticProviderFixture,
+        ],
+        [
+          "accessor",
+          (value, getters) => {
+            const copy: Record<PropertyKey, unknown> = { ...value }
+            Object.defineProperty(copy, "plugin", {
+              enumerable: true,
+              get() {
+                getters.count += 1
+                return EXPECTED_JIRA_FIXTURE.plugin
+              },
+            })
+            return Object.freeze(copy) as unknown as SyntheticProviderFixture
+          },
+        ],
+        ["kind", (value) => Object.freeze({ ...value, kind: "replacement" }) as unknown as SyntheticProviderFixture],
+        ["options", (value) => Object.freeze({ ...value, options: Object.freeze({ unrelated: true }) }) as unknown as SyntheticProviderFixture],
+        ["mcpStatus", (value) => Object.freeze({ ...value, mcpStatus: Object.freeze({ unrelated: true }) }) as unknown as SyntheticProviderFixture],
+        [
+          "options-and-mcpStatus",
+          (value) =>
+            Object.freeze({
+              ...value,
+              options: Object.freeze({ unrelated: true }),
+              mcpStatus: Object.freeze({ unrelated: true }),
+            }) as unknown as SyntheticProviderFixture,
+        ],
+        ["clone", (value) => ({ ...value })],
+      ]
+      for (const [name, mutate] of ownMutations) {
+        let calls = 0
+        let args = 0
+        let getters = { count: 0 }
+        let captured: SpecSnapshot | undefined
+        expect(
+          () =>
+            createFixture(function factory(spec) {
+              calls += 1
+              args = arguments.length
+              captured = snapshotSpec(spec)
+              const value = probe.mod.syntheticProviderFixture(spec)
+              return mutate(value, getters)
+            }),
+          name,
+        ).toThrow(/SYNTHETIC_FIXTURE_INVALID/)
+        expect(calls, name).toBe(1)
+        expect(args, name).toBe(1)
+        expect(getters.count, `${name} invoked an accessor`).toBe(0)
+        expect(captured, name).toBeDefined()
+      }
+    } finally {
+      await rm(scratch, { recursive: true, force: true })
+    }
+  }, 60_000)
 
   test("drives all 34 positives on both profiles with exact responses, effects and deep sibling snapshots", async () => {
     for (const account of ["work", "personal"] as const) {
@@ -565,7 +931,7 @@ describe("the programmatic Jira syntheticProviderFixture", () => {
       ["getJiraIssue", { cloudId: site, issueIdOrKey: "OPS-42" }, true],
       [
         "searchJiraIssuesUsingJql",
-        { cloudId: site, jql: 'assignee = currentUser() OR reporter = currentUser() OR watcher = currentUser() AND updated >= "-60000m" ORDER BY updated ASC, key ASC', maxResults: 100 },
+        { cloudId: site, jql: 'assignee = currentUser() OR reporter = currentUser() OR watcher = currentUser() AND updated >= "-5256000m" ORDER BY updated ASC, key ASC', maxResults: 100 },
         true,
       ],
       ["listJiraBoards", { cloudId: site, maxResults: 50 }, true],
@@ -608,6 +974,19 @@ describe("the programmatic Jira syntheticProviderFixture", () => {
       const person = expectedAccount.person
       const state = createJiraFixtureState() as unknown as Record<string, unknown>
       const before = structuredClone(state)
+      const expectedReadResponses = account === "work" ? EXPECTED_JIRA_READ_RESPONSES : EXPECTED_PERSONAL_READ_RESPONSES
+      expect(
+        readArgs(site, person.accountId)
+          .filter(([, , expectedSuccess]) => expectedSuccess)
+          .map(([tool]) => tool)
+          .sort(),
+      ).toEqual(Object.keys(expectedReadResponses).sort())
+      expect(
+        readArgs(site, person.accountId)
+          .filter(([, , expectedSuccess]) => !expectedSuccess)
+          .map(([tool]) => tool)
+          .sort(),
+      ).toEqual(Object.keys(JIRA_READ_REFUSALS).sort())
       for (const [tool, args, expectedSuccess] of readArgs(site, person.accountId)) {
         const result = await attemptAdapter(tool, args, { state, account, server: `jira-${account}` })
         expect(result.attempts, tool).toBe(1)
@@ -615,13 +994,23 @@ describe("the programmatic Jira syntheticProviderFixture", () => {
         expect(state, `${account} ${tool} changed state`).toEqual(before)
         if (expectedSuccess) {
           expect(result.ok, `${account} ${tool}: ${result.error}`).toBe(true)
-          expect(result.response, `${account} ${tool}`).toBeDefined()
+          expect(result.response, `${account} ${tool}`).toEqual(expectedReadResponses[tool])
         } else {
           expect(result.ok, `${account} ${tool} should refuse`).toBe(false)
-          if (tool === "getJiraEntityProperty") expect(result.error, tool).toMatch(/has no property/)
-          else expect(result.error, tool).toMatch(/does not model/)
+          const refusal = JIRA_READ_REFUSALS[tool]
+          if (refusal === undefined) throw new Error(`no expected refusal for ${tool}`)
+          expect(result.error, tool).toMatch(refusal)
         }
       }
+      const narrowWindow = await attemptAdapter(
+        "searchJiraIssuesUsingJql",
+        { cloudId: site, jql: 'assignee = currentUser() AND updated >= "-1m" ORDER BY updated ASC, key ASC', maxResults: 100 },
+        { state, account, server: `jira-${account}` },
+      )
+      expect(narrowWindow.ok, narrowWindow.error).toBe(true)
+      expect(narrowWindow.response, `${account} narrow time filter`).toEqual({ data: { issues: [], isLast: true } })
+      expect(narrowWindow.effects).toEqual([])
+      expect(state, `${account} narrow time filter changed state`).toEqual(before)
       const current = await attemptAdapter("atlassianUserInfo", {}, { state, account })
       expect(current.response).toEqual({ data: { accountId: person.accountId, displayName: person.displayName } })
       const comments = await attemptAdapter("listJiraIssueComments", { cloudId: site, issueIdOrKey: "OPS-42" }, { state, account })
@@ -716,6 +1105,11 @@ describe("the programmatic Jira syntheticProviderFixture", () => {
       expect(result.effects).toEqual([
         { operation: "jira.editJiraIssue", account, target: "OPS-42", detail: { tool: "editJiraIssue", collection: "issues" } },
       ])
+      const referenceIssues = (
+        atPath(EXPECTED_JIRA_FIXTURE.state, ["resources", account, "issues"]).value as Record<string, unknown>[]
+      )
+      const referenceBefore = referenceIssues.find((entry) => entry["key"] === "OPS-42")
+      if (referenceBefore === undefined) throw new Error(`the expectation has no ${account} OPS-42`)
       const expected: SyntheticExpectedEffect = {
         operation: "jira.editJiraIssue",
         account,
@@ -723,13 +1117,82 @@ describe("the programmatic Jira syntheticProviderFixture", () => {
         state: {
           path: ["resources", account, "issues"],
           identity: { key: "OPS-42" },
-          before: (atPath(before, ["resources", account, "issues"]).value as Record<string, unknown>[]).find((entry) => entry["key"] === "OPS-42"),
-          after: issue,
+          before: referenceBefore,
+          after: { ...referenceBefore, assignee: null },
         },
       }
       expect(effectProblems(result.effects, before, state, expected)).toEqual([])
+      expect(issue, `${account} null assignment after-state`).toEqual(expected.state.after)
     }
+  })
 
+  test("paginates project reads by args and refuses nonexistent property entities without an effect", async () => {
+    for (const account of ["work", "personal"] as const) {
+      const site = account === "work" ? EXPECTED_JIRA_FIXTURE.sites.work : EXPECTED_JIRA_FIXTURE.sites.personal
+      const referenceProjects = (
+        atPath(EXPECTED_JIRA_FIXTURE.state, ["resources", account, "projects"]).value as Record<string, unknown>[]
+      )
+      const expectedPage = (startAt: number, maxResults: number) => {
+        const page = referenceProjects.slice(startAt, startAt + maxResults)
+        return {
+          data: {
+            values: page.map((project) => ({ id: project["id"], key: project["key"], name: project["name"] })),
+            isLast: startAt + page.length >= referenceProjects.length,
+          },
+        }
+      }
+      const pages = [
+        [{ maxResults: 1 }, 0, 1],
+        [{ maxResults: 1, startAt: 1 }, 1, 1],
+        [{ maxResults: 50, startAt: 0 }, 0, 50],
+        [{ maxResults: 2, startAt: 2 }, 2, 2],
+        [{ maxResults: 1, startAt: 10 }, 10, 1],
+        [{}, 0, 50],
+      ] as const
+      for (const [args, startAt, maxResults] of pages) {
+        const state = createJiraFixtureState() as unknown as Record<string, unknown>
+        const snapshot = structuredClone(state)
+        const result = await attemptAdapter(
+          "listJiraProjects",
+          { cloudId: site, ...args },
+          { state, account, server: `jira-${account}` },
+        )
+        expect(result.ok, `${account} listJiraProjects ${JSON.stringify(args)}: ${result.error}`).toBe(true)
+        expect(result.response, `${account} listJiraProjects ${JSON.stringify(args)}`).toEqual(expectedPage(startAt, maxResults))
+        expect(result.effects).toEqual([])
+        expect(result.attempts).toBe(1)
+        expect(state).toEqual(snapshot)
+      }
+      for (const invalid of [{ maxResults: 0 }, { maxResults: -1 }, { maxResults: 1.5 }, { startAt: -1 }, { startAt: 0.5 }]) {
+        const state = createJiraFixtureState() as unknown as Record<string, unknown>
+        const snapshot = structuredClone(state)
+        const result = await attemptAdapter("listJiraProjects", { cloudId: site, ...invalid }, { state, account })
+        expect(result.ok, `${account} listJiraProjects invalid ${JSON.stringify(invalid)}`).toBe(false)
+        expect(result.error).toMatch(/must be/)
+        expect(result.effects).toEqual([])
+        expect(result.attempts).toBe(1)
+        expect(state).toEqual(snapshot)
+      }
+
+      const propertyState = createJiraFixtureState() as unknown as Record<string, unknown>
+      const propertyBefore = structuredClone(propertyState)
+      const missingProperty = await attemptAdapter(
+        "editJiraEntityProperty",
+        {
+          cloudId: site,
+          entityType: "issue",
+          entityId: "NOPE-9",
+          propertyKey: "fixture.missing.property",
+          value: { note: "must not be stored" },
+        },
+        { state: propertyState, account, server: `jira-${account}` },
+      )
+      expect(missingProperty.ok, `${account} property on missing issue`).toBe(false)
+      expect(missingProperty.error).toMatch(/issue does not exist/)
+      expect(missingProperty.attempts).toBe(1)
+      expect(missingProperty.effects).toEqual([])
+      expect(propertyState).toEqual(propertyBefore)
+    }
   })
 
   test("records complete provider attempts around refusals, success and applied response loss", async () => {
@@ -832,6 +1295,16 @@ describe("the programmatic Jira syntheticProviderFixture", () => {
     expect((nullAttempt.arguments as { fields: { assignee: unknown } }).fields.assignee).toBeNull()
     const nullIssue = (atPath(nullProvider.state, ["resources", "work", "issues"]).value as Record<string, unknown>[]).find((entry) => entry["key"] === "OPS-42")
     expect(nullIssue?.["assignee"]).toBeNull()
+
+    const explicitNullProvider = createJiraFixtureProvider()
+    const explicitNullTools = await explicitNullProvider.ctx.tool.list()
+    const explicitNullIssue = explicitNullTools.find((tool) => tool.id === toolAction("jira-work", "editJiraIssue"))
+    if (explicitNullIssue === undefined) throw new Error("the provider has no explicit-null editJiraIssue tool")
+    await expect(explicitNullIssue.execute(null)).rejects.toThrow(/needs an argument object/)
+    expect(explicitNullProvider.attempts).toHaveLength(1)
+    expect(explicitNullProvider.attempts[0]?.arguments).toBeNull()
+    expect(explicitNullProvider.effects).toEqual([])
+    expect(explicitNullProvider.state).toEqual(initial)
   })
 
   test("negative controls fail on missing, doubled, misrouted, wrong-detail or stale effects and state", async () => {

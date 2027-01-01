@@ -25,6 +25,7 @@ import {
   syntheticProviderFixture,
 } from "@we-the-rebel-alliance/plugin-contract/conformance"
 import { manifest } from "../../src/manifest.ts"
+import { EXPECTED_JIRA_FIXTURE } from "../support/jira-fixture-expectation.ts"
 
 export const JIRA_FIXTURE_SITES = {
   work: "11111111-1111-4111-8111-111111111101",
@@ -956,6 +957,13 @@ const intOf = (tool: string, args: Record<string, unknown>, key: string, require
   return value as number
 }
 
+const nonNegativeIntOf = (tool: string, args: Record<string, unknown>, key: string): number | undefined => {
+  if (!Object.hasOwn(args, key)) return undefined
+  const value = args[key]
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) fail(`${tool}.${key} must be a non-negative integer`)
+  return value as number
+}
+
 const boolOf = (tool: string, args: Record<string, unknown>, key: string): boolean | undefined => {
   if (!Object.hasOwn(args, key)) return undefined
   const value = args[key]
@@ -1191,6 +1199,8 @@ const readValidators: Record<string, (args: Record<string, unknown>) => void> = 
   listJiraProjects: (args) => {
     expectKeys("listJiraProjects", args, ["cloudId"], ["maxResults", "startAt"])
     textOf("listJiraProjects", args, "cloudId")
+    intOf("listJiraProjects", args, "maxResults", false)
+    nonNegativeIntOf("listJiraProjects", args, "startAt")
   },
   getJiraProjectVersions: (args) => {
     expectKeys("getJiraProjectVersions", args, ["cloudId", "projectIdOrKey"], ["maxResults", "startAt"])
@@ -1490,11 +1500,14 @@ function readTool(state: JiraState, alias: Alias, tool: string, args: Record<str
   }
   if (tool === "listJiraProjects") {
     const cloudId = textOf(tool, args, "cloudId")
+    const startAt = nonNegativeIntOf(tool, args, "startAt") ?? 0
+    const maxResults = intOf(tool, args, "maxResults", false) ?? 50
     const projects = (resources.projects as unknown as readonly Record<string, unknown>[]).filter((project) => project["siteId"] === cloudId)
+    const page = projects.slice(startAt, startAt + maxResults)
     return {
       data: {
-        values: projects.map((project) => ({ id: project["id"], key: project["key"], name: project["name"] })),
-        isLast: true,
+        values: page.map((project) => ({ id: project["id"], key: project["key"], name: project["name"] })),
+        isLast: startAt + page.length >= projects.length,
       },
     }
   }
@@ -1805,6 +1818,9 @@ function applyMutation(state: JiraState, alias: Alias, tool: string, args: Recor
       const entityType = textOf(tool, args, "entityType")
       const entityId = textOf(tool, args, "entityId")
       const propertyKey = textOf(tool, args, "propertyKey")
+      if (entityType !== "issue") fail(`fixture does not model property entities of type ${entityType}`)
+      const issue = issueOf(resources, entityId)
+      if (issue["siteId"] !== cloudId) fail(`fixture issue ${entityId} is not on ${cloudId}`)
       const value = clone(args["value"])
       const existing = (resources.properties as unknown as Record<string, unknown>[]).find(
         (entry) => entry["entityType"] === entityType && entry["entityId"] === entityId && entry["key"] === propertyKey,
@@ -2163,14 +2179,119 @@ function jiraAnswerAsk(ask: SyntheticAsk): SyntheticAskDecision {
   return ask.probe === "refusal" ? "deny" : "approve"
 }
 
+const FIXTURE_KEYS = ["kind", "plugin", "accounts", "state", "inputs", "expectedEffects"] as const
+const OPTIONAL_NEWER_KEYS = ["options", "mcpStatus"] as const
+
+function factoryDataProblem(value: unknown, path: string, active: Set<object>): string | undefined {
+  if (typeof value !== "object" || value === null) return undefined
+  if (!Object.isFrozen(value)) return `${path} is not frozen`
+  if (active.has(value)) return `${path} is cyclic`
+  const array = Array.isArray(value)
+  const prototype = Object.getPrototypeOf(value)
+  if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) {
+    return `${path} has an unexpected prototype`
+  }
+  const keys = Reflect.ownKeys(value)
+  if (array && keys.length !== (value as readonly unknown[]).length + 1) return `${path} has unexpected own keys`
+  active.add(value)
+  for (const key of keys) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)
+    if (descriptor === undefined || descriptor.configurable || !Object.hasOwn(descriptor, "value") || descriptor.writable !== false) {
+      active.delete(value)
+      return `${path} property ${String(key)} is not a frozen data property`
+    }
+    if (array && key === "length") {
+      if (descriptor.enumerable !== false) {
+        active.delete(value)
+        return `${path}.length is enumerable`
+      }
+      continue
+    }
+    if (typeof key !== "string" || !descriptor.enumerable) {
+      active.delete(value)
+      return `${path} has an unexpected key ${String(key)}`
+    }
+    const problem = factoryDataProblem(descriptor.value, `${path}.${key}`, active)
+    if (problem !== undefined) {
+      active.delete(value)
+      return problem
+    }
+  }
+  active.delete(value)
+  return undefined
+}
+
+function sameFactoryData(actual: unknown, expected: unknown): boolean {
+  if (Object.is(actual, expected)) return true
+  if (Array.isArray(expected)) {
+    return Array.isArray(actual) && actual.length === expected.length && expected.every((value, index) => sameFactoryData(actual[index], value))
+  }
+  if (expected !== null && typeof expected === "object") {
+    if (actual === null || typeof actual !== "object" || Array.isArray(actual)) return false
+    const expectedEntries = Object.entries(expected as Record<string, unknown>)
+    const actualKeys = Object.keys(actual)
+    if (expectedEntries.length !== actualKeys.length) return false
+    return expectedEntries.every(([key, value]) => Object.hasOwn(actual, key) && sameFactoryData((actual as Record<string, unknown>)[key], value))
+  }
+  return false
+}
+
+function assertFactoryFixture(value: unknown, reference: Readonly<Record<string, unknown>>): asserts value is SyntheticProviderFixture {
+  const invalid = (what: string): never => {
+    throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned a fixture that differs from the independent Jira reference: ${what}`)
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) invalid("the result is not an object")
+  const fixture = value as Record<string, unknown>
+  const keys = Reflect.ownKeys(fixture)
+  if (keys.some((key) => typeof key !== "string")) invalid("the result has a symbol key")
+  const own = keys as string[]
+  for (const key of own) {
+    if (!(FIXTURE_KEYS as readonly string[]).includes(key) && !(OPTIONAL_NEWER_KEYS as readonly string[]).includes(key)) {
+      invalid(`the result has unexpected key ${key}`)
+    }
+  }
+  for (const key of FIXTURE_KEYS) if (!own.includes(key)) invalid(`the result omits ${key}`)
+  const hasOptions = own.includes("options")
+  const hasMcpStatus = own.includes("mcpStatus")
+  if (hasOptions !== hasMcpStatus) invalid("the result must carry options and mcpStatus together or omit both")
+  const frozenProblem = factoryDataProblem(fixture, "fixture", new Set())
+  if (frozenProblem !== undefined) invalid(frozenProblem)
+  for (const key of OPTIONAL_NEWER_KEYS) {
+    if (!own.includes(key)) continue
+    const entry = fixture[key]
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry) || Reflect.ownKeys(entry).length !== 0) {
+      invalid(`${key} must default to an empty object`)
+    }
+  }
+  if (fixture["kind"] !== "synthetic-provider-fixture") invalid("kind is not synthetic-provider-fixture")
+  if (fixture["plugin"] !== reference["plugin"]) invalid(`plugin is ${String(fixture["plugin"])}, not ${String(reference["plugin"])}`)
+  for (const key of ["accounts", "state", "inputs", "expectedEffects"] as const) {
+    const descriptor = Object.getOwnPropertyDescriptor(fixture, key)
+    if (descriptor === undefined || !Object.hasOwn(descriptor, "value") || !sameFactoryData(descriptor.value, reference[key])) {
+      invalid(`${key} differs from the independent reference`)
+    }
+  }
+}
+
 /**
  * Build the exact fixture with any public syntheticProviderFixture factory. Passing a matching public factory lets a
  * separate conformance run share the fixture's trusted identity without changing the repository's pinned dependency.
+ * The independent reference is captured before the factory runs; its public result must match it exactly and stay
+ * frozen, while the caller's matching trusted verifier checks ownership and an instrumented copy of the matching kit
+ * can observe the retained adapters and tool list.
  */
 export function createFixture(
   factory: (spec: SyntheticProviderFixtureSpec) => SyntheticProviderFixture = syntheticProviderFixture,
 ): SyntheticProviderFixture {
-  return factory({
+  const reference = Object.freeze({
+    kind: "synthetic-provider-fixture",
+    plugin: EXPECTED_JIRA_FIXTURE.plugin,
+    accounts: EXPECTED_JIRA_FIXTURE.accounts,
+    state: EXPECTED_JIRA_FIXTURE.state,
+    inputs: EXPECTED_JIRA_FIXTURE.inputs,
+    expectedEffects: EXPECTED_JIRA_FIXTURE.expectedEffects,
+  })
+  const spec = {
     plugin: manifest.plugin.name,
     accounts: [
       { alias: "work", profile: { site: SITE_WORK }, credential: "synthetic-jira-work" },
@@ -2179,12 +2300,17 @@ export function createFixture(
     state: createJiraFixtureState() as unknown as Record<string, unknown>,
     inputs: clone(inputs),
     expectedEffects: clone(expectedEffects),
+    options: {},
+    mcpStatus: {},
     answerAsk: jiraAnswerAsk,
     mcp: {
       tools: clone(mcpTools),
       call: callJiraMcp,
     },
-  })
+  } as unknown as SyntheticProviderFixtureSpec
+  const result = factory(spec)
+  assertFactoryFixture(result, reference)
+  return result
 }
 
 /** The trusted programmatic fixture, consumable by the public conformance surface. */
@@ -2220,12 +2346,13 @@ export function createJiraFixtureProvider(initialState: Record<string, unknown> 
     mcpTools.map((toolSpec) => ({
       id: toolAction(`jira-${alias}`, toolSpec.name),
       async execute(input: unknown): Promise<unknown> {
-        const args = clone((input ?? {}) as Record<string, unknown>)
+        const raw = input === undefined ? {} : clone(input)
+        const args = raw as Record<string, unknown>
         const attempt: JiraFixtureAttempt = {
           tool: toolSpec.name,
           server: `jira-${alias}`,
           account: alias,
-          arguments: clone(args),
+          arguments: clone(raw) as Record<string, unknown>,
           ok: false,
         }
         attempts.push(attempt)
