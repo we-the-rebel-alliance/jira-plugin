@@ -44,6 +44,8 @@ const WORK_PERSON = { accountId: "acc-fixture-work-ana", displayName: "Ana Fixtu
 const WORK_KAI = { accountId: "acc-fixture-work-kai", displayName: "Kai Fixture" }
 const WORK_OTHER = { accountId: "acc-fixture-work-other", displayName: "Rowan Fixture" }
 const PERSONAL_PERSON = { accountId: "acc-fixture-personal-ana", displayName: "Ana Fixture" }
+const PERSONAL_KAI = { accountId: "acc-fixture-personal-kai", displayName: "Kai Fixture" }
+const PERSONAL_OTHER = { accountId: "acc-fixture-personal-other", displayName: "Rowan Fixture" }
 
 const ISSUE_42 = {
   id: "1042",
@@ -99,25 +101,6 @@ const ISSUE_44 = {
   hierarchy: null as string | null,
   labels: [] as string[],
 }
-const PERSONAL_ISSUE_7 = {
-  id: "7007",
-  key: "HOME-7",
-  siteId: SITE_PERSONAL,
-  summary: "Weekend",
-  description: "Personal fixture issue.",
-  updated: "2026-11-24T18:00:00.000+0000",
-  status: "To Do",
-  category: "To Do",
-  type: "Task",
-  priority: "Low",
-  assignee: PERSONAL_PERSON,
-  reporter: PERSONAL_PERSON,
-  watching: false,
-  parent: null as string | null,
-  hierarchy: null as string | null,
-  labels: [] as string[],
-}
-
 const COMMENT_9000 = { id: "9000", issueKey: "OPS-42", siteId: SITE_WORK, body: "Fixture initial comment", author: WORK_PERSON.accountId }
 const COMMENT_9001 = { id: "9001", issueKey: "OPS-43", siteId: SITE_WORK, body: "Fixture raw editable comment", author: WORK_KAI.accountId }
 const WORKLOG_8000 = {
@@ -349,6 +332,43 @@ interface JiraState {
   resources: Record<Alias, JiraResources>
 }
 
+const personalReplacements: Readonly<Record<string, string>> = {
+  [SITE_WORK]: SITE_PERSONAL,
+  [WORK_PERSON.accountId]: PERSONAL_PERSON.accountId,
+  [WORK_KAI.accountId]: PERSONAL_KAI.accountId,
+  [WORK_OTHER.accountId]: PERSONAL_OTHER.accountId,
+}
+
+function personalize<T>(value: T): T {
+  if (typeof value === "string") return (personalReplacements[value] ?? value) as T
+  if (Array.isArray(value)) return value.map((entry) => personalize(entry)) as T
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, entry]) => [key, personalize(entry)])) as T
+  }
+  return value
+}
+
+const WORK_RESOURCES: JiraResources = {
+  people: [WORK_PERSON, WORK_KAI, WORK_OTHER],
+  issues: [ISSUE_42, ISSUE_43, ISSUE_44],
+  comments: [COMMENT_9000, COMMENT_9001],
+  worklogs: [WORKLOG_8000],
+  issueLinks: [LINK_7000],
+  sprints: [SPRINT_101, SPRINT_100],
+  boards: [BOARD_7],
+  projects: [PROJECT_OPS, PROJECT_FIX],
+  versions: [VERSION_1, VERSION_2],
+  filters: [FILTER_10001],
+  properties: [],
+  remoteLinks: [],
+  attachments: [ATTACHMENT_1, ATTACHMENT_2],
+  downloads: [],
+  versionLinks: [],
+  screens: [SCREEN_1],
+}
+
+const PERSONAL_RESOURCES: JiraResources = personalize(WORK_RESOURCES)
+
 const INITIAL_STATE: JiraState = {
   accounts: {
     work: {
@@ -361,42 +381,8 @@ const INITIAL_STATE: JiraState = {
     },
   },
   resources: {
-    work: {
-      people: [WORK_PERSON, WORK_KAI, WORK_OTHER],
-      issues: [ISSUE_42, ISSUE_43, ISSUE_44],
-      comments: [COMMENT_9000, COMMENT_9001],
-      worklogs: [WORKLOG_8000],
-      issueLinks: [LINK_7000],
-      sprints: [SPRINT_101, SPRINT_100],
-      boards: [BOARD_7],
-      projects: [PROJECT_OPS, PROJECT_FIX],
-      versions: [VERSION_1, VERSION_2],
-      filters: [FILTER_10001],
-      properties: [],
-      remoteLinks: [],
-      attachments: [ATTACHMENT_1, ATTACHMENT_2],
-      downloads: [],
-      versionLinks: [],
-      screens: [SCREEN_1],
-    },
-    personal: {
-      people: [PERSONAL_PERSON],
-      issues: [PERSONAL_ISSUE_7],
-      comments: [],
-      worklogs: [],
-      issueLinks: [],
-      sprints: [],
-      boards: [],
-      projects: [],
-      versions: [],
-      filters: [],
-      properties: [],
-      remoteLinks: [],
-      attachments: [],
-      downloads: [],
-      versionLinks: [],
-      screens: [],
-    },
+    work: WORK_RESOURCES,
+    personal: PERSONAL_RESOURCES,
   },
 }
 
@@ -701,6 +687,7 @@ const ACTION_INPUTS: Readonly<Record<string, Readonly<Record<string, unknown>>>>
 }
 
 export const JIRA_ACTION_INPUTS = ACTION_INPUTS
+export const JIRA_PERSONAL_ACTION_INPUTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = personalize(ACTION_INPUTS)
 
 const RAW_ARGUMENTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   addOrEditJiraIssueComment: {
@@ -812,6 +799,7 @@ const RAW_ARGUMENTS: Readonly<Record<string, Readonly<Record<string, unknown>>>>
 }
 
 export const JIRA_RAW_MUTATION_ARGUMENTS = RAW_ARGUMENTS
+export const JIRA_PERSONAL_RAW_MUTATION_ARGUMENTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = personalize(RAW_ARGUMENTS)
 
 const ACTION_VENDOR_PAYLOADS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   commit_comment: {
@@ -882,6 +870,7 @@ const ACTION_VENDOR_PAYLOADS: Readonly<Record<string, Readonly<Record<string, un
 }
 
 export const JIRA_ACTION_VENDOR_PAYLOADS = ACTION_VENDOR_PAYLOADS
+export const JIRA_PERSONAL_ACTION_VENDOR_PAYLOADS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = personalize(ACTION_VENDOR_PAYLOADS)
 
 const inputs: Record<string, Record<string, unknown>> = {
   status: {},
@@ -1212,33 +1201,139 @@ const readValidators: Record<string, (args: Record<string, unknown>) => void> = 
     expectKeys("listJiraFilters", args, ["cloudId"], ["maxResults", "startAt"])
     textOf("listJiraFilters", args, "cloudId")
   },
-}
-
-const OTHER_READ_KEYS: Readonly<Record<string, readonly string[]>> = {
-  getContentFormatGuide: [],
-  getJiraBoardConfig: ["cloudId", "boardId"],
-  getJiraBoardIssueData: ["cloudId", "boardId", "startAt", "maxResults", "jql"],
-  getJiraBoardSprintData: ["cloudId", "boardId", "startAt", "maxResults", "state"],
-  getJiraCurrentUser: [],
-  getJiraEntityProperty: ["cloudId", "entityType", "entityId", "propertyKey"],
-  getJiraIssueTypeMetaWithFields: ["cloudId", "projectIdOrKey", "issueTypeId"],
-  getJiraProjectVersionRelatedWork: ["cloudId", "versionId"],
-  getJiraScreen: ["cloudId", "screenId"],
-  getJiraUser: ["cloudId", "accountId"],
-  getJiraWorkflowEditorLink: ["cloudId", "workflowId"],
-  getJiraWorkflows: ["cloudId"],
-  listJiraDashboards: ["cloudId", "startAt", "maxResults", "filter"],
-  listJiraIssueAssignableUsers: ["cloudId", "issueIdOrKey", "query", "maxResults"],
-  listJiraIssueChangelogs: ["cloudId", "issueIdOrKey", "startAt", "maxResults"],
-  listJiraIssueComments: ["cloudId", "issueIdOrKey", "startAt", "maxResults"],
-  listJiraIssueLinkTypes: ["cloudId"],
-  listJiraIssueRemoteIssueLinks: ["cloudId", "issueIdOrKey"],
-  listJiraIssueTransitions: ["cloudId", "issueIdOrKey", "expand"],
-  listJiraIssueWorklogs: ["cloudId", "issueIdOrKey", "startAt", "maxResults"],
-  listJiraProjectComponents: ["cloudId", "projectIdOrKey"],
-  listJiraProjectIssueTypesMetadata: ["cloudId", "projectIdOrKey"],
-  listJiraStatuses: ["cloudId", "startAt", "maxResults"],
-  lookupJiraAccountId: ["cloudId", "query", "maxResults"],
+  getContentFormatGuide: (args) => {
+    expectKeys("getContentFormatGuide", args, [])
+  },
+  getJiraBoardConfig: (args) => {
+    expectKeys("getJiraBoardConfig", args, ["cloudId", "boardId"])
+    textOf("getJiraBoardConfig", args, "cloudId")
+    intOf("getJiraBoardConfig", args, "boardId", true)
+  },
+  getJiraBoardIssueData: (args) => {
+    expectKeys("getJiraBoardIssueData", args, ["cloudId", "boardId"], ["startAt", "maxResults", "jql"])
+    textOf("getJiraBoardIssueData", args, "cloudId")
+    intOf("getJiraBoardIssueData", args, "boardId", true)
+    intOf("getJiraBoardIssueData", args, "startAt", false)
+    intOf("getJiraBoardIssueData", args, "maxResults", false)
+    optionalText("getJiraBoardIssueData", args, "jql")
+  },
+  getJiraBoardSprintData: (args) => {
+    expectKeys("getJiraBoardSprintData", args, ["cloudId", "boardId"], ["startAt", "maxResults", "state"])
+    textOf("getJiraBoardSprintData", args, "cloudId")
+    intOf("getJiraBoardSprintData", args, "boardId", true)
+    intOf("getJiraBoardSprintData", args, "startAt", false)
+    intOf("getJiraBoardSprintData", args, "maxResults", false)
+    optionalText("getJiraBoardSprintData", args, "state")
+  },
+  getJiraCurrentUser: (args) => {
+    expectKeys("getJiraCurrentUser", args, [])
+  },
+  getJiraEntityProperty: (args) => {
+    expectKeys("getJiraEntityProperty", args, ["cloudId", "entityType", "entityId", "propertyKey"])
+    for (const key of ["cloudId", "entityType", "entityId", "propertyKey"]) textOf("getJiraEntityProperty", args, key)
+  },
+  getJiraIssueTypeMetaWithFields: (args) => {
+    expectKeys("getJiraIssueTypeMetaWithFields", args, ["cloudId"], ["projectIdOrKey", "issueTypeId"])
+    textOf("getJiraIssueTypeMetaWithFields", args, "cloudId")
+    optionalText("getJiraIssueTypeMetaWithFields", args, "projectIdOrKey")
+    optionalText("getJiraIssueTypeMetaWithFields", args, "issueTypeId")
+  },
+  getJiraProjectVersionRelatedWork: (args) => {
+    expectKeys("getJiraProjectVersionRelatedWork", args, ["cloudId", "versionId"])
+    textOf("getJiraProjectVersionRelatedWork", args, "cloudId")
+    textOf("getJiraProjectVersionRelatedWork", args, "versionId")
+  },
+  getJiraScreen: (args) => {
+    expectKeys("getJiraScreen", args, ["cloudId", "screenId"])
+    textOf("getJiraScreen", args, "cloudId")
+    textOf("getJiraScreen", args, "screenId")
+  },
+  getJiraUser: (args) => {
+    expectKeys("getJiraUser", args, ["cloudId", "accountId"])
+    textOf("getJiraUser", args, "cloudId")
+    textOf("getJiraUser", args, "accountId")
+  },
+  getJiraWorkflowEditorLink: (args) => {
+    expectKeys("getJiraWorkflowEditorLink", args, ["cloudId", "workflowId"])
+    textOf("getJiraWorkflowEditorLink", args, "cloudId")
+    textOf("getJiraWorkflowEditorLink", args, "workflowId")
+  },
+  getJiraWorkflows: (args) => {
+    expectKeys("getJiraWorkflows", args, ["cloudId"])
+    textOf("getJiraWorkflows", args, "cloudId")
+  },
+  listJiraDashboards: (args) => {
+    expectKeys("listJiraDashboards", args, ["cloudId"], ["startAt", "maxResults", "filter"])
+    textOf("listJiraDashboards", args, "cloudId")
+    intOf("listJiraDashboards", args, "startAt", false)
+    intOf("listJiraDashboards", args, "maxResults", false)
+    optionalText("listJiraDashboards", args, "filter")
+  },
+  listJiraIssueAssignableUsers: (args) => {
+    expectKeys("listJiraIssueAssignableUsers", args, ["cloudId"], ["issueIdOrKey", "query", "maxResults"])
+    textOf("listJiraIssueAssignableUsers", args, "cloudId")
+    optionalText("listJiraIssueAssignableUsers", args, "issueIdOrKey")
+    optionalText("listJiraIssueAssignableUsers", args, "query")
+    intOf("listJiraIssueAssignableUsers", args, "maxResults", false)
+  },
+  listJiraIssueChangelogs: (args) => {
+    expectKeys("listJiraIssueChangelogs", args, ["cloudId", "issueIdOrKey"], ["startAt", "maxResults"])
+    textOf("listJiraIssueChangelogs", args, "cloudId")
+    textOf("listJiraIssueChangelogs", args, "issueIdOrKey")
+    intOf("listJiraIssueChangelogs", args, "startAt", false)
+    intOf("listJiraIssueChangelogs", args, "maxResults", false)
+  },
+  listJiraIssueComments: (args) => {
+    expectKeys("listJiraIssueComments", args, ["cloudId", "issueIdOrKey"], ["startAt", "maxResults"])
+    textOf("listJiraIssueComments", args, "cloudId")
+    textOf("listJiraIssueComments", args, "issueIdOrKey")
+    intOf("listJiraIssueComments", args, "startAt", false)
+    intOf("listJiraIssueComments", args, "maxResults", false)
+  },
+  listJiraIssueLinkTypes: (args) => {
+    expectKeys("listJiraIssueLinkTypes", args, ["cloudId"])
+    textOf("listJiraIssueLinkTypes", args, "cloudId")
+  },
+  listJiraIssueRemoteIssueLinks: (args) => {
+    expectKeys("listJiraIssueRemoteIssueLinks", args, ["cloudId", "issueIdOrKey"])
+    textOf("listJiraIssueRemoteIssueLinks", args, "cloudId")
+    textOf("listJiraIssueRemoteIssueLinks", args, "issueIdOrKey")
+  },
+  listJiraIssueTransitions: (args) => {
+    expectKeys("listJiraIssueTransitions", args, ["cloudId", "issueIdOrKey"], ["expand"])
+    textOf("listJiraIssueTransitions", args, "cloudId")
+    textOf("listJiraIssueTransitions", args, "issueIdOrKey")
+    optionalText("listJiraIssueTransitions", args, "expand")
+  },
+  listJiraIssueWorklogs: (args) => {
+    expectKeys("listJiraIssueWorklogs", args, ["cloudId", "issueIdOrKey"], ["startAt", "maxResults"])
+    textOf("listJiraIssueWorklogs", args, "cloudId")
+    textOf("listJiraIssueWorklogs", args, "issueIdOrKey")
+    intOf("listJiraIssueWorklogs", args, "startAt", false)
+    intOf("listJiraIssueWorklogs", args, "maxResults", false)
+  },
+  listJiraProjectComponents: (args) => {
+    expectKeys("listJiraProjectComponents", args, ["cloudId", "projectIdOrKey"])
+    textOf("listJiraProjectComponents", args, "cloudId")
+    textOf("listJiraProjectComponents", args, "projectIdOrKey")
+  },
+  listJiraProjectIssueTypesMetadata: (args) => {
+    expectKeys("listJiraProjectIssueTypesMetadata", args, ["cloudId", "projectIdOrKey"])
+    textOf("listJiraProjectIssueTypesMetadata", args, "cloudId")
+    textOf("listJiraProjectIssueTypesMetadata", args, "projectIdOrKey")
+  },
+  listJiraStatuses: (args) => {
+    expectKeys("listJiraStatuses", args, ["cloudId"], ["startAt", "maxResults"])
+    textOf("listJiraStatuses", args, "cloudId")
+    intOf("listJiraStatuses", args, "startAt", false)
+    intOf("listJiraStatuses", args, "maxResults", false)
+  },
+  lookupJiraAccountId: (args) => {
+    expectKeys("lookupJiraAccountId", args, ["cloudId", "query"], ["maxResults"])
+    textOf("lookupJiraAccountId", args, "cloudId")
+    textOf("lookupJiraAccountId", args, "query")
+    intOf("lookupJiraAccountId", args, "maxResults", false)
+  },
 }
 
 const DECLARED_TOOLS = new Set(mcpTools.map((tool) => tool.name))
@@ -1423,7 +1518,160 @@ function readTool(state: JiraState, alias: Alias, tool: string, args: Record<str
   if (tool === "getJiraCurrentUser") {
     return { data: { accountId: account.person.accountId, displayName: account.person.displayName } }
   }
-  return { data: { values: [], isLast: true } }
+  if (tool === "getContentFormatGuide") {
+    return { data: { default: "markdown", formats: ["markdown", "html"] } }
+  }
+  if (tool === "getJiraBoardConfig") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const boardId = intOf(tool, args, "boardId", true) as number
+    const board = (resources.boards as unknown as readonly Record<string, unknown>[]).find((entry) => entry["id"] === boardId && entry["siteId"] === cloudId)
+    if (board === undefined) fail(`fixture has no board ${boardId} on ${cloudId}`)
+    return { data: { id: board["id"], name: board["name"], type: board["type"], location: { projectKey: board["projectKey"] } } }
+  }
+  if (tool === "getJiraBoardIssueData") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const boardId = intOf(tool, args, "boardId", true) as number
+    const board = (resources.boards as unknown as readonly Record<string, unknown>[]).find((entry) => entry["id"] === boardId && entry["siteId"] === cloudId)
+    if (board === undefined) fail(`fixture has no board ${boardId} on ${cloudId}`)
+    if (args["jql"] !== undefined) fail("fixture does not model board issue JQL")
+    const prefix = `${String(board["projectKey"])}-`
+    const issues = (resources.issues as unknown as readonly Record<string, unknown>[])
+      .filter((issue) => issue["siteId"] === cloudId && String(issue["key"]).startsWith(prefix))
+      .map((issue) => issueJson(issue))
+    return { data: { issues, isLast: true } }
+  }
+  if (tool === "getJiraBoardSprintData") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const boardId = intOf(tool, args, "boardId", true) as number
+    const board = (resources.boards as unknown as readonly Record<string, unknown>[]).find((entry) => entry["id"] === boardId && entry["siteId"] === cloudId)
+    if (board === undefined) fail(`fixture has no board ${boardId} on ${cloudId}`)
+    const stateFilter = typeof args["state"] === "string" ? args["state"].toLowerCase() : "all"
+    if (!["all", "active", "future", "closed"].includes(stateFilter)) fail(`fixture does not know sprint state ${stateFilter}`)
+    const values = (resources.sprints as unknown as readonly Record<string, unknown>[])
+      .filter((sprint) => sprint["boardId"] === boardId && sprint["siteId"] === cloudId)
+      .filter((sprint) => stateFilter === "all" || String(sprint["state"]).toLowerCase() === stateFilter)
+    return { data: { values, isLast: true } }
+  }
+  if (tool === "getJiraEntityProperty") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const entityType = textOf(tool, args, "entityType")
+    const entityId = textOf(tool, args, "entityId")
+    const propertyKey = textOf(tool, args, "propertyKey")
+    const property = (resources.properties as unknown as readonly Record<string, unknown>[]).find(
+      (entry) => entry["entityType"] === entityType && entry["entityId"] === entityId && entry["key"] === propertyKey,
+    )
+    if (property === undefined) fail(`fixture has no property ${propertyKey} on ${entityType} ${entityId} on ${cloudId}`)
+    return { data: property }
+  }
+  if (tool === "getJiraProjectVersionRelatedWork") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const versionId = textOf(tool, args, "versionId")
+    const version = (resources.versions as unknown as readonly Record<string, unknown>[]).find((entry) => entry["id"] === versionId && entry["siteId"] === cloudId)
+    if (version === undefined) fail(`fixture has no version ${versionId} on ${cloudId}`)
+    const values = (resources.versionLinks as unknown as readonly Record<string, unknown>[]).filter(
+      (entry) => entry["versionId"] === versionId && entry["siteId"] === cloudId,
+    )
+    return { data: { values, isLast: true } }
+  }
+  if (tool === "getJiraScreen") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const screenId = textOf(tool, args, "screenId")
+    const screen = (resources.screens as unknown as readonly Record<string, unknown>[]).find((entry) => entry["id"] === screenId && entry["siteId"] === cloudId)
+    if (screen === undefined) fail(`fixture has no screen ${screenId} on ${cloudId}`)
+    return { data: screen }
+  }
+  if (tool === "getJiraUser") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const accountId = textOf(tool, args, "accountId")
+    const person = personById(resources, accountId)
+    return { data: { cloudId, ...person } }
+  }
+  if (tool === "listJiraIssueAssignableUsers") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const issueKey = optionalText(tool, args, "issueIdOrKey")
+    if (issueKey !== undefined) {
+      const issue = issueOf(resources, issueKey)
+      if (issue["siteId"] !== cloudId) fail(`fixture issue ${issueKey} is not on ${cloudId}`)
+    }
+    const query = optionalText(tool, args, "query")?.toLowerCase()
+    const values = (resources.people as readonly { accountId: string; displayName: string }[]).filter(
+      (person) => query === undefined || person.accountId.toLowerCase().includes(query) || person.displayName.toLowerCase().includes(query),
+    )
+    return { data: { values, isLast: true } }
+  }
+  if (tool === "listJiraIssueComments") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const issueKey = textOf(tool, args, "issueIdOrKey")
+    const issue = issueOf(resources, issueKey)
+    if (issue["siteId"] !== cloudId) fail(`fixture issue ${issueKey} is not on ${cloudId}`)
+    const values = (resources.comments as unknown as readonly Record<string, unknown>[]).filter(
+      (comment) => comment["issueKey"] === issueKey && comment["siteId"] === cloudId,
+    )
+    return { data: { values, isLast: true } }
+  }
+  if (tool === "listJiraIssueLinkTypes") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const names = [...new Set((resources.issueLinks as unknown as readonly Record<string, unknown>[])
+      .filter((link) => link["siteId"] === cloudId)
+      .map((link) => String(link["linkType"])))]
+    return { data: { values: names.map((name) => ({ name })), isLast: true } }
+  }
+  if (tool === "listJiraIssueRemoteIssueLinks") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const issueKey = textOf(tool, args, "issueIdOrKey")
+    const issue = issueOf(resources, issueKey)
+    if (issue["siteId"] !== cloudId) fail(`fixture issue ${issueKey} is not on ${cloudId}`)
+    const values = (resources.remoteLinks as unknown as readonly Record<string, unknown>[]).filter(
+      (link) => link["issueKey"] === issueKey && link["siteId"] === cloudId,
+    )
+    return { data: { values, isLast: true } }
+  }
+  if (tool === "listJiraIssueTransitions") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const issueKey = textOf(tool, args, "issueIdOrKey")
+    const issue = issueOf(resources, issueKey)
+    if (issue["siteId"] !== cloudId) fail(`fixture issue ${issueKey} is not on ${cloudId}`)
+    const status = String(issue["status"])
+    const transitions =
+      status === "To Do"
+        ? [{ name: "Start Progress", to: { name: "In Progress" } }]
+        : status === "In Progress"
+          ? [{ name: "In Review", to: { name: "In Review" } }, { name: "Done", to: { name: "Done" } }]
+          : []
+    return { data: { transitions, isLast: true } }
+  }
+  if (tool === "listJiraIssueWorklogs") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const issueKey = textOf(tool, args, "issueIdOrKey")
+    const issue = issueOf(resources, issueKey)
+    if (issue["siteId"] !== cloudId) fail(`fixture issue ${issueKey} is not on ${cloudId}`)
+    const values = (resources.worklogs as unknown as readonly Record<string, unknown>[]).filter(
+      (worklog) => worklog["issueKey"] === issueKey && worklog["siteId"] === cloudId,
+    )
+    return { data: { values, isLast: true } }
+  }
+  if (tool === "listJiraStatuses") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const seen = new Map<string, string>()
+    for (const issue of resources.issues as unknown as readonly Record<string, unknown>[]) {
+      if (issue["siteId"] === cloudId) seen.set(String(issue["status"]), String(issue["category"]))
+    }
+    return {
+      data: {
+        values: [...seen.entries()].map(([name, category]) => ({ name, statusCategory: { name: category } })),
+        isLast: true,
+      },
+    }
+  }
+  if (tool === "lookupJiraAccountId") {
+    const cloudId = textOf(tool, args, "cloudId")
+    const query = textOf(tool, args, "query").toLowerCase()
+    const values = (resources.people as readonly { accountId: string; displayName: string }[])
+      .filter((person) => person.accountId.toLowerCase().includes(query) || person.displayName.toLowerCase().includes(query))
+      .map((person) => ({ cloudId, ...person }))
+    return { data: { values, isLast: true } }
+  }
+  return fail(`fixture does not model the ${tool} read`)
 }
 
 function applyMutation(state: JiraState, alias: Alias, tool: string, args: Record<string, unknown>): unknown {
@@ -1573,6 +1821,7 @@ function applyMutation(state: JiraState, alias: Alias, tool: string, args: Recor
       const issue = issueOf(resources, key)
       const fields = args["fields"]
       if (Array.isArray(fields)) {
+        const summaries: string[] = []
         for (const entry of fields) {
           if (!isPlain(entry)) fail("editJiraIssue.fields entry is invalid")
           const held = entry as Record<string, unknown>
@@ -1580,20 +1829,25 @@ function applyMutation(state: JiraState, alias: Alias, tool: string, args: Recor
           const id = typeof held["id"] === "string" ? held["id"] : undefined
           if (name !== "Summary" && id !== "summary" && name !== "summary") fail(`fixture editJiraIssue does not support field ${name ?? id ?? "unknown"}`)
           if (typeof held["value"] !== "string" || held["value"] === "") fail("editJiraIssue Summary value must be a non-empty string")
-          issue["summary"] = held["value"]
+          summaries.push(held["value"])
         }
+        const summary = summaries.at(-1)
+        if (summary === undefined) fail("editJiraIssue.fields must not be empty")
+        issue["summary"] = summary
       } else if (isPlain(fields)) {
         const assignee = fields["assignee"]
+        let nextAssignee: unknown
         if (assignee === null) {
-          issue["assignee"] = null
+          nextAssignee = null
         } else if (typeof assignee === "string") {
-          issue["assignee"] = { ...personByName(resources, assignee) }
+          nextAssignee = { ...personByName(resources, assignee) }
         } else if (isPlain(assignee)) {
           const accountId = textOf("editJiraIssue.fields.assignee", assignee, "accountId")
-          issue["assignee"] = { ...personById(resources, accountId) }
+          nextAssignee = { ...personById(resources, accountId) }
         } else {
           fail("editJiraIssue.fields.assignee is invalid")
         }
+        issue["assignee"] = nextAssignee
       } else {
         fail("editJiraIssue.fields is invalid")
       }
@@ -1867,12 +2121,8 @@ export async function callJiraMcp(call: SyntheticMcpCall, context: SyntheticProv
     validate(args)
   } else {
     const validate = readValidators[call.tool]
-    if (validate !== undefined) validate(args)
-    else {
-      const allowed = OTHER_READ_KEYS[call.tool]
-      if (allowed === undefined) fail(`fixture has no read handler for ${call.tool}`)
-      expectKeys(call.tool, args, [], allowed)
-    }
+    if (validate === undefined) fail(`fixture has no read validator for ${call.tool}`)
+    validate(args)
   }
   const state = context.state as unknown as JiraState
   if (typeof args["cloudId"] === "string") siteFor(state, alias, args["cloudId"])
@@ -1893,7 +2143,7 @@ export async function callJiraMcp(call: SyntheticMcpCall, context: SyntheticProv
       operation: `jira.${call.tool}`,
       account: alias,
       target,
-      detail: { tool: call.tool },
+      detail: { tool: call.tool, collection },
     }
     context.recordEffect(effect)
   }
@@ -1953,6 +2203,7 @@ export interface JiraFixtureProvider {
   readonly state: Record<string, unknown>
   readonly effects: { readonly tool: string; readonly account: string; readonly arguments: Record<string, unknown>; readonly effect: SyntheticEffectInput }[]
   readonly attempts: JiraFixtureAttempt[]
+  readonly failAfterEffectOnce: (tool: string, account?: Alias) => void
   readonly ctx: {
     readonly tool: { readonly list: () => Promise<readonly { readonly id: string; readonly execute: (input: unknown) => Promise<unknown> }[]> }
     readonly mcp: { readonly list: () => Promise<{ readonly data: readonly { readonly name: string; readonly status: { readonly status: string } }[] }> }
@@ -1964,6 +2215,7 @@ export function createJiraFixtureProvider(initialState: Record<string, unknown> 
   const state = initialState
   const effects: JiraFixtureProvider["effects"] = []
   const attempts: JiraFixtureAttempt[] = []
+  const lostAfterEffect = new Set<string>()
   const tools = ALIASES.flatMap((alias) =>
     mcpTools.map((toolSpec) => ({
       id: toolAction(`jira-${alias}`, toolSpec.name),
@@ -1987,6 +2239,10 @@ export function createJiraFixtureProvider(initialState: Record<string, unknown> 
         }
         try {
           const answer = await callJiraMcp({ server: attempt.server, account: alias, tool: toolSpec.name, arguments: args }, adapterContext)
+          const lossKey = `${alias}:${toolSpec.name}`
+          if (lostAfterEffect.delete(lossKey)) {
+            throw new Error(`UNAVAILABLE: fixture lost the ${toolSpec.name} response after the effect was applied`)
+          }
           attempt.ok = true
           return { output: answer }
         } catch (error) {
@@ -2000,6 +2256,9 @@ export function createJiraFixtureProvider(initialState: Record<string, unknown> 
     state,
     effects,
     attempts,
+    failAfterEffectOnce(tool: string, account: Alias = "work") {
+      lostAfterEffect.add(`${account}:${tool}`)
+    },
     ctx: {
       tool: { list: async () => tools },
       mcp: {

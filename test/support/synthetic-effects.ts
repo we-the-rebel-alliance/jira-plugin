@@ -43,25 +43,31 @@ function withoutPath(value: Json, path: readonly string[]): Json {
   return copy
 }
 
-function locate(container: Json, identity: Readonly<Record<string, Json>>): { readonly matches: Json[]; readonly remainder: Json } {
+function locate(
+  container: Json,
+  identity: Readonly<Record<string, Json>>,
+): { readonly matches: Json[]; readonly indices: number[]; readonly remainder: Json } {
   const matchesIdentity = (item: Json) =>
     typeof item === "object" && item !== null && !Array.isArray(item) && Object.entries(identity).every(([key, value]) => sameJson((item as Record<string, Json>)[key], value))
   if (Array.isArray(container)) {
     const matches: Json[] = []
+    const indices: number[] = []
     const remainder: Json[] = []
-    for (const item of container) {
-      if (matchesIdentity(item)) matches.push(item)
-      else remainder.push(item)
+    for (const [index, item] of container.entries()) {
+      if (matchesIdentity(item)) {
+        matches.push(item)
+        indices.push(index)
+      } else remainder.push(item)
     }
-    return { matches, remainder }
+    return { matches, indices, remainder }
   }
   if (typeof container === "object" && container !== null) {
     const record = container as Record<string, Json>
     const matches = Object.values(record).filter(matchesIdentity)
     const remainder = Object.fromEntries(Object.entries(record).filter(([, item]) => !matchesIdentity(item)))
-    return { matches, remainder }
+    return { matches, indices: [], remainder }
   }
-  return { matches: [], remainder: container }
+  return { matches: [], indices: [], remainder: container }
 }
 
 export function stateProblems(before: Json, after: Json, expected: SyntheticExpectedEffect | undefined): string[] {
@@ -91,6 +97,13 @@ export function stateProblems(before: Json, after: Json, expected: SyntheticExpe
   } else if (beforeSide.matches.length !== 0) problems.push("before entity was present")
   if ("after" in transition) {
     if (afterSide.matches.length !== 1 || !sameJson(afterSide.matches[0], transition.after)) problems.push("after entity differs")
+    if ("before" in transition) {
+      if (beforeSide.indices.length === 1 && afterSide.indices.length === 1 && beforeSide.indices[0] !== afterSide.indices[0]) {
+        problems.push("target entity changed position")
+      }
+    } else if (Array.isArray(afterAt.value) && afterSide.indices[0] !== afterAt.value.length - 1) {
+      problems.push("created target entity is not at the end of the ordered collection")
+    }
   } else if (afterSide.matches.length !== 0) problems.push("after entity was present")
   return problems
 }
@@ -109,6 +122,11 @@ export function effectProblems(
   if (actual.operation !== expected.operation) problems.push(`operation ${actual.operation} != ${expected.operation}`)
   if (actual.account !== expected.account) problems.push(`account ${String(actual.account)} != ${expected.account}`)
   if (actual.target !== expected.target) problems.push(`target ${actual.target} != ${expected.target}`)
+  const expectedDetail = {
+    tool: expected.operation.startsWith("jira.") ? expected.operation.slice("jira.".length) : expected.operation,
+    collection: expected.state.path[expected.state.path.length - 1],
+  }
+  if (!sameJson(actual.detail, expectedDetail)) problems.push(`detail ${JSON.stringify(actual.detail)} != ${JSON.stringify(expectedDetail)}`)
   problems.push(...stateProblems(before, after, expected))
   return problems
 }

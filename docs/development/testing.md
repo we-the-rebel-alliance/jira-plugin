@@ -74,10 +74,14 @@ and are not in `expectedEffects`. The adapter validates the tool, server, accoun
 derives each recorded effect from the actual call, arguments, mutated state and destination entity, preserves caller
 values, and rejects unknown tools, foreign servers, wrong aliases, unknown extra arguments and malformed payloads.
 
-`test/conformance/synthetic-fixture.test.ts` checks trust, the injected public factory values, completeness, and the
-actual adapter for all 34 provider mutations with exact effects and state. It also has negative controls for changed
-payload fields, missing arguments, wrong servers and accounts, foreign tools, read effect-free behaviour, sibling
-isolation and the independent effect and state helpers.
+`test/support/jira-fixture-expectation.ts` holds the independent, immutable pre-factory expectation, with
+`test/support/jira-fixture-responses.ts` holding exact work and personal responses. `test/conformance/synthetic-fixture.test.ts`
+checks trust, the complete factory input and callback behaviour, and drives all 34 provider mutations on both profiles
+with exact responses, ordered effects, full state transitions and deep sibling snapshots. It proves every refusal leaves
+zero effects and unchanged state, checks all 33 read tool descriptors faithfully or refuses the unmodelled reads
+honestly, verifies explicit null preservation, and has negative controls for wrong detail, reordered changed entities,
+changed payloads, missing arguments, wrong servers and accounts and foreign tools. Provider attempt tests cover
+refusals around success and a response lost after an applied effect.
 
 ### Host
 
@@ -88,14 +92,19 @@ Both bind a host, so on a shared machine run them for one repository at a time.
 `test/host/synthetic-fixture.test.ts` packs the package without running a build, byte-checks the packed entry against
 the committed `dist/index.js` and `package.json`, and loads that packed entry on the real OpenCode 2.6.7 SDK host. It
 activates with a queued prompt and `resume: false`, propagates activation errors, checks that no model turn event was
-emitted, and tears the host down. It drives all thirteen action pairs through the registered RPC and permission doors:
-each typed preview is effect-free and carries the exact vendor payload; a declined ask refuses with
-`PERMISSION_DENIED` and one prompt; an approved ask commits once with exact provider attempts, payload, effect, state and
-changed events; replaying the completed plan returns the first answer with zero second attempts, effects, state changes
-or events; and both revoke methods refuse without provider attempts, effects or state changes. Dynamic accounts are
-checked against the actual host state, complete alias lists before and after, and unchanged sibling identities, with
-no provider call or effect for add or remove. The `jira.activity` cursor proves two non-empty distinguishable pages,
-continues after a fresh host restart, rejects a wrong alias and a switched owner, and loses no event ids.
+emitted, and tears the host down. It uses explicit per-method permission rules without a blanket allow, and drives all
+thirteen action pairs through the registered RPC and permission doors: each typed preview is effect-free and has the
+exact full answer and vendor payload; declined and approved asks have exact action, resources and chronology before
+provider dispatch; an approved ask commits once with exact full answer, provider attempts, payload, effect detail,
+ordered state, sibling snapshots and changed events; replaying the completed plan returns the first answer with zero
+second attempts, effects, state changes or events; both revoke methods refuse without provider attempts, effects or
+state changes; and a response lost after an applied effect leaves one effect and refuses later replay. All 22 raw
+mutating MCP tools run through the registered permission door on both profiles, including deny, declined ask and
+approved ask controls. Dynamic accounts are checked across reopened storage, complete alias and server registrations,
+declined add and remove, refused add and remove, and unchanged sibling identities, with no provider call or effect for
+add or remove. The `jira.activity` cursor proves two non-empty distinguishable pages, continues after a fresh host
+restart, returns a terminal page after another restart, filters exactly, rejects a wrong alias, a switched owner, a
+tampered cursor and a wrong source, and loses no event ids.
 
 The pinned `@we-the-rebel-alliance/plugin-contract` v0.8.3 generic conformance worker is not run by these focused
 tests. Its synthetic host does not expose the mock MCP backend tools as vendor tool executors for a plugin's own
